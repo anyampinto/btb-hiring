@@ -3,7 +3,12 @@
 Pulls each sector's inputs from the BLS and BEA APIs and derives w, s, and
 sigma_bad. Codes and constants live in config.py.
 
-    BEA_API_KEY=... python3 pull_sector_inputs.py
+    python3 pull_sector_inputs.py
+
+The BEA API key is read from the file named by config.BEA_KEY_FILE
+(.bea_api_key, git-ignored), or from the BEA_API_KEY environment variable.
+A BLS key (config.BLS_KEY_FILE or BLS_API_KEY) is optional: with one, the
+script uses BLS API v2 (500 requests a day); without one, v1 (25 a day).
 
 Sources, by column:
     NJ median wage   BLS OEWS, NJ, median hourly wage of the entry-level job
@@ -17,13 +22,15 @@ Sources, by column:
 """
 
 import os
+import time
 
 import pandas as pd
 import requests
 
 import config
 
-BLS_URL = "https://api.bls.gov/publicAPI/v1/timeseries/data/"
+BLS_URL_NO_KEY = "https://api.bls.gov/publicAPI/v1/timeseries/data/"
+BLS_URL_WITH_KEY = "https://api.bls.gov/publicAPI/v2/timeseries/data/"
 BEA_URL = "https://apps.bea.gov/api/data"
 
 
@@ -64,13 +71,23 @@ def series_ids(sector):
 
 # --- Fetching -------------------------------------------------------------------
 
+def read_key(env_var, path):
+    """An API key from the environment variable, else from the file; "" if neither."""
+    key = os.environ.get(env_var, "").strip()
+    if not key and os.path.exists(path):
+        with open(path) as f:
+            key = f.read().strip()
+    return key
+
+
 def fetch_bls(ids):
     """Return {series_id: DataFrame with year, period, value}."""
-    response = requests.post(
-        BLS_URL,
-        json={"seriesid": ids, "startyear": str(config.DATA_YEAR), "endyear": str(config.ECEC_YEAR)},
-        timeout=60,
-    ).json()
+    request = {"seriesid": ids, "startyear": str(config.DATA_YEAR), "endyear": str(config.ECEC_YEAR)}
+    key = read_key("BLS_API_KEY", config.BLS_KEY_FILE)
+    if key:
+        request["registrationkey"] = key
+    url = BLS_URL_WITH_KEY if key else BLS_URL_NO_KEY
+    response = requests.post(url, json=request, timeout=60).json()
     if response["status"] != "REQUEST_SUCCEEDED":
         raise RuntimeError(f"BLS request failed: {response.get('message')}")
 
@@ -102,11 +119,20 @@ def single_value(df, year, period=None):
     return rows["value"].iloc[0]
 
 
+def bea_api_key():
+    """The BEA key from the BEA_API_KEY environment variable, else from BEA_KEY_FILE."""
+    key = read_key("BEA_API_KEY", config.BEA_KEY_FILE)
+    if not key:
+        raise RuntimeError(
+            f"No BEA API key. Paste your key into {config.BEA_KEY_FILE} "
+            "(free at https://apps.bea.gov/API/signup/)"
+        )
+    return key
+
+
 def fetch_bea(table, line_code):
     """One NJ value from a BEA Regional table, in dollars."""
-    key = os.environ.get("BEA_API_KEY")
-    if not key:
-        raise RuntimeError("Set BEA_API_KEY (free at https://apps.bea.gov/API/signup/)")
+    key = bea_api_key()
     params = {
         "UserID": key,
         "method": "GetData",
@@ -117,7 +143,15 @@ def fetch_bea(table, line_code):
         "Year": config.DATA_YEAR,
         "ResultFormat": "JSON",
     }
-    results = requests.get(BEA_URL, params=params, timeout=60).json()["BEAAPI"]["Results"]
+    # BEA's server often answers "503 Service Unavailable", so wait and retry.
+    for attempt in range(config.BEA_ATTEMPTS):
+        response = requests.get(BEA_URL, params=params, timeout=60)
+        if response.status_code == 200:
+            break
+        time.sleep(config.BEA_RETRY_WAIT_SECONDS)
+    else:
+        raise RuntimeError(f"BEA failed {config.BEA_ATTEMPTS} times for {table} (last status {response.status_code})")
+    results = response.json()["BEAAPI"]["Results"]
     if "Error" in results:
         raise RuntimeError(f"BEA request failed: {results['Error']}")
     row = results["Data"][0]

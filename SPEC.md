@@ -359,22 +359,31 @@ entry-level worker's contribution, so it is a rough stand-in.
 
 **Sectors simulated.** Values pulled by `pull_sector_inputs.py` from the BLS
 and BEA APIs (series codes are built from the codes in `config.py`). Wages and
-ω are NJ; weekly hours, quit rates, and time to fill are national. Time to
+ω are NJ; weekly hours, quit rates, firing rates, and time to fill are national. Time to
 fill here is JOLTS openings ÷ hires for 2025, × 365/12 days.
 
-| Sector | Entry-level job | NJ median wage | Benefit load | Weekly hours | w per day | ω (NJ, 2025) | s per day | perf_bad | σ_bad | Quit rate (monthly) | Time to fill |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Retail trade | Cashiers | $16.63 | 1.31 **[Change #6]** | 29.9 | $92.72 | 0.50 | $93.32 | 0.74 | 0.48 | 2.57% | 30 days |
-| Accommodation and food services | Fast food and counter workers | $16.42 | 1.24 | 25.8 | $74.91 | 0.62 | $46.71 | 0.74 | 0.32 | 4.23% | 33 days |
-| Health care and social assistance | Nursing assistants | $22.52 | 1.44 | 32.8 | $151.63 | 0.78 | $42.93 | 0.74 | −0.18 | 2.02% | 59 days |
+| Sector | Entry-level job | NJ median wage | Benefit load | Weekly hours | w per day | ω (NJ, 2025) | s per day | perf_bad | σ_bad | Quit rate (monthly) | Firing rate (monthly) **[v4]** | Time to fill |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Retail trade | Cashiers | $16.63 | 1.31 **[Change #6]** | 29.9 | $92.72 | 0.50 | $93.32 | 0.74 | 0.48 | 2.57% | 1.05% | 30 days |
+| Accommodation and food services | Fast food and counter workers | $16.42 | 1.24 | 25.8 | $74.91 | 0.62 | $46.71 | 0.74 | 0.32 | 4.23% | 1.10% | 33 days |
+| Health care and social assistance | Nursing assistants | $22.52 | 1.44 | 32.8 | $151.63 | 0.78 | $42.93 | 0.74 | −0.18 | 2.02% | 0.70% | 59 days |
 
 σ_bad here is the fully ramped value, (perf_bad − ω)/(1 − ω), the third
-column of the ramp table below. Add a **layoffs-and-discharges** column once
-Table 24 is pulled.
+column of the ramp table below. The firing rate λ_fire is the JOLTS layoffs
+and discharges rate, the mean of the 12 monthly 2025 values (the annual Table
+24 rate ÷ 12). It includes layoffs, so it is an upper bound on firings.
 
 Benefit loads, all from ECEC June 2026 **[Change #6]**: retail from private
 industry ($27.07 ÷ $20.71); leisure and hospitality from private industry
 ($21.33 ÷ $17.25); health care from civilian ($50.68 ÷ $35.26).
+
+**Action item (this is Anya, note to ask Spurti): more sectors.** Consider adding sectors beyond these three
+once the solver runs on them, as a sensitivity check (candidates: laborers in
+transportation and warehousing, janitors in administrative and support
+services, construction laborers). Each new sector is one entry in
+`config.SECTORS` and needs an entry-level occupation, matching OEWS, CES,
+JOLTS, ECEC, and BEA codes, and a job complexity (for perf_bad). Log any
+added sector in `SPEC_CHANGES.md`.
 
 **Daily surplus by days on the job** **[v4]** (days of surplus, from
 u(q, k) with ρ₁ = 0.65, ρ₂ = 0.79):

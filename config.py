@@ -68,8 +68,13 @@ OFFER_ACCEPT_RATE = 0.56
 # --- Sector inputs (pull_sector_inputs.py) ------------------------------------
 # Spec Section 3, "Sectors simulated". BLS series are built from the codes
 # below; BEA values come from the Regional dataset. BEA needs a free API key
-# in the BEA_API_KEY environment variable (https://apps.bea.gov/API/signup/).
+# (https://apps.bea.gov/API/signup/), pasted into BEA_KEY_FILE.
 SECTOR_OUTPUT_PATH = "data/sector_inputs.csv"
+BEA_KEY_FILE = ".bea_api_key"  # git-ignored; holds only the key
+BLS_KEY_FILE = ".bls_api_key"  # git-ignored, optional; without it the BLS v1 API is used
+                               # (free key: https://data.bls.gov/registrationEngine/)
+BEA_ATTEMPTS = 5               # tries per BEA request (its server often answers 503)
+BEA_RETRY_WAIT_SECONDS = 2
 
 NJ_STATE_CODE = "34"           # FIPS code for New Jersey
 DATA_YEAR = 2025               # OEWS May 2025, JOLTS and CES 2025, BEA 2025
