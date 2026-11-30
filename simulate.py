@@ -4,14 +4,17 @@ Each row is one applicant. The net is:
 
     group ──> record ──> ask_answer
                     └──> check_result
-    quality ──> interview_score
+    quality ──> resume_signal
+           └──> interview_score
     offer_accepted  (independent)
 
-Every value is a *potential* observation: the employer only sees ask_answer,
-interview_score, or check_result if its policy (solved later) chooses to ask,
-interview, or offer. All numbers live in config.py.
+The resume signal is seen at application. Every other value is a *potential*
+observation: the employer only sees ask_answer, interview_score, or
+check_result if its policy (solved later) chooses to ask, interview, or offer.
+All numbers live in config.py.
 """
 
+import math
 import os
 
 import numpy as np
@@ -55,10 +58,54 @@ def record_probs_by_group():
     return probs
 
 
+def false_alarm_level_probs():
+    """Record levels a false alarm reports, and the chance of each.
+
+    The spec draws the level from the applicant pool's mix: the share of each
+    record level among record holders in the pool, with both groups combined.
+    """
+    by_group = record_probs_by_group()
+    share_b = config.SHARE_GROUP_B
+    pool = (1 - share_b) * by_group["A"] + share_b * by_group["B"]
+    levels = [r for r in config.RECORD_LEVELS if r != "none"]
+    weights = np.array([pool[config.RECORD_LEVELS.index(r)] for r in levels])
+    return levels, weights / weights.sum()
+
+
 def score_separation():
     """d, the gap in mean interview score between good and bad workers."""
     rho = config.INTERVIEW_VALIDITY
     return 2 * rho / np.sqrt(1 - rho**2)
+
+
+def normal_cdf(x):
+    return 0.5 * (1 + math.erf(x / math.sqrt(2)))
+
+
+def resume_cut_points():
+    """Cut points that split applicants into RESUME_GROUPS equal-sized groups.
+
+    Applicants' raw resume signals are a mix of N(+d_x/2, SD) for good workers
+    and N(-d_x/2, SD) for bad ones, so the cuts are quantiles of that mixture.
+    They are fixed numbers, not sample quantiles, so P(x | quality) is known
+    exactly when the POMDP is solved.
+    """
+    half = config.RESUME_SEPARATION / 2
+    sd = config.RESUME_SD
+    p_good = config.SHARE_GOOD_WORKERS
+
+    def mixture_cdf(x):
+        return p_good * normal_cdf((x - half) / sd) + (1 - p_good) * normal_cdf((x + half) / sd)
+
+    cuts = []
+    for k in range(1, config.RESUME_GROUPS):
+        target = k / config.RESUME_GROUPS
+        lo, hi = -half - 10 * sd, half + 10 * sd
+        for _ in range(100):  # bisection
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if mixture_cdf(mid) < target else (lo, mid)
+        cuts.append((lo + hi) / 2)
+    return np.array(cuts)
 
 
 def simulate(n, rng):
@@ -77,6 +124,11 @@ def simulate(n, rng):
     is_good = rng.random(n) < config.SHARE_GOOD_WORKERS
     quality = np.where(is_good, "good", "bad")
 
+    # Resume signal | quality: 1 (weakest) to RESUME_GROUPS (strongest)
+    half_dx = config.RESUME_SEPARATION / 2
+    raw_resume = rng.normal(np.where(is_good, half_dx, -half_dx), config.RESUME_SD)
+    resume_signal = np.digitize(raw_resume, resume_cut_points()) + 1
+
     # Interview score | quality
     d = score_separation()
     mean = np.where(is_good, d / 2, -d / 2)
@@ -91,9 +143,16 @@ def simulate(n, rng):
     admits = rng.random(n) < config.ADMIT_RATE
     ask_answer = np.where(has_record & admits, "yes", "no")
 
-    # Check result | record
-    flag_chance = np.where(has_record, config.CHECK_HIT_RATE, config.CHECK_FALSE_ALARM_RATE)
-    check_result = np.where(rng.random(n) < flag_chance, "flagged", "clean")
+    # Check result | record. A real record is found with chance delta and
+    # reported at its true level. A clean applicant is flagged with chance phi,
+    # at a level drawn from the applicant pool's mix of records.
+    u = rng.random(n)
+    found = has_record & (u < config.CHECK_HIT_RATE)
+    false_alarm = ~has_record & (u < config.CHECK_FALSE_ALARM_RATE)
+    check_result = np.full(n, "clean", dtype=object)
+    check_result[found] = record[found]
+    levels, level_probs = false_alarm_level_probs()
+    check_result[false_alarm] = rng.choice(levels, size=false_alarm.sum(), p=level_probs)
 
     # Would accept an offer
     offer_accepted = rng.random(n) < config.OFFER_ACCEPT_RATE
@@ -102,6 +161,7 @@ def simulate(n, rng):
         "group": group,
         "record": record,
         "quality": quality,
+        "resume_signal": resume_signal,
         "interview_score": interview_score,
         "ask_answer": ask_answer,
         "check_result": check_result,
@@ -113,10 +173,14 @@ def print_summary(df):
     print(f"{len(df):,} applicants\n")
     print("Record level by group (row shares):")
     print(pd.crosstab(df["group"], df["record"], normalize="index").round(4)[config.RECORD_LEVELS], "\n")
+    print("Resume signal by quality (row shares):")
+    print(pd.crosstab(df["quality"], df["resume_signal"], normalize="index").round(3), "\n")
     print("Interview score by quality (row shares):")
     print(pd.crosstab(df["quality"], df["interview_score"], normalize="index").round(3), "\n")
-    print("Check result by any record (row shares):")
-    print(pd.crosstab(df["record"] != "none", df["check_result"], normalize="index").round(3))
+    print("Check result by record level (row shares):")
+    check_levels = ["clean"] + [r for r in config.RECORD_LEVELS if r != "none"]
+    print(pd.crosstab(df["record"], df["check_result"], normalize="index")
+          .reindex(index=config.RECORD_LEVELS, columns=check_levels).round(3))
 
 
 def main():
