@@ -24,7 +24,7 @@ RECORD_LEVELS = ["none", "minor_misd", "serious_misd", "felony"]
 
 # NJ adult population shares, averaged over both groups.
 FELONY_SHARE = 0.075             # Shannon et al. 2017, range 0.06-0.09
-MISDEMEANOR_SHARE = 0.15         # NJ municipal courts, 1.94 x 7.5%, range 0.14-0.16
+MISDEMEANOR_SHARE = 0.15         # NJ municipal courts, 1.94 x 7.5%, range 0.08-0.23 (+/-50%)
 MINOR_SHARE_OF_MISDEMEANORS = 0.31    # Weiss et al. Table 1 (1.9% : 4.2%)
 SERIOUS_SHARE_OF_MISDEMEANORS = 0.69
 
@@ -37,8 +37,17 @@ APPLY_RATE = {
     "felony": 1.0,
 }
 
-# --- Quality and interview --------------------------------------------------
+# --- Quality, resume, and interview -----------------------------------------
 SHARE_GOOD_WORKERS = 0.5         # Assumption, range 0.3-0.7
+
+# Resume signal x ~ N(+/- d_x/2, SD), cut into RESUME_GROUPS equal-sized groups
+# of applicants (1 = weakest, 5 = strongest). d_x must be below the interview's
+# d (0.63). Spec: calibrated later to the 4.7% of applications that reach an
+# interview (Ashby). Placeholder for now: half of d. See SPEC_CHANGES.md.
+RESUME_SEPARATION = 0.31         # d_x, range 0 to d
+RESUME_SD = 1.0
+RESUME_GROUPS = 5
+
 INTERVIEW_VALIDITY = 0.30        # rho, Sackett et al. 2022, range 0.19-0.42
 INTERVIEW_SCORE_SD = 1.0         # score ~ N(+/- d/2, SD)
 SCORE_CUT_LOW = -0.5             # below this -> "low"
@@ -50,4 +59,8 @@ CHECK_HIT_RATE = 0.64            # delta, flags a real record, Lageson & Stewart
 CHECK_FALSE_ALARM_RATE = 0.03    # phi, flags a clean applicant, range 0.01-0.08
 
 # --- Offer ------------------------------------------------------------------
-OFFER_ACCEPT_RATE = 0.82         # a, Ashby Q1 2026, range 0.70-0.90
+# a, chance an offer is accepted, range 0.5-0.9. Spec: calibrated later to
+# UTMB's 54.2% start-work rate for offer recipients without a record (Weiss et
+# al. 2025). Starting work requires accepting, so a is at least 0.542.
+# Placeholder for now: 0.56. Ashby's 82% (tech-heavy) is the high end.
+OFFER_ACCEPT_RATE = 0.56
