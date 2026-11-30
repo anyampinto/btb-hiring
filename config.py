@@ -2,7 +2,7 @@
 
 Values come from the spec "Ban-the-Box Hiring Model: Question, Parameters,
 and POMDP" (Section 3) unless noted. Places where we depart from the spec are
-listed in SPEC_CHANGES.md.
+listed in SPEC.md, "Changes from the PDF".
 """
 
 # --- Simulation run ---------------------------------------------------------
@@ -12,7 +12,7 @@ OUTPUT_PATH = "data/applicants.csv"
 
 # --- Groups -----------------------------------------------------------------
 # Share of applicants in group B (Black). NJ population share, NIH HDPulse
-# (Census ACS). The spec uses 0.5; see SPEC_CHANGES.md.
+# (Census ACS). The PDF uses 0.5; see SPEC.md, Change #1.
 SHARE_GROUP_B = 0.128
 
 # Record rate in group B / group A, applied to every record level.
@@ -43,7 +43,7 @@ SHARE_GOOD_WORKERS = 0.5         # Assumption, range 0.3-0.7
 # Resume signal x ~ N(+/- d_x/2, SD), cut into RESUME_GROUPS equal-sized groups
 # of applicants (1 = weakest, 5 = strongest). d_x must be below the interview's
 # d (0.63). Spec: calibrated later to the 4.7% of applications that reach an
-# interview (Ashby). Placeholder for now: half of d. See SPEC_CHANGES.md.
+# interview (Ashby). Placeholder for now: half of d. See SPEC.md, Change #4.
 RESUME_SEPARATION = 0.31         # d_x, range 0 to d
 RESUME_SD = 1.0
 RESUME_GROUPS = 5
@@ -79,7 +79,7 @@ BEA_RETRY_WAIT_SECONDS = 2
 NJ_STATE_CODE = "34"           # FIPS code for New Jersey
 DATA_YEAR = 2025               # OEWS May 2025, JOLTS and CES 2025, BEA 2025
 ECEC_YEAR = 2026               # ECEC quarter used for every sector's benefit load
-ECEC_QUARTER = "Q02"           # June 2026. See SPEC_CHANGES.md.
+ECEC_QUARTER = "Q02"           # June 2026. See SPEC.md, Change #6.
 
 DAYS_PER_WEEK = 7              # w = hourly wage x benefit load x weekly hours / 7
 DAYS_PER_MONTH = 365 / 12      # time to fill = openings / hires x days per month;
@@ -159,6 +159,7 @@ FIRE_MULTIPLIER = {                      # m_fire,r, Lundquist et al. 2018
     "felony": 0.94,                      # range 0.89-1.00
 }
 FIRE_MULTIPLIER_BAD = 1.0                # m_bad, range 1.0-1.5; raise it if omega > perf_bad
+                                         # (health care; Action item in SPEC.md)
 
 # Employer tastes, in days of surplus. Used in planning only, never in
 # evaluation. Calibrated later (Section 4); 0 until then.
