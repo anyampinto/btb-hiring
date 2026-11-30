@@ -11,6 +11,8 @@ Sources, by column:
     weekly hours     BLS CES, national average weekly hours, all employees
     omega            BEA Regional, NJ compensation (SAGDP4) / GDP (SAGDP2)
     quit rate        BLS JOLTS, national monthly quits rate, averaged over the year
+    fire rate        BLS JOLTS, national monthly layoffs and discharges rate, averaged
+                     over the year (an upper bound on firings; spec v4)
     time to fill     BLS JOLTS, national openings / hires, averaged over the year
 """
 
@@ -38,7 +40,7 @@ def ces_weekly_hours_id(industry):
 
 
 def jolts_id(industry, element):
-    # JTU + industry + all states, areas, size classes + element (QUR, JOL, HIL)
+    # JTU + industry + all states, areas, size classes + element (QUR, LDR, JOL, HIL)
     return f"JTU{industry}000000000{element}"
 
 
@@ -52,6 +54,7 @@ def series_ids(sector):
         "wage": oews_median_wage_id(sector["soc_code"]),
         "hours": ces_weekly_hours_id(sector["ces_industry"]),
         "quits": jolts_id(sector["jolts_industry"], "QUR"),
+        "fires": jolts_id(sector["jolts_industry"], "LDR"),
         "openings": jolts_id(sector["jolts_industry"], "JOL"),
         "hires": jolts_id(sector["jolts_industry"], "HIL"),
         "comp": ecec_id(sector["ecec_owner"], sector["ecec_industry"], "01"),
@@ -146,6 +149,7 @@ def sector_row(sector, bls):
         "perf_bad": perf_bad,
         "sigma_bad": (perf_bad - omega) / (1 - omega),
         "quit_rate_monthly": annual_mean(bls[ids["quits"]]) / 100,
+        "fire_rate_monthly": annual_mean(bls[ids["fires"]]) / 100,
         "time_to_fill_days": annual_mean(bls[ids["openings"]]) / annual_mean(bls[ids["hires"]]) * config.DAYS_PER_MONTH,
     }
 

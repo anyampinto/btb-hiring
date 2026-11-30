@@ -1,0 +1,173 @@
+"""Reward pieces of the POMDP (spec v4, Section 2, "Reward").
+
+Everything is in days of surplus: one day of a good, fully ramped worker's
+output minus pay, s dollars. Dollar costs are divided by s.
+
+    1. Surplus unit, vacancy, and the ramp:  surplus_per_day, vacancy_value, daily_surplus
+    2. Separations:                          daily_separation
+    3. Value of an employed worker:          employed_value_step
+    4. Value of a fresh opening:             new_opening_value
+
+Parts 3 and 4 are one-day steps of the backward induction. The solver
+(next step) calls them for t = 1, ..., H, together with the hiring-stage
+values V(x, t). All numbers live in config.py and data/sector_inputs.csv.
+"""
+
+import numpy as np
+import pandas as pd
+
+import config
+
+QUALITIES = ["good", "bad"]
+TENURE_STATES = config.RAMP_LAST_DAY + 1   # days on the job k = 1, ..., K, then K + 1 = fully ramped
+
+
+# --- Sector inputs ----------------------------------------------------------------
+
+def load_sector(name, path=config.SECTOR_OUTPUT_PATH):
+    """One row of the sector table (made by pull_sector_inputs.py), as a dict."""
+    table = pd.read_csv(path)
+    rows = table[table["sector"] == name]
+    if len(rows) != 1:
+        raise ValueError(f"Sector {name!r} not found in {path}")
+    return rows.iloc[0].to_dict()
+
+
+def sector_rewards(sector):
+    """Every reward term for one sector, ready for the solver."""
+    s = surplus_per_day(sector["w_per_day"], sector["omega"])
+    return {
+        "s": s,
+        "vacancy": vacancy_value(sector["omega"]),
+        "interview_cost": config.INTERVIEW_COST / s,
+        "check_cost": config.CHECK_COST / s,
+        "surplus": daily_surplus_table(sector["omega"], sector["perf_bad"]),
+        "separation": daily_separation_table(sector["quit_rate_monthly"], sector["fire_rate_monthly"]),
+    }
+
+
+# --- 1. Surplus unit, vacancy, and the ramp -----------------------------------------
+
+def surplus_per_day(w, omega):
+    """s = w (1 - omega) / omega: output w / omega minus pay w, in dollars."""
+    return w * (1 - omega) / omega
+
+
+def vacancy_value(omega, coverage=config.COVERAGE_SHARE):
+    """v: covered work keeps its output but costs OVERTIME_PREMIUM x pay."""
+    return coverage * (1 - (config.OVERTIME_PREMIUM - 1) * omega / (1 - omega))
+
+
+def ramp(k):
+    """rho(k): output on day k of the job, relative to a settled worker."""
+    if k <= config.RAMP_1_LAST_DAY:
+        return config.RAMP_1
+    if k <= config.RAMP_LAST_DAY:
+        return config.RAMP_2
+    return 1.0
+
+
+def daily_surplus(quality, k, omega, perf_bad):
+    """u(q, k) = (rho(k) perf_q - omega) / (1 - omega)."""
+    perf = 1.0 if quality == "good" else perf_bad
+    return (ramp(k) * perf - omega) / (1 - omega)
+
+
+def daily_surplus_table(omega, perf_bad):
+    """u as an array [quality, k - 1] for k = 1, ..., K + 1."""
+    return np.array([[daily_surplus(q, k, omega, perf_bad) for k in range(1, TENURE_STATES + 1)]
+                     for q in QUALITIES])
+
+
+# --- 2. Separations -----------------------------------------------------------------
+
+def daily_separation(record, quality, quit_rate, fire_rate):
+    """Chance a worker quits or is fired on a given day, from monthly rates."""
+    quit = quit_rate * (config.QUIT_MULTIPLIER_RECORD if record != "none" else 1.0)
+    fire = fire_rate * config.FIRE_MULTIPLIER[record] * (config.FIRE_MULTIPLIER_BAD if quality == "bad" else 1.0)
+    return (quit + fire) / config.DAYS_PER_SEPARATION_MONTH
+
+
+def daily_separation_table(quit_rate, fire_rate):
+    """Daily separation chance as an array [quality, record]."""
+    return np.array([[daily_separation(r, q, quit_rate, fire_rate) for r in config.RECORD_LEVELS]
+                     for q in QUALITIES])
+
+
+# --- Hiring costs and employer tastes --------------------------------------------------
+
+def hire_penalty(record, group, planning):
+    """pi_r plus beta_B for a group B hire. Employer tastes, so planning only."""
+    if not planning:
+        return 0.0
+    return config.RECORD_PENALTY[record] + (config.GROUP_B_PENALTY if group == "B" else 0.0)
+
+
+# --- 3. Value of an employed worker -------------------------------------------------
+
+def employed_value_step(employed_prev, new_opening_prev, surplus, separation):
+    """V_E(q, r, k, t) for every q, r, k, from day t - 1.
+
+    employed_prev:     V_E(q, r, k, t - 1), array [quality, record, k - 1] (zeros at t - 1 = 0)
+    new_opening_prev:  V_new(t - 1)
+    surplus:           daily_surplus_table, [quality, k - 1]
+    separation:        daily_separation_table, [quality, record]
+
+    V_E(q,r,k,t) = u(q,k) + (1 - lam) V_E(q,r,k+,t-1) + lam V_new(t-1),  k+ = min(k + 1, K + 1)
+    """
+    next_day = np.concatenate([employed_prev[:, :, 1:], employed_prev[:, :, -1:]], axis=2)
+    lam = separation[:, :, None]
+    return surplus[:, None, :] + (1 - lam) * next_day + lam * new_opening_prev
+
+
+def employed_values(new_opening, surplus, separation):
+    """V_E for t = 0, ..., T - 1 given V_new(t) for each t. Array [t, quality, record, k - 1].
+
+    For checks with a known V_new; the solver interleaves the steps instead.
+    """
+    values = np.zeros((len(new_opening), len(QUALITIES), len(config.RECORD_LEVELS), TENURE_STATES))
+    for t in range(1, len(new_opening)):
+        values[t] = employed_value_step(values[t - 1], new_opening[t - 1], surplus, separation)
+    return values
+
+
+# --- 4. Value of a fresh opening ----------------------------------------------------
+
+def new_opening_value(t, applied_values, vacancy):
+    """V_new(t) = v min(t_new, t) + sum_g P(g) sum_x P(x) V((g, applied, x), t - t_new).
+
+    applied_values: V((g, applied, x), t - t_new), array [group (A, B), resume group];
+                    the caller passes zeros when t - t_new <= 0.
+    """
+    if t <= 0:
+        return 0.0
+    group_probs = np.array([1 - config.SHARE_GROUP_B, config.SHARE_GROUP_B])
+    resume_probs = np.full(config.RESUME_GROUPS, 1 / config.RESUME_GROUPS)
+    waiting = vacancy * min(config.DAYS_TO_NEXT_APPLICANT, t)
+    return waiting + group_probs @ applied_values @ resume_probs
+
+
+# --- Summary --------------------------------------------------------------------------
+
+def ramp_loss_per_hire(omega):
+    """Surplus a good worker loses while ramping up: sum over k <= K of (1 - rho(k)) / (1 - omega)."""
+    return sum((1 - ramp(k)) / (1 - omega) for k in range(1, config.RAMP_LAST_DAY + 1))
+
+
+def main():
+    """Print the spec's 'daily surplus by days on the job' table for each sector."""
+    first_ramp_day, second_ramp_day, ramped_day = 1, config.RAMP_1_LAST_DAY + 1, TENURE_STATES
+    for name in pd.read_csv(config.SECTOR_OUTPUT_PATH)["sector"]:
+        sector = load_sector(name)
+        r = sector_rewards(sector)
+        print(f"{name} (omega {sector['omega']:.2f}, s ${r['s']:.2f})")
+        for i, q in enumerate(QUALITIES):
+            days = [r["surplus"][i, k - 1] for k in (first_ramp_day, second_ramp_day, ramped_day)]
+            print(f"  {q:4} worker, days 1-{config.RAMP_1_LAST_DAY} / {second_ramp_day}-{config.RAMP_LAST_DAY} / after: "
+                  + " / ".join(f"{d:.2f}" for d in days))
+        print(f"  ramp loss per hire: {ramp_loss_per_hire(sector['omega']):.0f} days; "
+              f"interview {r['interview_cost']:.2f} days, check {r['check_cost']:.2f} days")
+
+
+if __name__ == "__main__":
+    main()

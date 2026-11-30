@@ -1,0 +1,93 @@
+"""Tests for reward.py against the numbers in SPEC.md (v4)."""
+
+import numpy as np
+import pytest
+
+import config
+import reward
+
+# Spec Section 5, worked example: omega = 0.6, w = $120, so s = $80.
+EXAMPLE_OMEGA = 0.6
+EXAMPLE_W = 120
+PERF_BAD = 0.74
+EXAMPLE_QUIT = 0.020
+EXAMPLE_FIRE = 0.005
+
+
+def test_surplus_unit_matches_worked_example():
+    assert reward.surplus_per_day(EXAMPLE_W, EXAMPLE_OMEGA) == pytest.approx(80)
+
+
+@pytest.mark.parametrize("omega, good, bad", [
+    # Spec Section 3, "Daily surplus by days on the job": days 1-14 / 15-84 / after
+    (0.50, [0.30, 0.58, 1.00], [-0.04, 0.17, 0.48]),
+    (0.62, [0.08, 0.45, 1.00], [-0.37, -0.09, 0.32]),
+    (0.78, [-0.59, 0.05, 1.00], [-1.36, -0.89, -0.18]),
+])
+def test_daily_surplus_matches_spec_ramp_table(omega, good, bad):
+    table = reward.daily_surplus_table(omega, PERF_BAD)
+    days = [0, config.RAMP_1_LAST_DAY, config.RAMP_LAST_DAY]   # k = 1, 15, K + 1
+    np.testing.assert_allclose(table[0, days], good, atol=0.005)
+    np.testing.assert_allclose(table[1, days], bad, atol=0.005)
+
+
+@pytest.mark.parametrize("omega, days", [(0.50, 39), (0.62, 52), (0.78, 89)])
+def test_ramp_loss_matches_spec(omega, days):
+    assert reward.ramp_loss_per_hire(omega) == pytest.approx(19.6 / (1 - omega))
+    assert round(reward.ramp_loss_per_hire(omega)) == days
+
+
+def test_vacancy_value():
+    assert reward.vacancy_value(0.5, coverage=0.0) == 0.0
+    assert reward.vacancy_value(0.5, coverage=1.0) == pytest.approx(0.5)
+    assert reward.vacancy_value(0.7, coverage=1.0) < 0     # covering loses money when omega > 2/3
+
+
+def test_daily_separation_uses_multipliers():
+    assert reward.daily_separation("none", "good", 0.03, 0.01) == pytest.approx(0.04 / 30)
+    expected = (0.03 * config.QUIT_MULTIPLIER_RECORD
+                + 0.01 * config.FIRE_MULTIPLIER["felony"] * config.FIRE_MULTIPLIER_BAD) / 30
+    assert reward.daily_separation("felony", "bad", 0.03, 0.01) == pytest.approx(expected)
+
+
+def test_hire_penalty_only_in_planning(monkeypatch):
+    monkeypatch.setitem(config.RECORD_PENALTY, "felony", 5.0)
+    monkeypatch.setattr(config, "GROUP_B_PENALTY", 2.0)
+    assert reward.hire_penalty("felony", "B", planning=True) == 7.0
+    assert reward.hire_penalty("felony", "A", planning=True) == 5.0
+    assert reward.hire_penalty("felony", "B", planning=False) == 0.0
+
+
+def test_employed_value_matches_worked_example():
+    """With no refill (V_new = 0), a hire with 351 days left earns about 257
+    days of surplus if good and about 71 if bad (spec Section 5, step 5)."""
+    surplus = reward.daily_surplus_table(EXAMPLE_OMEGA, PERF_BAD)
+    separation = reward.daily_separation_table(EXAMPLE_QUIT, EXAMPLE_FIRE)
+    values = reward.employed_values(np.zeros(352), surplus, separation)
+    none = config.RECORD_LEVELS.index("none")
+    assert values[351, 0, none, 0] == pytest.approx(257, abs=2)
+    assert values[351, 1, none, 0] == pytest.approx(71, abs=2)
+
+
+def test_employed_value_adds_refill_value():
+    """A constant V_new is worth its value times the chance of leaving."""
+    surplus = np.zeros((2, reward.TENURE_STATES))
+    separation = np.full((2, len(config.RECORD_LEVELS)), 0.01)
+    values = reward.employed_values(np.full(101, 10.0), surplus, separation)
+    assert values[100, 0, 0, 0] == pytest.approx(10 * (1 - 0.99**100))
+
+
+def test_new_opening_value():
+    applied = np.full((2, config.RESUME_GROUPS), 10.0)
+    assert reward.new_opening_value(50, applied, vacancy=0.0) == pytest.approx(10.0)
+    assert reward.new_opening_value(50, applied, vacancy=0.5) == pytest.approx(
+        10.0 + 0.5 * config.DAYS_TO_NEXT_APPLICANT)
+    assert reward.new_opening_value(1, np.zeros_like(applied), vacancy=0.5) == pytest.approx(0.5)
+    assert reward.new_opening_value(0, applied, vacancy=0.5) == 0.0
+
+
+def test_new_opening_weights_groups_and_resume():
+    applied = np.zeros((2, config.RESUME_GROUPS))
+    applied[1, 0] = 1.0                      # group B, resume group 1
+    expected = config.SHARE_GROUP_B / config.RESUME_GROUPS
+    assert reward.new_opening_value(50, applied, vacancy=0.0) == pytest.approx(expected)
