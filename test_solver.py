@@ -1,0 +1,177 @@
+"""Tests for solver.py. Short windows keep them fast."""
+
+import numpy as np
+import pytest
+
+import beliefs
+import config
+import reward
+import solver
+
+SECTOR = "Retail trade"
+SHORT = 60                       # days; long enough for hires, refills, and the ramp
+NONE = config.RECORD_LEVELS.index("none")
+
+
+@pytest.fixture(scope="module")
+def rewards():
+    return reward.sector_rewards(reward.load_sector(SECTOR))
+
+
+def truth():
+    return solver.make_view(1.0, planning=False)
+
+
+def employer(kappa=1.0):
+    return solver.make_view(kappa, planning=True)
+
+
+# --- Hand checks of the recursion ---------------------------------------------------
+
+def test_one_day_left_hire_is_worth_one_day_of_surplus(rewards):
+    """t = 1: HIRE earns day 1's surplus; RESCIND earns the vacancy value (0)."""
+    result = solver.solve(rewards, "R1", truth(), tau=0, horizon=1)
+    for x in beliefs.RESUME_GROUPS:
+        for y_i, y in enumerate(beliefs.SCORES):
+            b_q = beliefs.quality_belief(x, y)
+            for z_i, z in enumerate(beliefs.CHECK_RESULTS):
+                b_r = beliefs.record_belief("B", 1.0, "no", z)
+                hire = b_q @ rewards["surplus"][:, 0] * b_r.sum()
+                assert result["values"]["offered"][1][2, 1, x - 1, y_i, z_i] == pytest.approx(max(hire, 0.0))
+
+
+@pytest.mark.parametrize("t", [5, 20, SHORT])
+def test_interviewed_value_is_best_of_its_action_values(rewards, t):
+    """Rebuild OFFER, REJECT, and ASK by hand for one interviewed state (group B,
+    x = 3, score medium, not asked) from the solver's own stored values."""
+    view = truth()
+    result = solver.solve(rewards, "R1", view, tau=0, horizon=SHORT)
+    off, new = result["values"]["offered"], result["new_opening"]
+    g, x, y = 1, 2, 1
+    d = config.DAYS_TO_OFFER + config.DAYS_FOR_CHECK
+    back = lambda s: max(s, 0)
+
+    accepted = -rewards["check_cost"] + view["check_forecast"][0, g] @ off[back(t - d)][0, g, x, y]
+    declined = new[back(t - config.DAYS_TO_OFFER)]
+    offer = config.OFFER_ACCEPT_RATE * accepted + (1 - config.OFFER_ACCEPT_RATE) * declined
+    reject = new[t]
+    ask = view["answer_forecast"][g] @ result["values"]["interviewed"][t][1:, g, x, y]
+    assert result["values"]["interviewed"][t][0, g, x, y] == pytest.approx(max(offer, reject, ask))
+
+
+def test_new_opening_averages_applied_values(rewards):
+    result = solver.solve(rewards, "R1", truth(), tau=0, horizon=SHORT)
+    t = SHORT
+    applied = result["values"]["applied"][t - config.DAYS_TO_NEXT_APPLICANT][0]
+    assert result["new_opening"][t] == pytest.approx(reward.new_opening_value(t, applied, rewards["vacancy"]))
+
+
+def test_regime_blocks_ask(rewards):
+    result = solver.solve(rewards, "R2", employer(), tau=0.1, horizon=SHORT)
+    assert np.all(result["policy"]["applied"][1:, 0, ..., solver.ASK] == 0)
+    assert np.all(result["policy"]["interviewed"][1:, 0, ..., solver.ASK] == 0)
+
+
+def test_probabilities_sum_to_one(rewards):
+    result = solver.solve(rewards, "R0", employer(), tau=0.1, horizon=SHORT)
+    for stage in solver.STAGES:
+        np.testing.assert_allclose(result["policy"][stage][1:].sum(-1), 1.0)
+
+
+# --- Planning, evaluation, and the benchmark ------------------------------------------------
+
+def test_small_tau_approaches_strict_choice(rewards):
+    strict = solver.solve(rewards, "R1", truth(), tau=0, horizon=SHORT)
+    nearly = solver.solve(rewards, "R1", truth(), tau=1e-4, horizon=SHORT)
+    assert nearly["J"] == pytest.approx(strict["J"], abs=1e-2)
+
+
+def test_evaluation_equals_planning_without_bias_or_randomness(rewards):
+    plan = solver.solve(rewards, "R1", truth(), tau=0, horizon=SHORT)
+    evaluation = solver.solve(rewards, "R1", truth(), tau=None, policy=plan["policy"], horizon=SHORT)
+    assert evaluation["J"] == pytest.approx(plan["J"])
+
+
+@pytest.mark.parametrize("tau", [0, 0.1])
+def test_more_ask_never_lowers_planning_value(rewards, tau):
+    j = {r: solver.solve(rewards, r, employer(), tau, horizon=SHORT)["J"] for r in solver.REGIMES}
+    assert j["R0"] >= j["R1"] - 1e-9 and j["R1"] >= j["R2"] - 1e-9
+
+
+def test_benchmark_beats_employer(rewards, monkeypatch):
+    monkeypatch.setattr(config, "BIAS_KAPPA", 1.5)
+    monkeypatch.setattr(config, "GROUP_B_PENALTY", 5.0)
+    for regime in solver.REGIMES:
+        _, evaluation = solver.solve_employer(rewards, regime)
+        assert solver.solve_benchmark(rewards, regime)["J"] >= evaluation["J"] - 1e-9
+
+
+# --- Moving tau and kappa ----------------------------------------------------------------
+
+def test_more_randomness_raises_planning_value_and_lowers_real_value(rewards):
+    plans, evals = [], []
+    for tau in [0.01, 0.1, 1.0]:
+        plan = solver.solve(rewards, "R1", truth(), tau, horizon=SHORT)
+        plans.append(plan["J"])
+        evals.append(solver.solve(rewards, "R1", truth(), None, policy=plan["policy"], horizon=SHORT)["J"])
+    assert plans[0] < plans[1] < plans[2]
+    assert evals[0] > evals[1] > evals[2]
+
+
+def interview_chance(rewards, regime, kappa, group):
+    """Chance a not-asked applicant in resume group 3 is interviewed, with the whole window left."""
+    result = solver.solve(rewards, regime, employer(kappa), tau=1.0, horizon=SHORT)
+    return result["policy"]["applied"][SHORT][0, solver.GROUPS.index(group), 2, 0]
+
+
+def test_more_bias_means_fewer_group_b_interviews(rewards, monkeypatch):
+    """Needs a record penalty: with pi_r = 0 the employer barely cares about records."""
+    for level in ["minor_misd", "serious_misd", "felony"]:
+        monkeypatch.setitem(config.RECORD_PENALTY, level, 20.0)
+    unbiased = interview_chance(rewards, "R1", 1.0, "B")
+    biased = interview_chance(rewards, "R1", 2.0, "B")
+    assert biased < unbiased
+    # Group A gains a little: the next applicant might be group B, whom the
+    # employer now thinks worse of, so rejecting anyone looks less attractive.
+    assert interview_chance(rewards, "R1", 2.0, "A") > interview_chance(rewards, "R1", 1.0, "A")
+
+
+def test_group_penalty_means_fewer_group_b_interviews(rewards, monkeypatch):
+    before = interview_chance(rewards, "R1", 1.0, "B")
+    monkeypatch.setattr(config, "GROUP_B_PENALTY", 10.0)
+    assert interview_chance(rewards, "R1", 1.0, "B") < before
+
+
+def test_record_penalty_matters_less_when_employer_can_ask(rewards, monkeypatch):
+    """With a record penalty, ASK is worth more, so delaying it costs real output."""
+    for level in ["minor_misd", "serious_misd", "felony"]:
+        monkeypatch.setitem(config.RECORD_PENALTY, level, 20.0)
+    j = {r: solver.solve(rewards, r, employer(), 0.1, horizon=SHORT)["J"] for r in solver.REGIMES}
+    assert j["R0"] > j["R2"]
+
+
+# --- Saved benchmark and run log ------------------------------------------------------------
+
+def test_benchmark_is_saved_then_loaded_then_resolved(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "WINDOW_DAYS", 20)        # quick
+    path = str(tmp_path / "benchmark.npz")
+    sectors = [SECTOR]
+    first, status = solver.load_or_solve_benchmark(sectors, path)
+    assert "re-solved" in status
+    second, status = solver.load_or_solve_benchmark(sectors, path)
+    assert "loaded" in status and second == pytest.approx(first)
+
+    monkeypatch.setattr(config, "BIAS_KAPPA", 3.0)        # the employer's inputs don't matter
+    assert "loaded" in solver.load_or_solve_benchmark(sectors, path)[1]
+    monkeypatch.setattr(config, "CHECK_COST", 80)         # other inputs do
+    assert "re-solved" in solver.load_or_solve_benchmark(sectors, path)[1]
+
+
+def test_run_log_appends(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "WINDOW_DAYS", 20)
+    log, bench = str(tmp_path / "runs.txt"), str(tmp_path / "benchmark.npz")
+    solver.main(log, bench)
+    solver.main(log, bench)
+    text = open(log).read()
+    assert text.count("Run ") == 2
+    assert text.count(SECTOR) == 2

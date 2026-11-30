@@ -183,3 +183,11 @@ ASK_ALLOWED = {
     "R1": {"applied": False, "interviewed": True, "offered": True},
     "R2": {"applied": False, "interviewed": False, "offered": True},
 }
+
+# --- Solver runs (solver.py) --------------------------------------------------------
+# The benchmark is an unbiased employer (kappa = 1, no penalties) making strict
+# best choices. It is saved to BENCHMARK_PATH and re-solved only when the inputs
+# it depends on change. Every run of solver.py appends a table to SOLVER_LOG_PATH.
+BENCHMARK_LOGIT_SCALE = 0.0    # tau for the benchmark; 0 = plain maximum
+BENCHMARK_PATH = "results/benchmark_policy.npz"
+SOLVER_LOG_PATH = "results/solver_runs.txt"
