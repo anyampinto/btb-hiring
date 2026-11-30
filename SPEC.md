@@ -1,10 +1,11 @@
 # Ban-the-Box Hiring Model: Question, Parameters, and POMDP
 
 *Current spec.* This is "Ban-the-Box Hiring Model: Question, Parameters, and
-POMDP" (version 4, Nov 30, 2026): version 3 with every change in
-[SPEC_CHANGES.md](SPEC_CHANGES.md) applied, plus the v4 changes below. Changed
-items are marked **[Change #n]** (from SPEC_CHANGES.md) or **[v4]**. All values
-used in code live in `config.py`.
+POMDP" (version 4, Nov 30, 2026), with every change we have made to it
+applied. Changed items are marked **[v4]** (the v4 changes below) or
+**[Change #n]** (our departures from the PDF, listed in "Changes from the PDF"
+at the end). All values used in code live in `config.py`. Open questions are
+marked **Action item**.
 
 A POMDP of one New Jersey employer filling one entry-level job, where the law
 sets when it may ask about criminal records. Every reward term is in days of a
@@ -23,8 +24,9 @@ a calibration target, or is labeled as an assumption.
 4. **[v4]** Every exit (reject, rescind, declined offer, quit, firing) leads to
    V_new, which includes the t_new wait for the next applicant.
 5. **[v4]** V_new averages over group and the resume signal.
-6. **[v4]** Firing rates come from JOLTS layoffs and discharges by sector (still
-   to be pulled); Lundquist et al.'s 0.5% is the low sensitivity.
+6. **[v4]** Firing rates come from JOLTS layoffs and discharges by sector
+   (now pulled; see "Sectors simulated"); Lundquist et al.'s 0.5% is the low
+   sensitivity.
 7. **[v4]** A prior-conviction cost constant is deliberately *not* added yet.
 
 ---
@@ -359,8 +361,12 @@ entry-level worker's contribution, so it is a rough stand-in.
 
 **Sectors simulated.** Values pulled by `pull_sector_inputs.py` from the BLS
 and BEA APIs (series codes are built from the codes in `config.py`). Wages and
-ω are NJ; weekly hours, quit rates, firing rates, and time to fill are national. Time to
-fill here is JOLTS openings ÷ hires for 2025, × 365/12 days.
+ω are NJ; weekly hours, quit rates, firing rates, and time to fill are
+national. Weekly hours, quit and firing rates, and openings and hires are the
+means of the 12 monthly 2025 values (not seasonally adjusted). Time to fill
+here is JOLTS openings ÷ hires for 2025, × 365/12 days: average calendar
+months, which reproduce 30, 33, and 59 days. (The daily separation chance
+uses the spec's λ/30 instead; the two conversions are kept separate.)
 
 | Sector | Entry-level job | NJ median wage | Benefit load | Weekly hours | w per day | ω (NJ, 2025) | s per day | perf_bad | σ_bad | Quit rate (monthly) | Firing rate (monthly) **[v4]** | Time to fill |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -383,23 +389,25 @@ transportation and warehousing, janitors in administrative and support
 services, construction laborers). Each new sector is one entry in
 `config.SECTORS` and needs an entry-level occupation, matching OEWS, CES,
 JOLTS, ECEC, and BEA codes, and a job complexity (for perf_bad). Log any
-added sector in `SPEC_CHANGES.md`.
+added sector in "Changes from the PDF" at the end.
 
 **Daily surplus by days on the job** **[v4]** (days of surplus, from
-u(q, k) with ρ₁ = 0.65, ρ₂ = 0.79):
+u(q, k) with ρ₁ = 0.65, ρ₂ = 0.79). Values are what `reward.py` gives with
+unrounded ω (0.498, 0.616, 0.779); ω is shown rounded:
 
 | Sector (ω) | Good worker: days 1–14 / 15–84 / after | Bad worker: days 1–14 / 15–84 / after | Ramp loss per hire (good worker) |
 |---|---|---|---|
-| Retail (0.50) | 0.30 / 0.58 / 1.00 | −0.04 / 0.17 / 0.48 | 39 days of surplus |
-| Accommodation and food (0.62) | 0.08 / 0.45 / 1.00 | −0.37 / −0.09 / 0.32 | 52 days |
-| Health care (0.78) | −0.59 / 0.05 / 1.00 | −1.36 / −0.89 / −0.18 | 89 days |
+| Retail (0.50) | 0.30 / 0.58 / 1.00 | −0.03 / 0.17 / 0.48 | 39 days of surplus |
+| Accommodation and food (0.62) | 0.09 / 0.45 / 1.00 | −0.35 / −0.08 / 0.32 | 51 days |
+| Health care (0.78) | −0.59 / 0.05 / 1.00 | −1.35 / −0.88 / −0.18 | 89 days |
 
 The ramp loss per hire is (1 − ρ₁)·14/(1 − ω) + (1 − ρ₂)·70/(1 − ω) =
 19.6/(1 − ω).
 
 In health care, ω (0.78) is above perf_bad, so a bad worker loses money every
 day even when fully ramped: σ_bad is negative, m_bad must be raised for this
-sector, and overtime coverage also loses money, so c = 0. With the ramp, even a
+sector (**Action item:** no value chosen yet; the code uses 1.0 for every
+sector, within the 1.0–1.5 range), and overtime coverage also loses money, so c = 0. With the ramp, even a
 good worker loses money for the first two weeks (−0.59). In accommodation and
 food, a bad worker loses money until ramped. Part of the reason in health care
 is that many providers are nonprofits with little operating surplus, so the
@@ -677,6 +685,22 @@ believing 22.5%. A group A applicant with the same score carries a lower
 believed risk, so near the cutoff group B is rejected more often, which is the
 Agan and Starr mechanism. And when a record first surfaces at the check, the
 employer rescinds and loses the 14 days already spent.
+
+---
+
+## Changes from the PDF
+
+Places where this spec departs from, or fills a gap in, the PDF version. They
+are marked **[Change #n]** above. Log future changes here.
+
+| # | Parameter | PDF | Now | Why |
+|---|-----------|-----|-----|-----|
+| 1 | Share of applicants in group B, π_B (`SHARE_GROUP_B`) | 0.5 (matches the audit-study setup) | 0.128 | Group B = Black. NJ Black population share, NIH HDPulse (Census ACS). The NJ record rates are averages over NJ's real makeup, so splitting them by a 50/50 pool would give the wrong rate for each group. Proxy (adult population, not the entry-level applicant pool). |
+| 2 | How the population record rate is split by group | Not stated | rate_A = pop / ((1 − π_B) + π_B · RR_g), rate_B = RR_g · rate_A | Keeps the overall applicant pool at the NJ rates cited. With π_B = 0.128 and RR_g = 3: group A felony ≈ 6.0%, group B ≈ 17.9%. |
+| 3 | Relative chance a record holder applies, α_apply (`APPLY_RATE`) | Calibrated | 1.0 at every level for now | Not yet calibrated, so applicants match the NJ population. |
+| 4 | Resume signal strength, d_x (`RESUME_SEPARATION`) | Calibrated to the 4.7% of applications that reach an interview; range 0 to d | 0.31 for now (half of d = 0.63) | Not yet calibrated; fitting it needs the solved policy. |
+| 5 | Chance an offer is accepted, a (`OFFER_ACCEPT_RATE`) | Calibrated to UTMB's 54.2% start-work rate; range 0.5–0.9 | 0.56 for now | Starting work requires accepting, so a ≥ 0.542; 0.56 sits just above. Earlier code used Ashby's 0.82, the high end. |
+| 6 | Benefit load period (`ECEC_QUARTER`) | Retail from March 2026 ($26.41 ÷ $20.27 = 1.30); the others from June 2026 | June 2026 for every sector. Retail = $27.07 ÷ $20.71 = 1.31, so w = $92.72 and s = $93.32 (PDF $92.42 and $93.02) | One quarter for all sectors. The PDF's March retail figures can't be reproduced: the BLS API's March 2026 private retail series gives $26.64 ÷ $20.41. |
 
 ---
 

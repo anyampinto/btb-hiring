@@ -16,5 +16,4 @@ python3 reward.py          # prints each sector's daily surplus by days on the j
 - `reward.py`: the spec's reward in days of surplus: surplus unit s, vacancy value, ramp-up u(q, k), daily separation chance, hiring costs, employer penalties (planning only), and one-day steps for V_E and V_new used by the solver.
 - `test_reward.py`: checks reward.py against the spec's ramp table and worked example.
 - `test_simulate.py`: tests for the resume signal and the check result.
-- `SPEC.md`: the current spec (PDF v3 with SPEC_CHANGES applied).
-- `SPEC_CHANGES.md`: where the code departs from the spec.
+- `SPEC.md`: the current spec (v4), including where it departs from the PDF ("Changes from the PDF") and open Action items.
