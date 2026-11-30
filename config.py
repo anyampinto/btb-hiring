@@ -64,3 +64,57 @@ CHECK_FALSE_ALARM_RATE = 0.03    # phi, flags a clean applicant, range 0.01-0.08
 # al. 2025). Starting work requires accepting, so a is at least 0.542.
 # Placeholder for now: 0.56. Ashby's 82% (tech-heavy) is the high end.
 OFFER_ACCEPT_RATE = 0.56
+
+# --- Sector inputs (pull_sector_inputs.py) ------------------------------------
+# Spec Section 3, "Sectors simulated". BLS series are built from the codes
+# below; BEA values come from the Regional dataset. BEA needs a free API key
+# in the BEA_API_KEY environment variable (https://apps.bea.gov/API/signup/).
+SECTOR_OUTPUT_PATH = "data/sector_inputs.csv"
+
+NJ_STATE_CODE = "34"           # FIPS code for New Jersey
+DATA_YEAR = 2025               # OEWS May 2025, JOLTS and CES 2025, BEA 2025
+ECEC_YEAR = 2026               # ECEC quarter used for every sector's benefit load
+ECEC_QUARTER = "Q02"           # June 2026. See SPEC_CHANGES.md.
+
+DAYS_PER_WEEK = 7              # w = hourly wage x benefit load x weekly hours / 7
+DAYS_PER_MONTH = 365 / 12      # time to fill = openings / hires x days per month;
+                               # 365/12 reproduces the spec's 30, 33, and 59 days
+
+# Output of a bad worker / a good one, by job complexity. Hunter et al. 1990.
+PERF_BAD = {"low": 0.74, "medium": 0.59}
+
+SECTORS = [
+    {
+        "sector": "Retail trade",
+        "job": "Cashiers",
+        "soc_code": "412011",          # OEWS occupation
+        "ces_industry": "42000000",    # CES average weekly hours
+        "jolts_industry": "440000",    # JOLTS quits, openings, hires
+        "ecec_owner": "2",             # ECEC: 1 = civilian, 2 = private industry
+        "ecec_industry": "412000",
+        "bea_line_code": 35,           # SAGDP2 / SAGDP4 line
+        "complexity": "low",
+    },
+    {
+        "sector": "Accommodation and food services",
+        "job": "Fast food and counter workers",
+        "soc_code": "353023",
+        "ces_industry": "70720000",
+        "jolts_industry": "720000",
+        "ecec_owner": "2",
+        "ecec_industry": "700000",     # leisure and hospitality (no narrower ECEC series)
+        "bea_line_code": 79,
+        "complexity": "low",
+    },
+    {
+        "sector": "Health care and social assistance",
+        "job": "Nursing assistants",
+        "soc_code": "311131",
+        "ces_industry": "65620000",
+        "jolts_industry": "620000",
+        "ecec_owner": "1",             # civilian, as in the spec (ECEC Table 2)
+        "ecec_industry": "620000",
+        "bea_line_code": 70,
+        "complexity": "low",
+    },
+]

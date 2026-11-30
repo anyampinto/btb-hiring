@@ -11,6 +11,7 @@ Model: Question, Parameters, and POMDP" (Nov 29, 2026). Every value lives in
 | 3 | Relative chance a record holder applies (`APPLY_RATE`) | Tuned (Calibrated) | 1.0 at every level for now | Not yet calibrated, so applicants match the NJ population. Calibration (Section 4) will change these values. |
 | 4 | Resume signal strength d_x (`RESUME_SEPARATION`) | Tuned (Calibrated) to the 4.7% of applications that reach an interview; range 0 to d | 0.31 for now (half of d = 0.63) | Not yet calibrated; fitting it needs the solved policy. |
 | 5 | Chance an offer is accepted, a (`OFFER_ACCEPT_RATE`) | Tuned (Calibrated) to UTMB's 54.2% start-work rate for offer recipients without a record; range 0.5–0.9 | 0.56 for now | Not yet calibrated. Starting work requires accepting, so a is at least 0.542; 0.56 sits just above. Earlier code used Ashby's 0.82, which the spec calls the high end. |
+| 6 | Benefit load period (`ECEC_QUARTER`) | Retail from March 2026 ($26.41 ÷ $20.27 = 1.30); leisure and hospitality and health care from June 2026 | June 2026 for every sector. Retail = $27.07 ÷ $20.71 = 1.31, so retail w = $92.72 and s = $93.32 (spec $92.42 and $93.02) | One quarter for all sectors. The spec's March retail figures can't be reproduced anyway: the BLS API's March 2026 private retail series (CMU2014120000000D / CMU2024120000000D) gives $26.64 ÷ $20.41. |
 
 ## Notes on interpretation (not changes)
 
@@ -33,6 +34,15 @@ Model: Question, Parameters, and POMDP" (Nov 29, 2026). Every value lives in
   A false alarm's level is drawn from the applicant pool's mix: the share of
   each level among record holders in the pool, both groups combined. Because
   RR_g applies to every level, this is also each group's own mix.
+- **Sector table.** `pull_sector_inputs.py` (named in the spec but never
+  written until now) builds it from the BLS API (OEWS, CES, JOLTS, ECEC) and
+  the BEA Regional API (SAGDP2, SAGDP4; needs `BEA_API_KEY`). Series codes
+  are built from the codes in `config.py`. Weekly hours, quit rates, and
+  openings and hires are the means of the 12 monthly 2025 values (not
+  seasonally adjusted).
+- **Time to fill** = openings ÷ hires × 365/12 days. Average calendar months
+  (not the 30 days used for λ/30) reproduce the spec's 30, 33, and 59 days.
+- Apart from change #6, every sector value matches the spec.
 
 ## Open checks
 
