@@ -245,8 +245,8 @@ $$V_{new}(t)=v\,\min(t_{new},t)+\sum_{g}P(g)\sum_{x=1}^{5}0.2\;V\big((g,\text{ap
 
 The employer is a Bayesian with a possibly biased prior. Before learning
 anything about an applicant, it believes group B's chance of each record level
-among *applicants* (the pool after thinning by α_apply) is the true rate
-multiplied by one bias parameter κ. ASK and the check are the evidence that
+among *applicants* (the pool after thinning by α_apply) has the true odds
+multiplied by one bias parameter κ. **[Change #7]** ASK and the check are the evidence that
 update this prior. The law only controls when the ASK update can happen. Under
 R0 the employer can ask on the application, so the prior is replaced by
 evidence almost immediately. Under R1 and R2 the update is delayed, so the
@@ -255,7 +255,18 @@ alone, and group B is screened out more often. Separately, the employer may
 hold a direct group preference β_B, a penalty in days for hiring a group B
 worker.
 
-$$P_{emp}(r \mid B, \text{applied}) = \kappa\, P(r \mid B, \text{applied}) \ \text{for } r \ne none, \qquad P_{emp}(none \mid B, \text{applied}) = 1 - \kappa\, P(\text{any record} \mid B, \text{applied})$$
+$$P_{emp}(r \mid B, \text{applied}) \propto \begin{cases} \kappa\, P(r \mid B, \text{applied}) & r \ne none \\ P(none \mid B, \text{applied}) & r = none \end{cases}$$
+
+**Odds, not rates. [Change #7]** Each record level's weight is multiplied by
+κ, "no record" keeps its true weight, and the weights are rescaled to sum to 1.
+This multiplies the odds of having any record (record holders per clean
+applicant) by κ and keeps the true mix of record levels. The PDF scaled the
+rate instead, κ · P(r | B, applied), which breaks for κ above about 1.85:
+group B's any-record rate is about 54%, so the belief would pass 100%. With
+odds, any κ ≥ 0 gives a valid belief (κ = 1.5: 54% → 64%; κ = 2: 70%). Group
+A's prior is unbiased. **Action item (check with teammate):** confirm the odds
+version over the PDF's rate version. A calibrated κ means "κ times the odds,"
+not "κ times the rate," and should be reported that way.
 
 Even with κ = 1 the employer uses group as a clue when it cannot ask, because
 true record rates differ by group (RR_g = 3). κ measures the exaggeration on
@@ -651,18 +662,19 @@ One group B applicant under R1 (NJ), in an illustrative sector with ω = 0.6
 and w = $120 a day, so s = $80. With the ramp (ρ₁ = 0.65, ρ₂ = 0.79, K = 84), a
 good worker's daily surplus is 0.125 in days 1–14, 0.475 in days 15–84, and 1
 after; a bad worker's (perf_bad = 0.74) is −0.30, −0.04, and 0.35. Suppose the
-true chance of a record is 15% and the employer believes 22.5% (κ = 1.5). The
+true chance of a record is 15% and the employer believes about 21% (κ = 1.5
+on the odds: 0.176 × 1.5 = 0.265 → 20.9%) **[Change #7]**. The
 applicant has no record and is a good worker. No coverage, so vacant days earn
 0. For simplicity, the example skips the resume signal and β_B and follows the
 path where the offer is accepted (the code uses a = 0.56 for that chance).
 
-1. **Applied.** ASK is not allowed yet. Belief: 22.5% record, 50% good worker.
+1. **Applied.** ASK is not allowed yet. Belief: 21% record, 50% good worker.
    The employer interviews: $66, or 0.8 days of surplus, plus 7 vacant days
    that earn nothing.
 2. **Interviewed, score high.** A good worker scores high 43% of the time and
    a bad one 21%, so the belief in a good worker rises to 67%.
 3. **ASK, answer no.** A record holder would admit it 80% of the time, so the
-   record belief drops to 5.5%.
+   record belief drops to 5.0%.
 4. **OFFER, accepted.** The check costs $49, or 0.6 days, and the job stays
    vacant 7 more days (3 for the offer, 4 for the check). The check is clean,
    so the record belief drops to about 2%.
@@ -681,7 +693,7 @@ path where the offer is accepted (the code uses a = 0.56 for that chance).
 **What delaying ASK changes.** Under R0, a "yes" at step 1 lets the employer
 reject before spending $66 and 7 vacant days on an interview. Under R2, step 3
 moves after the offer, so the employer decides whether to offer while still
-believing 22.5%. A group A applicant with the same score carries a lower
+believing 21%. A group A applicant with the same score carries a lower
 believed risk, so near the cutoff group B is rejected more often, which is the
 Agan and Starr mechanism. And when a record first surfaces at the check, the
 employer rescinds and loses the 14 days already spent.
@@ -701,6 +713,7 @@ are marked **[Change #n]** above. Log future changes here.
 | 4 | Resume signal strength, d_x (`RESUME_SEPARATION`) | Calibrated to the 4.7% of applications that reach an interview; range 0 to d | 0.31 for now (half of d = 0.63) | Not yet calibrated; fitting it needs the solved policy. |
 | 5 | Chance an offer is accepted, a (`OFFER_ACCEPT_RATE`) | Calibrated to UTMB's 54.2% start-work rate; range 0.5–0.9 | 0.56 for now | Starting work requires accepting, so a ≥ 0.542; 0.56 sits just above. Earlier code used Ashby's 0.82, the high end. |
 | 6 | Benefit load period (`ECEC_QUARTER`) | Retail from March 2026 ($26.41 ÷ $20.27 = 1.30); the others from June 2026 | June 2026 for every sector. Retail = $27.07 ÷ $20.71 = 1.31, so w = $92.72 and s = $93.32 (PDF $92.42 and $93.02) | One quarter for all sectors. The PDF's March retail figures can't be reproduced: the BLS API's March 2026 private retail series gives $26.64 ÷ $20.41. |
+| 7 | Employer's bias κ: what it multiplies | The rate: P_emp(r ∣ B) = κ · P(r ∣ B) for r ≠ none | The odds: each record level's weight × κ, then rescaled | The rate version gives beliefs above 100% once κ > 1 / 0.54 ≈ 1.85, which calibration to Agan and Starr's 7% → 43% gap could need. The odds version is valid for any κ and keeps the true mix of levels. Worked example: 22.5% → 21%, 5.5% → 5.0%. Action item: confirm with teammate. |
 
 ---
 
