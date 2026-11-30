@@ -123,6 +123,28 @@ Hispanic, Asian, and others), not only white applicants. **[Change #1]**
 | R1 | No | Yes | Yes |
 | R2 | No | No | Yes |
 
+**ASK at the offered stage is kept (Anya decided; ask Spurti).** ASK and
+the background check are separate. ASK is the employer asking the applicant
+whether they have a record: the answer is instant and free. The check is a
+vendor search of court records that runs after every accepted offer in every
+regime, costing c_chk and t_chk days (charged in OFFER). The law in each
+regime limits only *when the employer may ask*, not the check:
+
+- **R0** (NJ before March 2015; UTMB before September 2014): the employer may
+  ask at any stage, including on the application.
+- **R1** (NJ's Opportunity to Compete Act, N.J.S.A. 34:6B-11 to -19): no
+  questions about records during the initial application process, which
+  ends after the first interview. ASK is allowed from the interviewed stage on.
+- **R2** (UTMB after September 2014): no questions until a conditional offer
+  is made. ASK is allowed only at the offered stage.
+
+Asking at the offered stage, after the check, is not redundant. The check
+misses 36% of records (δ = 0.64), and ASK catches 80% of record holders
+(h = 0.8), so a "yes" can reveal a record the check missed. Under R2 this is
+the only ASK the employer has, so dropping it would turn R2 into "never ask,
+check only" and change the R2 results. R0 and R1 would barely change, since
+the employer usually asks earlier there.
+
 ### Observations and transitions
 
 The resume signal and the interview score both depend only on quality; the
@@ -264,7 +286,7 @@ applicant) by κ and keeps the true mix of record levels. The PDF scaled the
 rate instead, κ · P(r | B, applied), which breaks for κ above about 1.85:
 group B's any-record rate is about 54%, so the belief would pass 100%. With
 odds, any κ ≥ 0 gives a valid belief (κ = 1.5: 54% → 64%; κ = 2: 70%). Group
-A's prior is unbiased. **Action item (check with teammate):** confirm the odds
+A's prior is unbiased. **Action item (Anya decided; ask Spurti):** confirm the odds
 version over the PDF's rate version. A calibrated κ means "κ times the odds,"
 not "κ times the rate," and should be reported that way.
 
@@ -319,22 +341,77 @@ probabilities P(a | x, t) found in the planning run:
 
 $$V^{eval}(x,t)=\sum_{a}P(a\mid x,t)\,Q^{eval}(x,a,t), \qquad J^{eval}=V^{eval}_{new}(H)$$
 
+So the biases reach the evaluation only through the actions the employer
+chose. Its expectations use the truth.
+
+**Benchmark.** A third run: planning with κ = 1, π_r = β_B = 0, and strict
+best choices (τ → 0, the plain maximum). It gives J* by sector and regime.
+
+- **Cost of the employer's beliefs, tastes, and randomness:** J* − J^eval.
+  With the placeholders (κ = 1, π_r = β_B = 0) this gap is only the cost of
+  τ's randomness.
+
+**Action item (Anya decided; ask Spurti):** **save the benchmark policy.** The
+benchmark does not depend on κ, β_B, π_r, or τ, so solve it once per sector
+and regime and write its policy and J* to a file
+(`results/benchmark_policy.npz`; the policy is stored as the index of the
+best action at every state and t), so the optimal policy is on record and is
+not recomputed for each comparison. Then re-solve only the employer's
+planning and evaluation runs as κ, β_B, π_r, and τ are varied, and compare
+with the saved benchmark. The file stores the other `config.py` inputs it
+was solved with, and is re-made automatically when any of them change. Each
+run's J* is also written into the run log (below).
+
 **Order of computation.** Because a quit or firing reopens the job, values
 depend on days left, t. Solve by backward induction from t = 0 up to t = H.
 Every exit (reject, rescind, declined offer, quit, firing) leads to V_new at a
 smaller t, because every restart takes at least t_new ≥ 1 days, so each value
-uses only values already computed and no guessing loop is needed. About a
-thousand hiring-stage situations times 365 days, plus the employed values
-(2 qualities × 4 record levels × 85 tenure values × 365 days, about 250,000
-numbers), is small enough to solve exactly.
+uses only values already computed and no guessing loop is needed. There
+are 570 hiring-stage situations (below) times 365 days, plus the employed
+values (2 qualities × 4 record levels × 85 tenure values × 365 days, about
+250,000 numbers), which is small enough to solve exactly.
+
+**How `solver.py` does it.**
+
+- **Visible states** (t is tracked separately): applied = group × resume
+  group × ASK answer (not asked / yes / no), 30 states; interviewed = also ×
+  score (low / medium / high), 90; offered = also × check result (5 values),
+  450. Total 570.
+- **Order within each day t:** V_new(t), from the applied values at t − t_new;
+  then V_E(t), from V_E(t − 1) and V_new(t − 1); then the offered, interviewed,
+  and applied stages, each looking ahead only to smaller t (HIRE uses V_E(t),
+  OFFER uses offered values at t − t_off − t_chk, INTERVIEW uses interviewed
+  values at t − t_int). ASK takes 0 days, so within a stage the states where
+  the answer is known are settled before the not-asked states.
+- **τ = 0** means the plain maximum, with exact ties split evenly between the
+  tied actions (the benchmark uses this).
+- **Cost of delaying ASK** is computed from J^eval, the real value of the
+  employer's policy, not its own planning J: J^eval(R0) − J^eval(R1 or R2).
+- **Runtime:** under a second for all 3 sectors × 3 regimes × 3 runs.
+
+**First results with the placeholders.** With κ = 1, π_r = β_B = 0, and τ =
+0.1, every gap is a fraction of a day (log of Nov 30, 2026). The cost of
+delaying ASK can even be slightly *negative*: the employer gets nothing from
+asking (no penalties), and each extra ASK choice under R0 is one more
+slightly random decision, so R0's real value can fall just below R1's. The
+benchmark (τ = 0) has J*(R0) ≥ J*(R1) ≥ J*(R2), as it must. Meaningful
+results need calibrated π_r, β_B, κ, and τ.
 
 - **Cost of delaying ASK:** J under R0 minus J under R1 or R2, in days of
   surplus.
 - **Value of asking** at a state: how much the best expected value rises if
-  the ASK answer were known there.
+  the ASK answer were known there. **Built after the solver**, together with the
+  outcome simulation (it is a report on the solved model, not part of it).
 - **Policy:** P(a | x, t), the chance of each action at each visible state. The
   simulator runs fake applicants through it to produce the outputs in
   Section 1.
+
+**Run log.** Each run of `solver.py` appends to one running text file,
+`results/solver_runs.txt`: a header identifying the run (date and time, and
+the κ, β_B, π_r, and τ used), then a table by sector and regime of J
+(planning), J^eval, the benchmark's J*, the gap J* − J^eval, and the cost of
+delaying ASK. Earlier runs are kept, so results can be
+compared without scrolling the terminal.
 
 ---
 
@@ -394,7 +471,7 @@ Benefit loads, all from ECEC June 2026 **[Change #6]**: retail from private
 industry ($27.07 ÷ $20.71); leisure and hospitality from private industry
 ($21.33 ÷ $17.25); health care from civilian ($50.68 ÷ $35.26).
 
-**Action item (this is Anya, note to ask Spurti): more sectors.** Consider adding sectors beyond these three
+**Action item (Anya decided; ask Spurti):** **more sectors.** Consider adding sectors beyond these three
 once the solver runs on them, as a sensitivity check (candidates: laborers in
 transportation and warehousing, janitors in administrative and support
 services, construction laborers). Each new sector is one entry in
@@ -417,7 +494,7 @@ The ramp loss per hire is (1 − ρ₁)·14/(1 − ω) + (1 − ρ₂)·70/(1 �
 
 In health care, ω (0.78) is above perf_bad, so a bad worker loses money every
 day even when fully ramped: σ_bad is negative, m_bad must be raised for this
-sector (**Action item:** no value chosen yet; the code uses 1.0 for every
+sector (**Action item (Anya decided; ask Spurti):** no value chosen yet; the code uses 1.0 for every
 sector, within the 1.0–1.5 range), and overtime coverage also loses money, so c = 0. With the ramp, even a
 good worker loses money for the first two weeks (−0.59). In accommodation and
 food, a bad worker loses money until ramped. Part of the reason in health care
@@ -508,8 +585,15 @@ $$d = \frac{2\rho}{\sqrt{1 - \rho^2}}$$
 |---|---|---|---|---|---|
 | Days from application to interview | t_int | 7 | 3–14 | Tuned toward SHRM's 39-day time to fill, measured from application to acceptance for the first fill only | Calibrated |
 | Days from interview to offer | t_off | 3 | 1–7 | Tuned with t_int, as above | Calibrated |
-| Days to find the next applicant | t_new | 2 | 1–5 | Entry-level roles get a steady flow of applicants | Assumption |
+| Days to find the next applicant | t_new | 2 (fixed; see Action item below) | 1–5 | Entry-level roles get a steady flow of applicants | Assumption |
 | Chance an offered applicant starts | a | **0.56 until calibrated** **[Change #5]** | 0.5–0.9 | Calibrated to UTMB's 54.2% start-work rate for offer recipients without a record (Weiss et al. 2025). Starting work requires accepting, so a ≥ 0.542; 0.56 sits just above. With daily withdrawal removed, a covers all drop-off after the offer. Ashby Q1 2026's 82% (tech-heavy vendor data) is the high-end sensitivity | Calibrated |
+
+**Action item (Anya decided; ask Spurti):** **random t_new.** The wait for the next applicant may vary around 2
+days. Not changed yet. If made random it should be a whole number of days of
+at least 1 (not a normal, which can be negative or fractional), e.g. uniform
+on 1–5 or 1 + Poisson(1); V_new then averages over the wait. Because values
+change slowly with t, a random wait with mean 2 should give nearly the same
+results as a fixed 2, so this is best run as a sensitivity check.
 
 ### Hiring costs
 
@@ -554,11 +638,11 @@ reflects that worker's output. Using the raw 52.7 and 64.6 would count the
 
 (d_x, also Calibrated, is listed under Resume and interview.)
 
-**Action item: placeholders until calibration. [Change #8]** κ = 1.0, τ =
+**Action item (Anya decided; ask Spurti):** **placeholders until calibration. [Change #8]** κ = 1.0, τ =
 0.1 days, and π_r = β_B = 0 are stand-ins so the solver can run before
 Section 4's calibration. With κ = 1 the planning and evaluation runs use the
 same beliefs, which makes the first solver runs easy to check. Replace all
-four with calibrated values; confirm the placeholders with teammate.
+four with calibrated values.
 
 ---
 
@@ -719,8 +803,8 @@ are marked **[Change #n]** above. Log future changes here.
 | 4 | Resume signal strength, d_x (`RESUME_SEPARATION`) | Calibrated to the 4.7% of applications that reach an interview; range 0 to d | 0.31 for now (half of d = 0.63) | Not yet calibrated; fitting it needs the solved policy. |
 | 5 | Chance an offer is accepted, a (`OFFER_ACCEPT_RATE`) | Calibrated to UTMB's 54.2% start-work rate; range 0.5–0.9 | 0.56 for now | Starting work requires accepting, so a ≥ 0.542; 0.56 sits just above. Earlier code used Ashby's 0.82, the high end. |
 | 6 | Benefit load period (`ECEC_QUARTER`) | Retail from March 2026 ($26.41 ÷ $20.27 = 1.30); the others from June 2026 | June 2026 for every sector. Retail = $27.07 ÷ $20.71 = 1.31, so w = $92.72 and s = $93.32 (PDF $92.42 and $93.02) | One quarter for all sectors. The PDF's March retail figures can't be reproduced: the BLS API's March 2026 private retail series gives $26.64 ÷ $20.41. |
-| 7 | Employer's bias κ: what it multiplies | The rate: P_emp(r ∣ B) = κ · P(r ∣ B) for r ≠ none | The odds: each record level's weight × κ, then rescaled | The rate version gives beliefs above 100% once κ > 1 / 0.54 ≈ 1.85, which calibration to Agan and Starr's 7% → 43% gap could need. The odds version is valid for any κ and keeps the true mix of levels. Worked example: 22.5% → 21%, 5.5% → 5.0%. Action item: confirm with teammate. |
-| 8 | Employer behavior: κ, τ, π_r, β_B | Calibrated, no starting values | κ = 1.0, τ = 0.1 days, π_r = β_B = 0 until calibrated | Placeholders so the solver can run before calibration, which needs the solver. κ = 1 is no bias, the bottom of its range. τ = 0.1 is below the smallest cost in the model, so choices are nearly strict. Action item: confirm with teammate. |
+| 7 | Employer's bias κ: what it multiplies | The rate: P_emp(r ∣ B) = κ · P(r ∣ B) for r ≠ none | The odds: each record level's weight × κ, then rescaled | The rate version gives beliefs above 100% once κ > 1 / 0.54 ≈ 1.85, which calibration to Agan and Starr's 7% → 43% gap could need. The odds version is valid for any κ and keeps the true mix of levels. Worked example: 22.5% → 21%, 5.5% → 5.0%. Action item (Anya decided; ask Spurti). |
+| 8 | Employer behavior: κ, τ, π_r, β_B | Calibrated, no starting values | κ = 1.0, τ = 0.1 days, π_r = β_B = 0 until calibrated | Placeholders so the solver can run before calibration, which needs the solver. κ = 1 is no bias, the bottom of its range. τ = 0.1 is below the smallest cost in the model, so choices are nearly strict. Action item (Anya decided; ask Spurti). |
 
 ---
 
