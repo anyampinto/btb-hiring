@@ -118,3 +118,49 @@ SECTORS = [
         "complexity": "low",
     },
 ]
+
+# --- Reward (reward.py) -------------------------------------------------------
+# Spec v4, Section 2 "Reward" and Section 3. All rewards are in days of a good,
+# fully ramped worker's surplus, s dollars.
+WINDOW_DAYS = 365              # H, range 180-730
+
+# Days each step takes (spec Section 3, "Time and offer acceptance")
+DAYS_TO_INTERVIEW = 7          # t_int, range 3-14
+DAYS_TO_OFFER = 3              # t_off, range 1-7
+DAYS_FOR_CHECK = 4             # t_chk, range 3-5
+DAYS_TO_NEXT_APPLICANT = 2     # t_new, range 1-5
+
+# Hiring costs in dollars (divided by s in reward.py)
+INTERVIEW_COST = 66            # c_int
+CHECK_COST = 49                # c_chk, range 30-95
+
+# Vacancy coverage
+COVERAGE_SHARE = 0.0           # c, share of a vacancy's work covered by coworkers, range 0-1
+OVERTIME_PREMIUM = 1.5         # coworkers are paid 1.5x (FLSA)
+
+# Ramp-up: output of a new hire relative to a settled worker (Bishop 1991, EOPP)
+RAMP_1 = 0.65                  # rho_1, days 1 to RAMP_1_LAST_DAY, range 0.53-0.80
+RAMP_2 = 0.79                  # rho_2, days after that through RAMP_LAST_DAY, range 0.65-0.90
+RAMP_1_LAST_DAY = 14           # end of weeks 1-2
+RAMP_LAST_DAY = 84             # K, end of weeks 3-12, range 42-340
+
+# Separations. Monthly rates come from data/sector_inputs.csv (JOLTS).
+DAYS_PER_SEPARATION_MONTH = 30           # daily chance = monthly rate / 30
+QUIT_MULTIPLIER_RECORD = 0.84            # m_quit, any record, range 0.76-0.93
+FIRE_MULTIPLIER = {                      # m_fire,r, Lundquist et al. 2018
+    "none": 1.0,
+    "minor_misd": 1.21,                  # range 1.18-1.24
+    "serious_misd": 1.21,                # range 1.18-1.24
+    "felony": 0.94,                      # range 0.89-1.00
+}
+FIRE_MULTIPLIER_BAD = 1.0                # m_bad, range 1.0-1.5; raise it if omega > perf_bad
+
+# Employer tastes, in days of surplus. Used in planning only, never in
+# evaluation. Calibrated later (Section 4); 0 until then.
+RECORD_PENALTY = {                       # pi_r
+    "none": 0.0,
+    "minor_misd": 0.0,
+    "serious_misd": 0.0,
+    "felony": 0.0,
+}
+GROUP_B_PENALTY = 0.0                    # beta_B

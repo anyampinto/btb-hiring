@@ -43,6 +43,17 @@ Model: Question, Parameters, and POMDP" (Nov 29, 2026). Every value lives in
 - **Time to fill** = openings ÷ hires × 365/12 days. Average calendar months
   (not the 30 days used for λ/30) reproduce the spec's 30, 33, and 59 days.
 - Apart from change #6, every sector value matches the spec.
+- **Firing rate λ_fire** (spec v4) is the national JOLTS layoffs-and-discharges
+  rate, the mean of the 12 monthly 2025 values (not seasonally adjusted):
+  1.05% retail, 1.10% accommodation and food, 0.70% health care. That is the
+  annual Table 24 rate ÷ 12. It includes layoffs, so it is an upper bound;
+  0.5% is the low sensitivity.
+- **Ramp table rounding.** `reward.py` uses unrounded ω (0.498, 0.616,
+  0.779), so a few cells differ from the spec's table, which uses ω rounded
+  to 0.50, 0.62, 0.78: retail bad worker days 1–14 is −0.03 (spec −0.04);
+  accommodation is 0.09 / −0.35 / −0.08 (spec 0.08 / −0.37 / −0.09) with a
+  51-day ramp loss (spec 52); health care bad worker is −1.35 / −0.88 (spec
+  −1.36 / −0.89).
 
 ## Open checks
 

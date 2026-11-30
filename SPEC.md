@@ -1,14 +1,31 @@
 # Ban-the-Box Hiring Model: Question, Parameters, and POMDP
 
 *Current spec.* This is "Ban-the-Box Hiring Model: Question, Parameters, and
-POMDP" (version 3, Nov 29, 2026) with every change in
-[SPEC_CHANGES.md](SPEC_CHANGES.md) applied. Changed items are marked
-**[Change #n]**. All values used in code live in `config.py`.
+POMDP" (version 4, Nov 30, 2026): version 3 with every change in
+[SPEC_CHANGES.md](SPEC_CHANGES.md) applied, plus the v4 changes below. Changed
+items are marked **[Change #n]** (from SPEC_CHANGES.md) or **[v4]**. All values
+used in code live in `config.py`.
 
 A POMDP of one New Jersey employer filling one entry-level job, where the law
 sets when it may ask about criminal records. Every reward term is in days of a
 good worker's surplus (output minus pay), and every number below has a source,
 a calibration target, or is labeled as an assumption.
+
+**Changes in v4**
+
+1. **[v4]** The reward is rewritten in surplus units, with a day-by-day
+   ramp-up for new hires (a worker's output is below normal for their first
+   weeks but their pay is not). The value of an employed worker now depends on
+   days on the job. This replaces the earlier lump-sum training-cost idea.
+2. **[v4]** Daily applicant withdrawal (w) is removed. The chance an offer is
+   accepted, a, covers all dropout after the offer. a = 0.56.
+3. **[v4]** The misconduct module is removed (λ_mis, m_mis, C_mis).
+4. **[v4]** Every exit (reject, rescind, declined offer, quit, firing) leads to
+   V_new, which includes the t_new wait for the next applicant.
+5. **[v4]** V_new averages over group and the resume signal.
+6. **[v4]** Firing rates come from JOLTS layoffs and discharges by sector (still
+   to be pulled); Lundquist et al.'s 0.5% is the low sensitivity.
+7. **[v4]** A prior-conviction cost constant is deliberately *not* added yet.
 
 ---
 
@@ -44,7 +61,8 @@ three regimes, as in practice.
 | Cost of delaying ASK | Expected surplus per opening under R0 minus R1, R0 minus R2, and R1 minus R2, in days of surplus (× s for dollars) |
 | Value of asking | How much knowing the ASK answer is worth at each stage, in days of surplus |
 | Days to fill | Average vacant days until a hire |
-| Turnover | Quits, firings, misconduct discharges (if the module is on), and refills per opening |
+| Turnover | Quits, firings, and refills per opening **[v4]** |
+| Ramp-up loss | Surplus lost while new hires ramp up, per opening, in days of surplus **[v4]** |
 | Hires with a record | Share of hires at each record level |
 | Group gap | Offer rate of group A ÷ group B among equally qualified applicants |
 | Legal exposure | Rescissions and record-based rejections per 1,000 openings |
@@ -63,8 +81,8 @@ small effect is possible.
 
 The employer's problem is a POMDP (S, A, O, T, Z, R, γ): it cares about the
 applicant's record and quality but only sees noisy clues. There are about a
-thousand visible situations for each day left in the window, so it can be
-solved exactly.
+thousand visible situations at the hiring stages for each day left in the
+window, so it can be solved exactly.
 
 ### States
 
@@ -77,7 +95,8 @@ episode.
 employed}; resume signal x ∈ {1, …, 5}, seen at application; interview score
 y ∈ {not yet, low, medium, high}; ASK answer u ∈ {not asked, yes, no}; check
 result z ∈ {not run, clean, minor misdemeanor, serious misdemeanor, felony};
-and days left in the window, t.
+days left in the window, t; and, once a worker is employed, days on the job,
+k. **[v4]**
 
 **Groups.** Group B is Black applicants; group A is everyone else (white,
 Hispanic, Asian, and others), not only white applicants. **[Change #1]**
@@ -88,11 +107,11 @@ Hispanic, Asian, and others), not only white applicants. **[Change #1]**
 |---|---|---|---|
 | ASK | Whenever the regime allows; once | Applicant says whether they have a record | 0 |
 | INTERVIEW | Applied | Score y comes back; stage becomes interviewed | t_int |
-| OFFER | Interviewed | Accepted with chance a, else a new applicant; if accepted, the check runs and z comes back | t_off, plus t_chk if accepted |
-| HIRE | Offered | Worker starts; stage becomes employed | 0 |
-| RESCIND | Offered | Offer withdrawn; new applicant | t_new |
-| REJECT | Applied or interviewed | New applicant | t_new |
-| (none) | Employed | Each day the worker may quit or be fired; if so, the job is vacant again and a new applicant arrives | 1 |
+| OFFER | Interviewed | Accepted with chance a, else the applicant is gone; if accepted, the check runs and z comes back | t_off, plus t_chk if accepted |
+| HIRE | Offered | Worker starts; stage becomes employed, k = 1 | 0 |
+| RESCIND | Offered | Offer withdrawn; the job restarts | 0, then the t_new wait for the next applicant **[v4]** |
+| REJECT | Applied or interviewed | The job restarts | 0, then the t_new wait for the next applicant **[v4]** |
+| (none) | Employed | Each day the worker may quit or be fired; if so, the job is vacant again and the job restarts | 1 |
 
 **Action mask (the law).** Only ASK is restricted.
 
@@ -113,7 +132,8 @@ $$x \sim \mathcal{N}(\pm d_x/2,\ 1), \qquad y \sim \mathcal{N}(\pm d/2,\ 1), \qq
 
 "Five equal-sized groups" uses fixed cut points: the quintiles of the
 applicant mixture of N(+d_x/2, 1) and N(−d_x/2, 1), not sample quantiles. That
-keeps P(x | q) exact for the solver.
+keeps P(x | q) exact for the solver, and gives every value of x probability
+0.2 in the applicant mixture.
 
 ASK returns "yes" with chance h if the applicant has a record, and never
 otherwise. The check finds a real record with chance δ and reports its true
@@ -122,55 +142,102 @@ reporting a level drawn from the applicant pool's mix: the share of each level
 among record holders in the pool, both groups combined. Because RR_g applies
 to every level, this is also each group's own mix. A "no" to ASK followed by a
 flag gets no special lying rule: the employer treats it like any flagged case,
-using its updated belief. Hidden states never change. Each day of waiting, the
-applicant withdraws with chance w, which sends the employer to a new
-applicant.
+using its updated belief. Hidden states never change. **[v4]** There is no
+daily dropout while an applicant waits: the only dropout is the chance 1 − a
+that an offered applicant does not start, which covers withdrawals, declined
+offers, and other drop-off after the offer.
 
 In the simulated data, each applicant carries a *potential* value of every
 observation (resume signal, interview score, ASK answer, check result, offer
 acceptance), whether or not the employer's policy ever reveals it. The "not
 asked / not yet / not run" values come from the policy, not the Bayes net.
 
-### Reward (in days of surplus)
+### Reward (in days of surplus) **[v4]**
 
 The employer maximizes expected surplus (what workers produce minus what they
-cost) from the opening over the first H days. The unit is one day of a good
-worker's surplus, s dollars, so every sector's results are in comparable days
-and convert to dollars by multiplying by s. Dollar costs are divided by s.
+cost) from the opening over the first H days. The unit is one day of a good,
+fully ramped worker's surplus, s dollars, so every sector's results are in
+comparable days and convert to dollars by multiplying by s. Dollar costs are
+divided by s. Throughout, t is the days left, V is zero when t ≤ 0, and an
+action that lasts d days also earns v for each of its vacant days, v·min(d, t).
 
-| Event | Reward (days of surplus) | Backing |
-|---|---|---|
-| Each day a good worker is employed | +1 | The unit |
-| Each day a bad worker is employed | +σ_bad | Hunter et al. 1990 output spread; sector wage share ω |
-| Each vacant day | +v (0 with no coverage) | Coworkers covered at time-and-a-half, per the FLSA |
-| INTERVIEW | −c_int / s | Interviewer hours × interviewer compensation |
-| OFFER, if accepted | −c_chk / s | Check price |
-| HIRE | −π_r, the employer's record penalty, and −β_B for a group B hire | Calibrated to employer behavior |
-| Quit or firing | Job becomes vacant; a new applicant arrives | BLS JOLTS, Minor et al., Lundquist et al. |
-| Misconduct incident (optional module) | −C_mis / s, and the worker is discharged, so the job becomes vacant | Minor et al. 2018, Lundquist et al. 2018, sector loss data |
-| RESCIND or REJECT | A new applicant arrives; vacant days keep accruing | — |
+| Event | Reward (days of surplus) | In planning | In evaluation | Backing |
+|---|---|---|---|---|
+| Each day a worker is employed | u(q, k), defined below | ✓ | ✓ | Hunter et al. 1990 (perf_bad); sector wage share ω; Bishop 1991 and NBER WP 2782 (ramp-up) |
+| Each vacant day | +v (0 with no coverage) | ✓ | ✓ | Coworkers covered at time-and-a-half, per the FLSA |
+| INTERVIEW | −c_int / s | ✓ | ✓ | Interviewer hours × interviewer compensation |
+| OFFER, if accepted | −c_chk / s | ✓ | ✓ | Check price |
+| HIRE | −π_r, the employer's record penalty, and −β_B for a group B hire | ✓ | ✗ | Calibrated to employer behavior |
+| Quit or firing | The job becomes vacant; value V_new | ✓ | ✓ | BLS JOLTS, Minor et al., Lundquist et al. |
+| REJECT, RESCIND, declined offer | Value V_new | ✓ | ✓ | — |
 
-$$s = w\,\frac{1-\omega}{\omega}, \qquad \sigma_{bad} = \frac{perf_{bad} - \omega}{1-\omega}, \qquad v = c\left(1 - \frac{0.5\,\omega}{1-\omega}\right)$$
+**The planning reward** is what the employer maximizes, including its own
+tastes (π_r and β_B) and its possibly biased beliefs (κ). **The evaluation
+reward** is how the paper scores what actually happens: it drops π_r and β_B
+and uses the true rates. π_r and β_B are the employer's tastes, not real money,
+so they appear only in planning. The gap between the two shows how much real
+surplus the employer's beliefs and preferences give up.
 
-$$\lambda_{r,q} = \lambda_{quit}\, m_{quit}^{[r \ne none]} + \lambda_{fire}\, m_{fire,r}\, m_{bad}^{[q = bad]} + \underbrace{\lambda_{mis}\, m_{mis}^{[r \ne none]}}_{\text{optional module}}$$
+**1. Surplus unit, vacancy, and the ramp.**
 
-ω is the wage share of output and w is a worker's daily pay including
-benefits. λ is the monthly chance of a separation, so each employed day's
-chance is λ/30. The cost of a vacancy is the surplus it forgoes: a good worker
-earns 1 a day, and an uncovered vacant day earns 0. Two limits to watch: if ω
-is above 2/3, covering at overtime loses money, so set c = 0; if ω is above
-perf_bad, a bad worker loses money every day, so raise m_bad, since an
-employer would fire them. Rescissions and record-based rejections stay as
-counts, because nothing sources their dollar cost. γ = 1, since the window is
-finite.
+$$s = w\,\frac{1-\omega}{\omega}, \qquad v = c\left(1 - \frac{0.5\,\omega}{1-\omega}\right)$$
 
-**The optional misconduct module.** When it is on, each employed day also
-carries a chance of a misconduct incident, such as theft, which costs C_mis
-and ends in discharge. Turn it on per sector when there is a sourced loss
-figure. With the module on, π_r is recalibrated and means something sharper:
-the penalty employers apply on top of the measured misconduct risk. Comparing
-π_r with and without the module shows how much of employers' aversion to
-records the misconduct data can explain.
+$$u(q,k)=\frac{\rho(k)\,\text{perf}_q-\omega}{1-\omega}, \qquad \text{perf}_{good}=1,\ \text{perf}_{bad}=perf_{bad}, \qquad \rho(k)=\begin{cases}\rho_1 & 1\le k\le 14\\ \rho_2 & 15\le k\le K\\ 1 & k>K\end{cases}$$
+
+**2. Separations.**
+
+$$\bar\lambda_{r,q}=\frac{1}{30}\Big(\lambda_{quit}\,m_{quit}^{[r\ne none]}+\lambda_{fire}\,m_{fire,r}\,m_{bad}^{[q=bad]}\Big)$$
+
+**3. The value of an employed worker.** Let k⁺ = min(k + 1, K + 1), so state K + 1 means fully ramped.
+
+$$V_E(q,r,k,t)=u(q,k)+\big(1-\bar\lambda_{r,q}\big)\,V_E(q,r,k^+,\,t-1)+\bar\lambda_{r,q}\,V_{new}(t-1)$$
+
+**4. The value of a fresh opening.**
+
+$$V_{new}(t)=v\,\min(t_{new},t)+\sum_{g}P(g)\sum_{x=1}^{5}0.2\;V\big((g,\text{applied},x),\ t-t_{new}\big)$$
+
+**Where each piece comes from.**
+
+- **Surplus unit s.** A wage share ω = w/y means a worker's output is
+  y = w/ω, so the surplus of a good, fully ramped worker is
+  s = y − w = w(1 − ω)/ω. Dividing any dollar amount by s puts it in days of
+  that worker's surplus. A good worker's day is therefore +1.
+- **Quality and the ramp, u(q, k).** A worker of quality q on day k of the job
+  produces ρ(k)·perf_q·y, but is paid w every day. Their surplus is
+  ρ(k)·perf_q·y − w, and dividing by s, with y/s = 1/(1 − ω) and
+  w/s = ω/(1 − ω), gives u(q, k). A fully ramped good worker earns
+  (1 − ω)/(1 − ω) = 1. The ramp lowers output but not pay, so the surplus lost
+  on a ramp day is (1 − ρ)·y/s = (1 − ρ)/(1 − ω). Because ρ multiplies output,
+  the same ramp applies to good and bad workers.
+- **Where the ramp factors come from.** In the EOPP employer survey,
+  employers rated the productivity of the last worker hired on a 0–100 scale
+  (100 = maximum feasible output): about 52.7 in the first two weeks, 64.6 over
+  the next 11 weeks, and 81.4 at the time of the survey, when the average
+  worker had been on the job a little under a year (Bishop 1991; NBER WP 2782).
+  Our "good worker = 1" is a typical settled worker, who already scores about
+  81, so dividing by 81.4 avoids counting that shortfall twice:
+  ρ₁ = 52.7 ÷ 81.4 = 0.65 and ρ₂ = 64.6 ÷ 81.4 = 0.79. Weeks 1–2 are 14 days
+  and weeks 3–12 are 70 more, so the second window ends at K = 84 days.
+- **Vacant days, v.** An uncovered vacancy produces nothing and saves the wage,
+  so its surplus is 0. If coworkers cover a share c of the work at time-and-a-
+  half, that work keeps its output y but costs 1.5w, so its surplus is
+  y − 1.5w = s − 0.5w. Dividing by s gives 1 − 0.5·ω/(1 − ω), and weighting by
+  c gives v. Covering loses money when ω > 2/3.
+- **Separation chance.** Quits and firings are monthly rates, so the chance on
+  any employed day is the monthly rate ÷ 30. Records raise or lower each by
+  the multipliers m_quit and m_fire,r; a bad worker is fired m_bad times as
+  often.
+- **V_E.** On each day the worker earns u(q, k). Then with chance 1 − λ̄ they
+  stay (one more day on the job, one fewer day left), and with chance λ̄ they
+  leave and the employer restarts at V_new. This is the only place a refill
+  happens, so no separate "rehiring cost" is needed: a refill pays for itself
+  through the vacant days, the new interview and check, and a new ramp.
+- **V_new.** A fresh opening waits t_new days for the next applicant (earning
+  v on those days), who then arrives at the applied stage with a group drawn
+  from P(g), and a resume signal that is each of 1–5 with chance 0.2.
+- **Costs.** An interview and a check cost dollars, and dividing by s converts
+  them to days of surplus. The check is paid only if the offer is accepted,
+  because it runs only then.
 
 ### What the employer believes vs. what is true
 
@@ -205,28 +272,56 @@ $$b(r, q) = b_r(r)\, b_q(q), \quad b_r(r) \propto P_{emp}(r \mid g, \text{applie
 So the visible state fully determines the belief, and every situation can be
 listed.
 
-### Solving
+### Solving **[v4]**
 
-Work backward from the offered stage, using only actions the regime's mask
-allows. Each choice includes a small random factor (a logit choice with scale
-τ), so employers facing the same situation do not all act alike. This lets
-callback and rescission rates take any value instead of only 0% or 100%. As τ
-goes to 0, it becomes the strict best choice:
+**Action values.** With d = t_off + t_chk, and expectations taken with the
+employer's belief in the planning run:
 
-$$Q(s,a) = \mathbb{E}_{b}\big[R(s,a)\big] + \sum_{s'} P_b(s' \mid s, a)\, V(s'), \qquad V(s) = \tau \log \sum_{a \in M_R(s)} e^{Q(s,a)/\tau}, \qquad P(a \mid s) = \frac{e^{Q(s,a)/\tau}}{\sum_{a' \in M_R(s)} e^{Q(s,a')/\tau}}$$
+$$Q(x,\text{INT},t)=-\frac{c_{int}}{s}+v\min(t_{int},t)+\sum_{y}P(y\mid x)\,V\big(x_y,\ t-t_{int}\big)$$
 
-Because a quit or firing reopens the job, values depend on days left, t. Solve
-by backward induction from t = 0 up to t = H: every exit (reject, rescind,
-declined offer, withdrawal, quit, firing) leads to a fresh opening's value
-V_new(t′) for the days left, so no guessing loop is needed. About a thousand
-situations times 365 days is still small enough to solve exactly.
+$$Q(x,\text{ASK},t)=\sum_{u}P(u\mid x)\,V\big(x_u,\ t\big), \qquad P(\text{yes}\mid x)=h\,\big(1-b_r(none)\big)$$
 
-- **Cost of delaying ASK:** V_new(H) under R0 minus V_new(H) under R1 or R2,
-  in days of surplus.
+$$Q(x,\text{OFFER},t)=a\Big[-\frac{c_{chk}}{s}+v\min(d,t)+\sum_{z}P(z\mid x)\,V\big(x_z,\ t-d\big)\Big]+(1-a)\Big[v\min(t_{off},t)+V_{new}(t-t_{off})\Big]$$
+
+$$Q(x,\text{HIRE},t)=\sum_{r,q}b_r(r\mid x)\,b_q(q\mid x)\Big[V_E(q,r,1,t)-\pi_r-\beta_B\,\mathbf 1[g=B]\Big]$$
+
+$$Q(x,\text{REJECT},t)=Q(x,\text{RESCIND},t)=V_{new}(t)$$
+
+**Choice.** Each choice includes a small random factor (a logit choice with
+scale τ), so employers facing the same situation do not all act alike. This
+lets callback and rescission rates take any value instead of only 0% or 100%.
+As τ goes to 0, it becomes the strict best choice. Only the actions the regime
+allows, M_R(x), appear in the sums, so the law acts here:
+
+$$V(x,t)=\tau \ln \sum_{a\in M_R(x)} e^{Q(x,a,t)/\tau}, \qquad P(a\mid x,t)=\frac{e^{Q(x,a,t)/\tau}}{\sum_{a'\in M_R(x)} e^{Q(x,a',t)/\tau}}, \qquad V(x,t\le 0)=0$$
+
+**Objective.** The value of the opening is the value of a fresh opening with
+the whole window left:
+
+$$J = V_{new}(H)$$
+
+**Evaluation.** The evaluation reward uses the same recursion with π_r = β_B = 0
+and the true record rates (κ = 1) in every expectation, and follows the action
+probabilities P(a | x, t) found in the planning run:
+
+$$V^{eval}(x,t)=\sum_{a}P(a\mid x,t)\,Q^{eval}(x,a,t), \qquad J^{eval}=V^{eval}_{new}(H)$$
+
+**Order of computation.** Because a quit or firing reopens the job, values
+depend on days left, t. Solve by backward induction from t = 0 up to t = H.
+Every exit (reject, rescind, declined offer, quit, firing) leads to V_new at a
+smaller t, because every restart takes at least t_new ≥ 1 days, so each value
+uses only values already computed and no guessing loop is needed. About a
+thousand hiring-stage situations times 365 days, plus the employed values
+(2 qualities × 4 record levels × 85 tenure values × 365 days, about 250,000
+numbers), is small enough to solve exactly.
+
+- **Cost of delaying ASK:** J under R0 minus J under R1 or R2, in days of
+  surplus.
 - **Value of asking** at a state: how much the best expected value rises if
   the ASK answer were known there.
-- **Policy:** the best action at each visible state. The simulator runs fake
-  applicants through it to produce the outputs in Section 1.
+- **Policy:** P(a | x, t), the chance of each action at each visible state. The
+  simulator runs fake applicants through it to produce the outputs in
+  Section 1.
 
 ---
 
@@ -243,13 +338,18 @@ a target in Section 4. **Gap** = no source, so a range is tested.
 |---|---|---|---|---|
 | Wage share of output | ω | BEA Regional Data: compensation by industry (SAGDP4) ÷ GDP by industry (SAGDP2), NJ, 2025. National alternative: BEA GDP by Industry, components of value added | NJ | Proxy |
 | Hourly wage of the sector's entry-level occupation | — | BLS OEWS May 2025 NJ state table, or NJDOL occupational statistics (NJ and its 7 metro areas). NJ estimates are by occupation across all industries | NJ | Strong |
-| Benefit load | — | BLS ECEC Table 4: total compensation ÷ wages by industry group. Retail trade, March 2026: $26.41 ÷ $20.27 = 1.30 | National | Proxy |
+| Benefit load | — | BLS ECEC: total compensation ÷ wages by industry group, June 2026 for every sector **[Change #6]**. Retail trade: $27.07 ÷ $20.71 = 1.31 | National | Proxy |
 | Average weekly hours | — | BLS Current Employment Statistics, average weekly hours of all employees by industry | National | Proxy |
 | Pay per calendar day, including benefits | w | Hourly wage × benefit load × weekly hours ÷ 7 | — | Derived |
 | Surplus per calendar day of a good worker | s | w(1 − ω)/ω | — | Derived |
 | Job complexity | — | Hunter et al. 1990: low complexity gives perf_bad = 0.74, medium gives 0.59 | — | Derived |
-| Monthly quit rate | λ_quit | BLS JOLTS industry tables, national or Northeast-region columns. No NJ-by-industry series exists; use NJ total nonfarm as a state check | National or Northeast | Proxy |
+| Monthly quit rate | λ_quit | BLS JOLTS industry tables (annual quits rate), national or Northeast-region columns. No NJ-by-industry series exists; use NJ total nonfarm as a state check | National or Northeast | Proxy |
+| Monthly firing rate **[v4]** | λ_fire | BLS JOLTS annual Table 24, layoffs and discharges rate by industry. It includes layoffs, so it is an upper bound; Lundquist et al.'s 0.5% is the low sensitivity. **Not yet pulled** | National or Northeast | Proxy |
 | Share of a vacancy's work covered by coworkers | c | None found. A parameter from 0 to 1; main runs use 0 | — | Gap |
+
+JOLTS rates cover all workers, not only people without records. With about 8%
+of workers having records, the bias in a "no record" baseline is about 1%, so
+it is ignored.
 
 Days are calendar days throughout, so vacant days, employed days, and the
 365-day window all use the same unit. Output per worker-day is not needed,
@@ -258,9 +358,9 @@ includes returns to capital, and it is an industry average rather than one
 entry-level worker's contribution, so it is a rough stand-in.
 
 **Sectors simulated.** Values pulled by `pull_sector_inputs.py` from the BLS
-and BEA APIs (series codes are in the script). Wages and ω are NJ; weekly
-hours, quit rates, and time to fill are national. Time to fill here is JOLTS
-openings ÷ hires for 2025.
+and BEA APIs (series codes are built from the codes in `config.py`). Wages and
+ω are NJ; weekly hours, quit rates, and time to fill are national. Time to
+fill here is JOLTS openings ÷ hires for 2025, × 365/12 days.
 
 | Sector | Entry-level job | NJ median wage | Benefit load | Weekly hours | w per day | ω (NJ, 2025) | s per day | perf_bad | σ_bad | Quit rate (monthly) | Time to fill |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -268,15 +368,32 @@ openings ÷ hires for 2025.
 | Accommodation and food services | Fast food and counter workers | $16.42 | 1.24 | 25.8 | $74.91 | 0.62 | $46.71 | 0.74 | 0.32 | 4.23% | 33 days |
 | Health care and social assistance | Nursing assistants | $22.52 | 1.44 | 32.8 | $151.63 | 0.78 | $42.93 | 0.74 | −0.18 | 2.02% | 59 days |
 
+σ_bad here is the fully ramped value, (perf_bad − ω)/(1 − ω), the third
+column of the ramp table below. Add a **layoffs-and-discharges** column once
+Table 24 is pulled.
+
 Benefit loads, all from ECEC June 2026 **[Change #6]**: retail from private
 industry ($27.07 ÷ $20.71); leisure and hospitality from private industry
-($21.33 ÷ $17.25); health care from civilian ($50.68 ÷ $35.26). Time to fill
-is openings ÷ hires × 365/12 days.
+($21.33 ÷ $17.25); health care from civilian ($50.68 ÷ $35.26).
+
+**Daily surplus by days on the job** **[v4]** (days of surplus, from
+u(q, k) with ρ₁ = 0.65, ρ₂ = 0.79):
+
+| Sector (ω) | Good worker: days 1–14 / 15–84 / after | Bad worker: days 1–14 / 15–84 / after | Ramp loss per hire (good worker) |
+|---|---|---|---|
+| Retail (0.50) | 0.30 / 0.58 / 1.00 | −0.04 / 0.17 / 0.48 | 39 days of surplus |
+| Accommodation and food (0.62) | 0.08 / 0.45 / 1.00 | −0.37 / −0.09 / 0.32 | 52 days |
+| Health care (0.78) | −0.59 / 0.05 / 1.00 | −1.36 / −0.89 / −0.18 | 89 days |
+
+The ramp loss per hire is (1 − ρ₁)·14/(1 − ω) + (1 − ρ₂)·70/(1 − ω) =
+19.6/(1 − ω).
 
 In health care, ω (0.78) is above perf_bad, so a bad worker loses money every
-day: σ_bad is negative, m_bad must be raised for this sector, and overtime
-coverage also loses money, so c = 0. Part of the reason is that many health
-care providers are nonprofits with little operating surplus, so the
+day even when fully ramped: σ_bad is negative, m_bad must be raised for this
+sector, and overtime coverage also loses money, so c = 0. With the ramp, even a
+good worker loses money for the first two weeks (−0.59). In accommodation and
+food, a bad worker loses money until ramped. Part of the reason in health care
+is that many providers are nonprofits with little operating surplus, so the
 industry's ω likely overstates the share for an entry-level aide. The health
 care benefit load also includes nurses and doctors; for low-wage private
 workers ECEC's load is about 1.21 (10th wage percentile, March 2026), so test
@@ -357,22 +474,14 @@ year rather than everyone ever convicted.
 
 $$d = \frac{2\rho}{\sqrt{1 - \rho^2}}$$
 
-### Time and dropouts
+### Time and offer acceptance **[v4]**
 
 | Parameter | Symbol | Value | Range | Source | Status |
 |---|---|---|---|---|---|
 | Days from application to interview | t_int | 7 | 3–14 | Tuned toward SHRM's 39-day time to fill, measured from application to acceptance for the first fill only | Calibrated |
 | Days from interview to offer | t_off | 3 | 1–7 | Tuned with t_int, as above | Calibrated |
 | Days to find the next applicant | t_new | 2 | 1–5 | Entry-level roles get a steady flow of applicants | Assumption |
-| Chance an applicant withdraws per day of waiting | w | 0.8% | 0.5–2% | Sterling 2022: 26% withdrew; spread over 39 days, about 0.8% a day | Derived |
-| Chance an offer is accepted | a | **0.56 until calibrated** **[Change #5]** | 0.5–0.9 | Calibrated to UTMB's 54.2% start-work rate for offer recipients without a record (Weiss et al. 2025). Starting work requires accepting, so a ≥ 0.542; 0.56 sits just above. Ashby Q1 2026's 82% (tech-heavy vendor data) is the high end | Calibrated |
-
-> ⚠️ **Unresolved conflict on a.** The version 3 PDF keeps a = 0.82 (Proxy,
-> Ashby) and says explicitly *not* to tune it to UTMB: UTMB's 54.2% start rate
-> also counts drug tests, credential checks, and other drop-off in a skilled
-> health workforce, and a cancels out of the start-work ratios, so it does not
-> affect π_r. SPEC_CHANGES.md #5 (and `config.py`) use 0.56 tuned to UTMB.
-> This document follows SPEC_CHANGES.md; confirm which is intended.
+| Chance an offered applicant starts | a | **0.56 until calibrated** **[Change #5]** | 0.5–0.9 | Calibrated to UTMB's 54.2% start-work rate for offer recipients without a record (Weiss et al. 2025). Starting work requires accepting, so a ≥ 0.542; 0.56 sits just above. With daily withdrawal removed, a covers all drop-off after the offer. Ashby Q1 2026's 82% (tech-heavy vendor data) is the high-end sensitivity | Calibrated |
 
 ### Hiring costs
 
@@ -382,29 +491,29 @@ $$d = \frac{2\rho}{\sqrt{1 - \rho^2}}$$
 | Price of one check | c_chk | $49 | $30–$95 | Lageson and Stewart's regulated check averaged $49.32; Checkr tiers $29.99–$94.99 | Proxy |
 | Overtime premium for covering a vacancy | — | 1.5× | fixed | Fair Labor Standards Act | Strong |
 
-### Output and retention
+There is no separate training cost: the cost of a new hire's low early output
+is the ramp in the next table.
+
+### Output, ramp-up, and retention **[v4]**
 
 | Parameter | Symbol | Value | Range | Source | Status |
 |---|---|---|---|---|---|
 | Output of a bad worker ÷ a good one | perf_bad | Set by sector complexity: 0.74 low, 0.59 medium | — | Hunter, Schmidt and Judiesch 1990: output varies by 19% of the mean in low-complexity jobs, 32% in medium. Bottom ÷ top half = 0.85 ÷ 1.15 | Derived |
+| Output of a new hire, days 1–14, relative to a settled worker | ρ₁ | 0.65 | 0.53–0.80 | EOPP employer survey: 52.7 on a 0–100 scale in the first two weeks (Bishop 1991; NBER WP 2782), ÷ 81.4, the rating at the time of the survey. The raw 0.53 is the low end | Derived |
+| Output of a new hire, days 15 to K | ρ₂ | 0.79 | 0.65–0.90 | Same survey: 64.6 over weeks 3–12, ÷ 81.4. The raw 0.65 is the low end | Derived |
+| Last ramp day | K | 84 | 42–340 | The end of the survey's second window (weeks 3–12). Training needs shrink quickly in low-skill jobs, so output steps to full after K. The survey shows 81 only after about 11 months, so this understates the ramp; test K = 340 with a straight line from ρ₂ to 1 | Design |
 | Monthly quit rate, no record | λ_quit | Set by sector | 2.0–4.2% | BLS JOLTS 2025 by industry | Proxy |
-| Monthly firing rate, no record | λ_fire | 0.5% | 0.5–1.0% | Lundquist et al. 2018: about 20% dismissed for poor performance in 4 years. JOLTS layoffs and discharges (about 1.0%) is an upper bound | Proxy |
+| Monthly firing rate, no record | λ_fire | Set by sector; 0.5% is the low sensitivity | 0.5% up to the JOLTS rate | JOLTS annual Table 24 (layoffs and discharges); Lundquist et al. 2018: about 20% dismissed for poor performance in 4 years | Proxy |
 | Quit multiplier, any record | m_quit | 0.84 | 0.76–0.93 | Minor, Persico and Weiss 2018, Table 5: Cox coefficient −0.178 (t = −3.47); 0.81 customer service, 0.85 sales | Proxy |
 | Firing multiplier (minor / serious / felony) | m_fire,r | 1.21 / 1.21 / 0.94 | 1.18–1.24 / 1.18–1.24 / 0.89–1.00 | Lundquist et al. 2018, appendix model 1, military waivers | Proxy |
 | Firing multiplier, bad worker | m_bad | 1.0 | 1.0–1.5 | No source, so no difference by default; raise it if ω > perf_bad | Assumption |
 | Window | H | 365 days | 180–730 | Tested at 6 months and 2 years | Design |
 
-### Optional: misconduct incidents
-
-| Parameter | Symbol | Value | Range | Source | Status |
-|---|---|---|---|---|---|
-| Monthly misconduct-discharge rate, no record | λ_mis | About 0.13% | — | Lundquist et al. 2018: 5.0% of non-felony enlistees discharged for legal infractions over an average 3.2 years of service. Minor et al. 2018 report 4.5% of civilian hires (5.9% sales, 3.1% customer service); converting that to a monthly rate needs their average tenure (Table 2) | Derived |
-| Misconduct multiplier, any record | m_mis | 1.31 | 95% interval 1.15–1.50; by sector, 1.36 sales and 1.17 customer service | Minor et al. 2018, Table 7: Cox coefficient 0.271 (t = 4.02) overall, 0.309 for sales, 0.160 for customer service (not significant). Lundquist et al.: 6.6% vs. 5.0% for felony waivers, a ratio of 1.32 | Proxy |
-| Loss per incident, retail | C_mis | $2,180 | $1,137–$2,180 | NRF National Retail Security Survey: average internal-theft loss per investigation, 2022. Jack L. Hayes 2022: $1,137 per dishonest-employee case | Proxy |
-| Loss per incident, other sectors | C_mis | Set per sector | — | Needs a sector source. Without one, an incident still costs the vacancy and the refill | Gap |
-
-Neither study splits misconduct by record level, so one multiplier applies to
-every level.
+**Why divide by 81.4.** The survey's 0–100 scale is measured against the
+*maximum feasible* output, which nobody reaches: even settled workers score
+about 81. Our "good worker = 1" is a typical settled worker, and ω already
+reflects that worker's output. Using the raw 52.7 and 64.6 would count the
+19-point shortfall twice.
 
 ### Employer behavior
 
@@ -437,6 +546,7 @@ these published numbers.
 | Hires with a record | 5.4% | R2 | check | Weiss et al. 2025, Table 1 |
 | Employment of young, low-skilled Black men after BTB | −5.1% nationally, −7.4% in the Northeast | R0 → R1 | check | Doleac and Hansen 2020 |
 | Change in offer recipients with a record when the box was removed | −0.5 pts, not significant (95% interval about −2.3 to +1.2) | R0 → R2 | check | Weiss et al. 2025, Table 3 |
+| Cost of replacing a worker **[v4]** | Median about 16% of annual pay for jobs under $30,000 (20% under $50,000) | any | check | Boushey and Glynn 2012 (31 case studies). Compare with the model's cost per separation: ramp loss + vacant days + interviews + check, as a share of annual pay. Most case studies leave out lost productivity, so treat it as a rough range |
 
 Ratios replace Weiss's absolute drops (−9.2, −7.8, −14.2 points), because
 absolute points depend on UTMB's 54.2% baseline, and the acceptance rate a
@@ -518,14 +628,16 @@ rates into population rates.
 
 ---
 
-## 5. Worked example
+## 5. Worked example **[v4]**
 
 One group B applicant under R1 (NJ), in an illustrative sector with ω = 0.6
-and w = $120 a day, so s = $80 and σ_bad = 0.35 (real runs use the sector
-inputs). Suppose the true chance of a record is 15% and the employer believes
-22.5% (κ = 1.5). The applicant has no record and is a good worker. No
-coverage, so vacant days earn 0. For simplicity, the example skips the resume
-signal and β_B and uses a = 0.82 (the code now uses 0.56; see [Change #5]).
+and w = $120 a day, so s = $80. With the ramp (ρ₁ = 0.65, ρ₂ = 0.79, K = 84), a
+good worker's daily surplus is 0.125 in days 1–14, 0.475 in days 15–84, and 1
+after; a bad worker's (perf_bad = 0.74) is −0.30, −0.04, and 0.35. Suppose the
+true chance of a record is 15% and the employer believes 22.5% (κ = 1.5). The
+applicant has no record and is a good worker. No coverage, so vacant days earn
+0. For simplicity, the example skips the resume signal and β_B and follows the
+path where the offer is accepted (the code uses a = 0.56 for that chance).
 
 1. **Applied.** ASK is not allowed yet. Belief: 22.5% record, 50% good worker.
    The employer interviews: $66, or 0.8 days of surplus, plus 7 vacant days
@@ -534,15 +646,20 @@ signal and β_B and uses a = 0.82 (the code now uses 0.56; see [Change #5]).
    a bad one 21%, so the belief in a good worker rises to 67%.
 3. **ASK, answer no.** A record holder would admit it 80% of the time, so the
    record belief drops to 5.5%.
-4. **OFFER.** Accepted with chance 0.82. The check costs $49, or 0.6 days, and
-   the job stays vacant 7 more days. The check is clean, so the record belief
-   drops to about 2%.
-5. **HIRE.** Expected daily surplus is 0.67 × 1 + 0.33 × 0.35 = 0.79. The
-   worker starts with 351 days left, and at 2.5% a month (2.0% quits plus 0.5%
-   firings) works about 304 of them before a first separation: about 240 days
-   of surplus, plus the value of refilling the job if they leave. Net: about
-   +239 days, or roughly $19,000 at s = $80, minus a small record penalty on
-   the 2% chance of a record.
+4. **OFFER, accepted.** The check costs $49, or 0.6 days, and the job stays
+   vacant 7 more days (3 for the offer, 4 for the check). The check is clean,
+   so the record belief drops to about 2%.
+5. **HIRE.** The worker starts with 351 days left (365 − 7 − 7). At 2.5% a
+   month (2.0% quits plus 0.5% firings), they last about 305 of those days
+   before a first separation: about 14 days in the first ramp period, 67 in the
+   second, and 223 once ramped. A good worker earns about 0.125 × 14 +
+   0.475 × 67 + 1 × 223 ≈ 257 days of surplus over that stretch, and a bad
+   worker about −0.30 × 14 − 0.04 × 67 + 0.35 × 223 ≈ 71. With 67% good, the
+   expected total is 0.67 × 257 + 0.33 × 71 ≈ 195 days, plus the value of
+   refilling the job after they leave. Net of the interview (0.8) and the check
+   (0.6): about **+194 days, or roughly $15,500** at s = $80, minus a small
+   record penalty on the 2% chance of a record. (Without the ramp, the same
+   hire would net about +239 days.)
 
 **What delaying ASK changes.** Under R0, a "yes" at step 1 lets the employer
 reject before spending $66 and 7 vacant days on an interview. Under R2, step 3
@@ -558,6 +675,10 @@ employer rescinds and loses the 14 days already spent.
 
 - Agan, A., and S. Starr. 2018. Ban the Box, Criminal Records, and Racial
   Discrimination: A Field Experiment. *Quarterly Journal of Economics* 133(1).
+- Bishop, J. 1991. On-the-Job Training of New Hires. In D. Stern and J. Ritzen
+  (eds.), *Market Failure in Training?* Springer, pp. 61–96. **[v4]**
+- Boushey, H., and S. J. Glynn. 2012. There Are Significant Business Costs to
+  Replacing Employees. Center for American Progress. **[v4]**
 - Doleac, J., and B. Hansen. 2020. The Unintended Consequences of "Ban the
   Box": Statistical Discrimination and Employment Outcomes When Criminal
   Histories Are Hidden. *Journal of Labor Economics* 38(2).
@@ -570,6 +691,8 @@ employer rescinds and loses the 14 days already spent.
   Worker Performance? *Social Forces* 96(3).
 - Minor, D., N. Persico, and D. Weiss. 2018. Criminal Background and Job
   Performance. *IZA Journal of Labor Policy* 7(8).
+- NBER Working Paper No. 2782. The Determinants of Employee Productivity and
+  Earnings (1982 EOPP employer survey). *Author list to be confirmed.* **[v4]**
 - New Jersey Courts. Municipal court statistics, July 2023–June 2024:
   statewide report (definitions p. iii, counts p. 59) and
   municipality-by-municipality report with county tables. njcourts.gov.
@@ -588,16 +711,14 @@ employer rescinds and loses the 14 days already spent.
 - BEA GDP by industry, components of value added (compensation share by
   industry).
 - BLS Employer Costs for Employee Compensation, June 2026.
-- BLS JOLTS, 2025 annual quits and separations rates by industry.
+- BLS JOLTS, 2025 annual quits rates and layoffs and discharges rates by
+  industry (annual Tables 22 and 24).
 - BLS OEWS, May 2025 wages (HR specialists, New York–Newark–Jersey City;
   sector entry-level occupations for NJ).
 - Fair Labor Standards Act, 29 U.S.C. §207 (overtime at 1.5× pay).
 - N.J.S.A. 34:6B-11 to -19, Opportunity to Compete Act.
 - SHRM 2026 benchmarks (time to fill); Ashby Q1 2026 (offer and acceptance
-  rates); Greenhouse (interview hours per hire); Sterling 2022 (candidate
-  withdrawal); Checkr pricing; vendor data on check turnaround; NRF National
-  Retail Security Survey 2023 (fiscal 2022 internal theft); Jack L. Hayes
-  International, 35th Annual Retail Theft Survey (2022); BEA Regional Data,
-  SAGDP2 and SAGDP4 (2025); BLS Current Employment Statistics (weekly hours by
-  industry); NJDOL occupational wage statistics; Pinpoint time-to-fill by
-  industry.
+  rates); Greenhouse (interview hours per hire); Checkr pricing; vendor data
+  on check turnaround; BEA Regional Data, SAGDP2 and SAGDP4 (2025); BLS Current
+  Employment Statistics (weekly hours by industry); NJDOL occupational wage
+  statistics; Pinpoint time-to-fill by industry.
