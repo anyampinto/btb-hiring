@@ -547,12 +547,18 @@ reflects that worker's output. Using the raw 52.7 and 64.6 would count the
 
 | Parameter | Symbol | Value | Range | Source | Status |
 |---|---|---|---|---|---|
-| Record penalty (minor / serious / felony), in days | π_r | Tuned | — | Matches the start-work ratios by level in Section 4 | Calibrated |
-| Employer's overestimate of group B's record rate, all levels | κ | Tuned | 1.0 to tuned | Matches the rise in Agan and Starr's callback gap from 7% (R0) to 43% (R1). Doleac and Hansen 2020 held out as a check. Sensitivity: felonies only | Calibrated |
-| Group preference against group B, in days | β_B | Tuned | — | Matches Agan and Starr's 7% gap under R0, where the record is known, so it cannot come from κ | Calibrated |
-| Logit scale of each decision | τ | Tuned | small | Lets rates match targets smoothly; tuned with the others | Calibrated |
+| Record penalty (minor / serious / felony), in days | π_r | Tuned; **0 until calibrated** **[Change #8]** | — | Matches the start-work ratios by level in Section 4 | Calibrated |
+| Employer's overestimate of group B's record rate, all levels | κ | Tuned; **1.0 until calibrated** (no bias; multiplies the odds, **[Change #7]**) **[Change #8]** | 1.0 to tuned | Matches the rise in Agan and Starr's callback gap from 7% (R0) to 43% (R1). Doleac and Hansen 2020 held out as a check. Sensitivity: felonies only | Calibrated |
+| Group preference against group B, in days | β_B | Tuned; **0 until calibrated** **[Change #8]** | — | Matches Agan and Starr's 7% gap under R0, where the record is known, so it cannot come from κ | Calibrated |
+| Logit scale of each decision | τ | Tuned; **0.1 days until calibrated** **[Change #8]** | small | Below the smallest cost (a check is 0.53 days in retail), so choices are nearly strict but still smooth. Lets rates match targets smoothly; tuned with the others | Calibrated |
 
 (d_x, also Calibrated, is listed under Resume and interview.)
+
+**Action item: placeholders until calibration. [Change #8]** κ = 1.0, τ =
+0.1 days, and π_r = β_B = 0 are stand-ins so the solver can run before
+Section 4's calibration. With κ = 1 the planning and evaluation runs use the
+same beliefs, which makes the first solver runs easy to check. Replace all
+four with calibrated values; confirm the placeholders with teammate.
 
 ---
 
@@ -714,6 +720,7 @@ are marked **[Change #n]** above. Log future changes here.
 | 5 | Chance an offer is accepted, a (`OFFER_ACCEPT_RATE`) | Calibrated to UTMB's 54.2% start-work rate; range 0.5–0.9 | 0.56 for now | Starting work requires accepting, so a ≥ 0.542; 0.56 sits just above. Earlier code used Ashby's 0.82, the high end. |
 | 6 | Benefit load period (`ECEC_QUARTER`) | Retail from March 2026 ($26.41 ÷ $20.27 = 1.30); the others from June 2026 | June 2026 for every sector. Retail = $27.07 ÷ $20.71 = 1.31, so w = $92.72 and s = $93.32 (PDF $92.42 and $93.02) | One quarter for all sectors. The PDF's March retail figures can't be reproduced: the BLS API's March 2026 private retail series gives $26.64 ÷ $20.41. |
 | 7 | Employer's bias κ: what it multiplies | The rate: P_emp(r ∣ B) = κ · P(r ∣ B) for r ≠ none | The odds: each record level's weight × κ, then rescaled | The rate version gives beliefs above 100% once κ > 1 / 0.54 ≈ 1.85, which calibration to Agan and Starr's 7% → 43% gap could need. The odds version is valid for any κ and keeps the true mix of levels. Worked example: 22.5% → 21%, 5.5% → 5.0%. Action item: confirm with teammate. |
+| 8 | Employer behavior: κ, τ, π_r, β_B | Calibrated, no starting values | κ = 1.0, τ = 0.1 days, π_r = β_B = 0 until calibrated | Placeholders so the solver can run before calibration, which needs the solver. κ = 1 is no bias, the bottom of its range. τ = 0.1 is below the smallest cost in the model, so choices are nearly strict. Action item: confirm with teammate. |
 
 ---
 

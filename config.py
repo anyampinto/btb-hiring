@@ -162,7 +162,7 @@ FIRE_MULTIPLIER_BAD = 1.0                # m_bad, range 1.0-1.5; raise it if ome
                                          # (health care; Action item in SPEC.md)
 
 # Employer tastes, in days of surplus. Used in planning only, never in
-# evaluation. Calibrated later (Section 4); 0 until then.
+# evaluation. Calibrated later (Section 4); 0 until then (SPEC.md, Change #8).
 RECORD_PENALTY = {                       # pi_r
     "none": 0.0,
     "minor_misd": 0.0,
@@ -170,3 +170,16 @@ RECORD_PENALTY = {                       # pi_r
     "felony": 0.0,
 }
 GROUP_B_PENALTY = 0.0                    # beta_B
+
+# --- Employer behavior and the law (solver) ---------------------------------------
+# Spec Section 2 "What the employer believes vs. what is true" and "Solving".
+# Placeholders until calibration (Section 4); see SPEC.md, Change #8.
+BIAS_KAPPA = 1.0               # kappa: multiplies group B's odds of a record (Change #7); 1 = no bias
+LOGIT_SCALE = 0.1              # tau, in days of surplus; near 0 = strict best choice
+
+# Where each regime allows ASK (the action mask). Only ASK is restricted.
+ASK_ALLOWED = {
+    "R0": {"applied": True, "interviewed": True, "offered": True},
+    "R1": {"applied": False, "interviewed": True, "offered": True},
+    "R2": {"applied": False, "interviewed": False, "offered": True},
+}
