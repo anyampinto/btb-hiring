@@ -56,12 +56,13 @@ def split(mass, p, answer):
     return first, second
 
 
-def run(rewards, regime, policy, horizon=config.WINDOW_DAYS, first_fill=False):
+def run(rewards, regime, policy, horizon=None, first_fill=False):
     """The flows of one opening. With first_fill, HIRE ends the flow (for days to fill).
 
     regime is not used by the arithmetic (the law already shaped the policy); it is
     kept so callers name the run they push through.
     """
+    horizon = config.WINDOW_DAYS if horizon is None else horizon
     tab = truth_tables()
     n_u, n_g, n_x = len(solver.ANSWER_STATES), len(solver.GROUPS), len(beliefs.RESUME_GROUPS)
     n_y, n_z = len(beliefs.SCORES), len(beliefs.CHECK_RESULTS)

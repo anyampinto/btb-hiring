@@ -107,6 +107,21 @@ def test_employer_asks_wherever_the_law_allows(rewards, regime):
         np.testing.assert_allclose(p_ask, expected, err_msg=f"{regime} {stage}")
 
 
+def test_screen_scale_defaults_to_tau(rewards):
+    a = solver.solve(rewards, "R1", employer(), 0.1, horizon=SHORT)
+    b = solver.solve(rewards, "R1", employer(), 0.1, horizon=SHORT, screen_tau=0.1)
+    assert a["J"] == b["J"]
+
+
+def test_screen_scale_acts_only_on_the_resume_screen(rewards):
+    """SPEC.md Change #18: tau_screen for INTERVIEW / REJECT at the applied stage only."""
+    r = solver.solve(rewards, "R1", employer(), 0.0, horizon=SHORT, screen_tau=1.0)
+    for stage in ["interviewed", "offered"]:                 # strict: 0, 1, or an exact tie
+        p = r["policy"][stage][1:]
+        assert np.all(np.isin(np.round(p, 12), [0.0, 0.5, 1.0]))
+    p = r["policy"]["applied"][1:, 0, ..., 0]
+    assert np.any((p > 0.01) & (p < 0.99))
+
 def test_probabilities_sum_to_one(rewards):
     result = solver.solve(rewards, "R0", employer(), tau=0.1, horizon=SHORT)
     for stage in solver.STAGES:

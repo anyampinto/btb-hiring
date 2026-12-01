@@ -90,7 +90,7 @@ def test_biased_record_belief_matches_direct_calculation():
 
 
 def test_spec_worked_example_record_beliefs():
-    """SPEC.md Section 5: true 15%, kappa 1.5 -> 21%; no -> 5.0%; clean -> about 2%."""
+    """SPEC.md Section 5: true 15%, kappa 1.5 -> 21%; no -> 0 (h = 1, Change #20); clean -> 0."""
     true_odds = 0.15 / 0.85
     prior = odds_to_prob(1.5 * true_odds)
     after_no = prior * (1 - config.ADMIT_RATE)
@@ -98,8 +98,8 @@ def test_spec_worked_example_record_beliefs():
     after_clean = after_no * (1 - config.CHECK_HIT_RATE)
     after_clean = after_clean / (after_clean + (1 - after_no) * (1 - config.CHECK_FALSE_ALARM_RATE))
     assert prior == pytest.approx(0.209, abs=0.001)
-    assert after_no == pytest.approx(0.050, abs=0.001)
-    assert after_clean == pytest.approx(0.02, abs=0.002)
+    assert after_no == pytest.approx(0.0, abs=1e-12)
+    assert after_clean == pytest.approx(0.0, abs=1e-12)
 
 
 def odds_to_prob(odds):
@@ -149,3 +149,8 @@ def test_check_forecast_matches_data_at_kappa_one(data, group):
     rows = data[data["group"] == group]
     observed = rows["check_result"].value_counts(normalize=True).reindex(beliefs.CHECK_RESULTS, fill_value=0)
     assert_matches(beliefs.check_probs(beliefs.record_belief(group, 1.0)), observed.to_numpy(), len(rows))
+
+
+def test_a_no_means_no_record():
+    """SPEC.md Change #20: everyone answers truthfully (h = 1)."""
+    assert beliefs.record_belief("B", 2.0, "no")[NONE] == pytest.approx(1.0)

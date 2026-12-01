@@ -196,8 +196,9 @@ def test_simulation_agrees_with_flows(rewards, monkeypatch, regime):
              "first_hire_days": first["hire_t"] @ (horizon - np.arange(horizon + 1)),
              **{f"checked_{z}": flow["checked"][z] for z in range(len(flow["checked"]))},
              **{f"hires_by_check_{z}": hires_by_check[z] for z in range(len(hires_by_check))}}
-    assert exact["rescinds"] > 0.01                                     # the penalty bites
-    if regime == "R0":
+    if regime == "R2":                       # asks after the offer, so the penalty shows up as rescissions
+        assert exact["rescinds"] > 0.01
+    else:                                    # asks on the application (truthful), so as rejections there
         assert exact["rejects_after_yes"] > 0.01
     for key, value in exact.items():
         se = max(sim[key]["se"], np.sqrt(abs(value) / n))               # Poisson floor for rare counts

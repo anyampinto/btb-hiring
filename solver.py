@@ -40,7 +40,7 @@ ACTIONS = {                                       # the last action at every sta
 }
 ASK = 2
 REGIMES = list(config.ASK_ALLOWED)
-EMPLOYER_INPUTS = ["BIAS_KAPPA", "LOGIT_SCALE", "RECORD_PENALTY", "GROUP_B_PENALTY"]
+EMPLOYER_INPUTS = ["BIAS_KAPPA", "LOGIT_SCALE", "SCREEN_LOGIT_SCALE", "RECORD_PENALTY", "GROUP_B_PENALTY"]
 
 
 # --- What the employer believes ------------------------------------------------------
@@ -125,7 +125,7 @@ def settle_stage(q, ask_value, ask_allowed, tau, policy):
 
 # --- The recursion -------------------------------------------------------------------------
 
-def solve(rewards, regime, view, tau, policy=None, horizon=config.WINDOW_DAYS):
+def solve(rewards, regime, view, tau, policy=None, horizon=None, screen_tau=None):
     """Backward induction over days left t = 1, ..., horizon.
 
     rewards: reward.sector_rewards(sector). view: make_view(...).
@@ -133,7 +133,11 @@ def solve(rewards, regime, view, tau, policy=None, horizon=config.WINDOW_DAYS):
     Returns J = V_new(horizon), the values, and the policy at every t. Planning runs also
     return, for not-asked states, ask_value = Q(ASK) and no_ask_value = the value of
     choosing among the other actions (zeros in evaluation runs).
+    tau is the logit scale of the later decisions; screen_tau that of the resume screen at the
+    applied stage (None: the same as tau; SPEC.md, Change #18). horizon None: config.WINDOW_DAYS.
     """
+    horizon = config.WINDOW_DAYS if horizon is None else horizon
+    screen_tau = tau if screen_tau is None else screen_tau
     n_u, n_g, n_x = len(ANSWER_STATES), len(GROUPS), len(beliefs.RESUME_GROUPS)
     n_y, n_z = len(beliefs.SCORES), len(beliefs.CHECK_RESULTS)
     shapes = {"applied": (n_u, n_g, n_x), "interviewed": (n_u, n_g, n_x, n_y),
@@ -189,7 +193,7 @@ def solve(rewards, regime, view, tau, policy=None, horizon=config.WINDOW_DAYS):
         (values["applied"][t], probs["applied"][t],
          ask_value["applied"][t], no_ask_value["applied"][t]) = settle_stage(
             q, lambda known: np.einsum("gu,ugx->gx", view["answer_forecast"], known),
-            ask["applied"], tau, policy_at("applied"))
+            ask["applied"], screen_tau, policy_at("applied"))
 
     return {"J": new_opening[horizon], "values": values, "policy": probs,
             "ask_value": ask_value, "no_ask_value": no_ask_value,
@@ -198,13 +202,15 @@ def solve(rewards, regime, view, tau, policy=None, horizon=config.WINDOW_DAYS):
 
 def solve_employer(rewards, regime):
     """The planning run with config's kappa, penalties, and tau, then its evaluation."""
-    plan = solve(rewards, regime, make_view(config.BIAS_KAPPA, planning=True), config.LOGIT_SCALE)
+    plan = solve(rewards, regime, make_view(config.BIAS_KAPPA, planning=True), config.LOGIT_SCALE,
+                 screen_tau=config.SCREEN_LOGIT_SCALE)
     evaluation = solve(rewards, regime, make_view(1.0, planning=False), tau=None, policy=plan["policy"])
     return plan, evaluation
 
 
 def solve_benchmark(rewards, regime):
-    return solve(rewards, regime, make_view(1.0, planning=False), config.BENCHMARK_LOGIT_SCALE)
+    return solve(rewards, regime, make_view(1.0, planning=False), config.BENCHMARK_LOGIT_SCALE,
+                 screen_tau=config.BENCHMARK_LOGIT_SCALE)
 
 
 # --- The saved benchmark ----------------------------------------------------------------

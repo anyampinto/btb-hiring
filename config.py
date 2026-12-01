@@ -64,7 +64,8 @@ SCORE_CUT_LOW = -0.5             # below this -> "low"
 SCORE_CUT_HIGH = 0.5             # above this -> "high", otherwise "medium"
 
 # --- ASK and the background check -------------------------------------------
-ADMIT_RATE = 0.8                 # h, chance a record holder says "yes", range 0.5-1.0
+ADMIT_RATE = 1.0                 # h, chance a record holder says "yes". 1.0: everyone answers
+                                 # truthfully (SPEC.md, Change #20); 0.5-1.0 an optional sensitivity
 CHECK_HIT_RATE = 0.64            # delta, flags a real record, Lageson & Stewart 2024
 CHECK_FALSE_ALARM_RATE = 0.03    # phi, flags a clean applicant, range 0.01-0.05. Above
                                  # about 0.067, false alarms alone would exceed Weiss's
@@ -189,7 +190,9 @@ GROUP_B_PENALTY = 0.0                    # beta_B
 # Spec Section 2 "What the employer believes vs. what is true" and "Solving".
 # Placeholders until calibration (Section 4); see SPEC.md, Change #8.
 BIAS_KAPPA = 1.0               # kappa: multiplies group B's odds of a record (Change #7); 1 = no bias
-LOGIT_SCALE = 0.1              # tau, in days of surplus; near 0 = strict best choice
+LOGIT_SCALE = 0.1              # tau, in days of surplus, for OFFER, HIRE, REJECT, RESCIND; near 0 = strict
+SCREEN_LOGIT_SCALE = 0.1       # tau_screen, the resume screen (INTERVIEW / REJECT at the applied stage).
+                               # Calibrated by sector to Agan & Starr's +63% (SPEC.md, Change #18)
 
 # Where each regime allows ASK (the action mask). Only ASK is restricted.
 ASK_ALLOWED = {

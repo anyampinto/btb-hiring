@@ -84,9 +84,10 @@ def regime_results(rewards, regime):
     """Every output and calibration number for one sector (its rewards) and regime."""
     horizon = config.WINDOW_DAYS
     plan = solver.solve(rewards, regime, solver.make_view(config.BIAS_KAPPA, planning=True),
-                        config.LOGIT_SCALE, horizon=horizon)
+                        config.LOGIT_SCALE, horizon=horizon, screen_tau=config.SCREEN_LOGIT_SCALE)
     benchmark = solver.solve(rewards, regime, solver.make_view(1.0, planning=False),
-                             config.BENCHMARK_LOGIT_SCALE, horizon=horizon)
+                             config.BENCHMARK_LOGIT_SCALE, horizon=horizon,
+                             screen_tau=config.BENCHMARK_LOGIT_SCALE)
     flow = flows.run(rewards, regime, plan["policy"], horizon)
     first = flows.run(rewards, regime, plan["policy"], horizon, first_fill=True)
     the_audit = audit(plan["policy"], flow["arrivals_by_t"])
