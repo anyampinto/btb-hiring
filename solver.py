@@ -162,7 +162,7 @@ def solve(rewards, regime, view, tau, policy=None, horizon=None, screen_tau=None
     arrival = np.outer(group_probs, np.full(n_x, 1 / n_x))           # P(g) P(x) of the next application
 
     for t in range(1, horizon + 1):
-        policy_at = (lambda stage: None) if policy is None else (lambda stage: policy[stage][t])
+        stage_policy = (lambda stage: None) if policy is None else (lambda stage: policy_at(policy, stage, t))
 
         # Each employed worker's value
         employed[t] = reward.employed_value_step(employed[t - 1], new_opening[t - 1],
@@ -179,7 +179,7 @@ def solve(rewards, regime, view, tau, policy=None, horizon=None, screen_tau=None
             q = np.stack([interview, np.full_like(interview, pile[t, n]), np.zeros_like(interview)], axis=-1)
             settled = settle_stage(q, lambda known: np.einsum("gu,ugx->gx", view["answer_forecast"], known),
                                    ask["applied"], screen_tau,
-                                   None if policy is None else policy["applied"][t][..., n, :])
+                                   None if policy is None else policy_at(policy, "applied", t)[..., n, :])
             (values["applied"][t][..., n], probs["applied"][t][..., n, :],
              ask_value["applied"][t][..., n], no_ask_value["applied"][t][..., n]) = settled
             pile[t, n + 1] = (arrival * values["applied"][t][0, :, :, n]).sum()
@@ -193,7 +193,7 @@ def solve(rewards, regime, view, tau, policy=None, horizon=None, screen_tau=None
         (values["offered"][t], probs["offered"][t],
          ask_value["offered"][t], no_ask_value["offered"][t]) = settle_stage(
             q, lambda known: np.einsum("gzu,ugxyz->gxyz", view["answer_forecast_after_check"], known),
-            ask["offered"], tau, policy_at("offered"))
+            ask["offered"], tau, stage_policy("offered"))
 
         # Interviewed: OFFER, REJECT, ASK
         accepted = (-rewards["check_cost"] + v * min(t_offer_and_check, t)
@@ -205,11 +205,117 @@ def solve(rewards, regime, view, tau, policy=None, horizon=None, screen_tau=None
         (values["interviewed"][t], probs["interviewed"][t],
          ask_value["interviewed"][t], no_ask_value["interviewed"][t]) = settle_stage(
             q, lambda known: np.einsum("gu,ugxy->gxy", view["answer_forecast"], known),
-            ask["interviewed"], tau, policy_at("interviewed"))
+            ask["interviewed"], tau, stage_policy("interviewed"))
 
     return {"J": new_opening[horizon], "values": values, "policy": probs,
             "ask_value": ask_value, "no_ask_value": no_ask_value,
             "new_opening": new_opening, "pile": pile, "employed": employed}
+
+
+# --- The long run (SPEC.md, Change #23) ------------------------------------------------------
+
+LONG_RUN_HALF_WIDTH = 1.0         # days: the first bracket for g is the vacancy value v +- this
+LONG_RUN_MAX_EXPANSIONS = 60      # times the bracket may double before giving up
+LONG_RUN_TOLERANCE = 1e-12        # days: bisection stops when the bracket for g is this narrow
+STATIONARY_NDIM = {"applied": 5, "interviewed": 5, "offered": 6}     # a long-run policy has no t axis
+
+
+def policy_at(policy, stage, t):
+    """The stage's policy at days left t: a days-left policy is indexed by t, a long-run
+    policy (no t axis) is the same every day."""
+    p = policy[stage]
+    return p if p.ndim == STATIONARY_NDIM[stage] else p[t]
+
+
+def _long_run_pass(g, rewards, regime, view, tau, screen_tau, policy, pile_p):
+    """Every value for a given g, in one pass (SPEC.md, "Order within a pass"): a fresh
+    opening is worth 0 and each day costs g. Returns the values, with new_opening = V_new,
+    which is 0 only at the right g."""
+    n_pile = len(pile_p) - 1
+    n_u, n_g, n_x = len(ANSWER_STATES), len(GROUPS), len(beliefs.RESUME_GROUPS)
+    a, v = config.OFFER_ACCEPT_RATE, rewards["vacancy"]
+    t_int, t_off = config.DAYS_TO_INTERVIEW, config.DAYS_TO_OFFER
+    d = t_off + config.DAYS_FOR_CHECK
+    ask = config.ASK_ALLOWED[regime]
+    fixed = (lambda stage: None) if policy is None else (lambda stage: policy[stage])
+    group_probs = np.array([1 - config.SHARE_GROUP_B, config.SHARE_GROUP_B])
+    arrival = np.outer(group_probs, np.full(n_x, 1 / n_x))           # P(g) P(x) of the next application
+
+    # Employed: V_E(k) = u(k) - g + (1 - lam) V_E(k+), fully ramped V_E = (u - g) / lam
+    surplus, lam = rewards["surplus"], rewards["separation"]           # [q, k], [q, r]
+    employed = np.zeros(lam.shape + (surplus.shape[1],))
+    employed[:, :, -1] = (surplus[:, None, -1] - g) / lam
+    for k in range(surplus.shape[1] - 2, -1, -1):
+        employed[:, :, k] = surplus[:, None, k] - g + (1 - lam) * employed[:, :, k + 1]
+
+    values, probs, ask_value, no_ask_value = {}, {}, {}, {}
+
+    # Offered (accepted, check done): HIRE, RESCIND (a fresh opening, 0), ASK
+    hire = (np.einsum("xyq,ugzr,qr->ugxyz", view["quality_after_interview"],
+                      view["record_after_check"], employed[:, :, 0])
+            - view["hire_penalty"][:, :, None, None, :])
+    q = np.stack([hire, np.zeros_like(hire), np.zeros_like(hire)], axis=-1)
+    (values["offered"], probs["offered"], ask_value["offered"], no_ask_value["offered"]) = settle_stage(
+        q, lambda known: np.einsum("gzu,ugxyz->gxyz", view["answer_forecast_after_check"], known),
+        ask["offered"], tau, fixed("offered"))
+
+    # Interviewed: OFFER, REJECT (0), ASK
+    accepted = (-rewards["check_cost"] + (v - g) * d
+                + np.einsum("ugz,ugxyz->ugxy", view["check_forecast"], values["offered"]))
+    offer = a * accepted + (1 - a) * (v - g) * t_off
+    q = np.stack([offer, np.zeros_like(offer), np.zeros_like(offer)], axis=-1)
+    (values["interviewed"], probs["interviewed"], ask_value["interviewed"],
+     no_ask_value["interviewed"]) = settle_stage(
+        q, lambda known: np.einsum("gu,ugxy->gxy", view["answer_forecast"], known),
+        ask["interviewed"], tau, fixed("interviewed"))
+
+    # The pile: an empty pile waits a vacant day; with n unread, REJECT reads the next one
+    interview = (-rewards["interview_cost"] + (v - g) * t_int
+                 + np.einsum("xy,ugxy->ugx", view["score_forecast"], values["interviewed"]))
+    pile = np.zeros(n_pile + 1)
+    pile[0] = v - g
+    values["applied"] = np.zeros((n_u, n_g, n_x, n_pile))
+    probs["applied"] = np.zeros((n_u, n_g, n_x, n_pile, len(ACTIONS["applied"])))
+    ask_value["applied"] = np.zeros((n_g, n_x, n_pile))
+    no_ask_value["applied"] = np.zeros((n_g, n_x, n_pile))
+    for n in range(n_pile):
+        q = np.stack([interview, np.full_like(interview, pile[n]), np.zeros_like(interview)], axis=-1)
+        (values["applied"][..., n], probs["applied"][..., n, :], ask_value["applied"][..., n],
+         no_ask_value["applied"][..., n]) = settle_stage(
+            q, lambda known: np.einsum("gu,ugx->gx", view["answer_forecast"], known),
+            ask["applied"], screen_tau, None if policy is None else policy["applied"][..., n, :])
+        pile[n + 1] = (arrival * values["applied"][0, :, :, n]).sum()
+    return {"values": values, "policy": probs, "ask_value": ask_value, "no_ask_value": no_ask_value,
+            "new_opening": float(pile_p @ pile), "pile": pile, "employed": employed}
+
+
+def solve_long_run(rewards, regime, view, tau, policy=None, screen_tau=None):
+    """The employer's long run (SPEC.md, Change #23): surplus per day g, values relative to a
+    fresh opening (worth 0), the policy the same every day. g is bisected until V_new = 0.
+
+    Same arguments as solve, without a horizon. Returns g, per_year = 365 g, and the values,
+    policy, ask_value, and no_ask_value of every stage (no t axis), new_opening (about 0),
+    pile W(n), and employed V_E [q, r, k]. Raises RuntimeError if no bracket for g is found.
+    """
+    screen_tau = tau if screen_tau is None else screen_tau
+    pile_p = reward.pile_probs(rewards["applicants_per_day"])
+    run = lambda g: _long_run_pass(g, rewards, regime, view, tau, screen_tau, policy, pile_p)
+    v, width = rewards["vacancy"], LONG_RUN_HALF_WIDTH
+    for expansion in range(LONG_RUN_MAX_EXPANSIONS + 1):
+        low, high = v - width, v + width
+        if run(low)["new_opening"] >= 0 >= run(high)["new_opening"]:
+            break
+        width *= 2
+    else:
+        raise RuntimeError(f"no long-run gain found within v +- {width / 2} days ({regime})")
+    while high - low > LONG_RUN_TOLERANCE:
+        mid = (low + high) / 2
+        if run(mid)["new_opening"] > 0:
+            low = mid
+        else:
+            high = mid
+    g = (low + high) / 2
+    return {"g": g, "per_year": 365 * g, **run(g)}
 
 
 def solve_employer(rewards, regime):

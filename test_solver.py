@@ -257,3 +257,73 @@ def test_run_log_appends(tmp_path, monkeypatch):
     text = open(log).read()
     assert text.count("Run ") == 2
     assert text.count(SECTOR) == 2
+
+
+# --- The long-run solver (SPEC.md, Change #23) -------------------------------------------------
+
+LONG_PLAN = 8 * 365              # with fast turnover, a plan this long is the long run to ~1e-5
+
+
+def fast_turnover(rewards):
+    """Five times the separation rate, so a long days-left plan reaches the long run sooner."""
+    return dict(rewards, separation=5 * rewards["separation"])
+
+
+@pytest.mark.parametrize("regime", solver.REGIMES)
+def test_a_fresh_opening_is_worth_zero_at_the_root(rewards, regime):
+    r = solver.solve_long_run(rewards, regime, employer(), 0.1)
+    assert abs(r["new_opening"]) < 1e-9
+    assert r["per_year"] == pytest.approx(365 * r["g"])
+
+
+def test_long_run_planning_equals_evaluation_when_beliefs_and_tastes_are_true(rewards):
+    plan = solver.solve_long_run(rewards, "R1", truth(), 0.1)
+    evaluation = solver.solve_long_run(rewards, "R1", truth(), None, policy=plan["policy"])
+    assert evaluation["g"] == pytest.approx(plan["g"], abs=1e-9)
+
+
+def test_long_run_gain_is_the_limit_of_a_long_plan(rewards):
+    """The fixed long-run policy, valued day by day over eight years: each extra day adds g."""
+    rw = fast_turnover(rewards)
+    lr = solver.solve_long_run(rw, "R1", truth(), 0.1)
+    H = LONG_PLAN
+    days = solver.solve(rw, "R1", truth(), None, policy=lr["policy"], horizon=H)
+    assert (days["new_opening"][H] - days["new_opening"][H - 365]) / 365 == pytest.approx(lr["g"], abs=1e-8)
+
+
+def test_long_run_policy_is_a_long_plan_far_from_its_end(rewards):
+    rw = fast_turnover(rewards)
+    lr = solver.solve_long_run(rw, "R1", employer(), 0.1)
+    H = LONG_PLAN
+    days = solver.solve(rw, "R1", employer(), 0.1, horizon=H)
+    for stage in solver.STAGES:
+        assert np.abs(days["policy"][stage][H] - lr["policy"][stage]).max() < 1e-4, stage
+
+
+def test_when_hiring_never_pays_the_gain_is_the_vacancy_value(rewards):
+    losing = dict(rewards, surplus=rewards["surplus"] - 5)
+    r = solver.solve_long_run(losing, "R1", truth(), 0)
+    assert r["g"] == pytest.approx(rewards["vacancy"], abs=1e-9)
+
+
+def test_no_root_in_the_bracket_raises_instead_of_searching_forever(rewards, monkeypatch):
+    monkeypatch.setattr(solver, "LONG_RUN_HALF_WIDTH", 1e-9)
+    monkeypatch.setattr(solver, "LONG_RUN_MAX_EXPANSIONS", 0)
+    with pytest.raises(RuntimeError):
+        solver.solve_long_run(rewards, "R1", truth(), 0.1)
+
+
+def test_long_run_employer_asks_where_allowed(rewards):
+    r = solver.solve_long_run(rewards, "R0", employer(), 0.1)
+    assert np.all(r["policy"]["applied"][0, ..., solver.ASK] == 1)
+    r = solver.solve_long_run(rewards, "R2", employer(), 0.1)
+    assert np.all(r["policy"]["applied"][0, ..., solver.ASK] == 0)
+    assert np.all(r["policy"]["offered"][0, ..., solver.ASK] == 1)
+
+
+def test_policy_at_reads_both_kinds_of_policy(rewards):
+    lr = solver.solve_long_run(rewards, "R1", employer(), 0.1)
+    days = solver.solve(rewards, "R1", employer(), 0.1, horizon=5)
+    for stage in solver.STAGES:
+        assert solver.policy_at(lr["policy"], stage, 3) is lr["policy"][stage]
+        assert np.array_equal(solver.policy_at(days["policy"], stage, 3), days["policy"][stage][3])
