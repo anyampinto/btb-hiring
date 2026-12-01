@@ -38,6 +38,12 @@ Before, the model assumed 20% of people with records lie when asked. That made t
 
 One consequence to know: once the employer has asked, it knows the record exactly, so the background check adds nothing to its decision. The check still costs money and days, but a false alarm doesn't change the employer's mind about a clean applicant. So wrongful screen-outs are near zero, not exactly zero: a few clean applicants still lose offers to the employer's random slips, and, until the year-end fix, to health care's last weeks, when no one gets hired (first fit: 0.02, 0.16 and 3.8 per 1,000 openings in retail, food and health care). Switching lying back on later is one number in the settings.
 
+## Change 4 (Dec 1): the employer thinks long-term
+
+Before, the model's employer acted as if the job ended after one year. Near the end it stopped hiring, because a new hire couldn't earn back their training in the time left. In health care that dead stretch was the last 86 days. We first tried letting it plan two years ahead and counting only the first, but that just moved the problem: the further ahead the employer planned, the pickier it got, because a good worker stays for years. In retail it interviewed 2.4 people per hire when planning one year ahead and 4.6 when planning six, and the numbers kept changing.
+
+Now the employer plans as if the job goes on forever, which is how real employers think about a permanent position. Every day it asks, "is this choice worth what an average day of this job brings me?" We still report one year: the first 365 days of a new opening, with the employer following that long-term thinking the whole time. Beside it we also show what a typical year looks like once things settle. The two differ a bit, because the first year starts with an empty job and includes training the first hire, which pays off later.
+
 ## How the calibration works
 
 Each sector (retail, food, health care) gets its own settings, but they're all fitted to the same published numbers. Each setting gets matched to the one number it affects most:

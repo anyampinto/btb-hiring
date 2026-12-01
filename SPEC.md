@@ -61,7 +61,7 @@ three regimes, as in practice.
 
 | Output | Measured as |
 |---|---|
-| Cost of delaying ASK | Expected surplus per opening under R0 minus R1, R0 minus R2, and R1 minus R2, in days of surplus (× s for dollars) |
+| Cost of delaying ASK | Expected surplus per opening under R0 minus R1, R0 minus R2, and R1 minus R2, in days of surplus (× s for dollars): over the first year of a new opening, and per year in the long run **[Change #23]** |
 | Value of asking | How much knowing the ASK answer is worth at each stage, in days of surplus |
 | Days to fill | Average vacant days until a hire |
 | Turnover | Quits, firings, and refills per opening **[v4]** |
@@ -84,8 +84,8 @@ small effect is possible.
 
 The employer's problem is a POMDP (S, A, O, T, Z, R, γ): it cares about the
 applicant's record and quality but only sees noisy clues. There are about
-1,900 visible situations at the hiring stages for each day left in the
-window, so it can be solved exactly.
+1,900 visible situations at the hiring stages, and the employer plans for
+the long run (Change #23), so it can be solved exactly.
 
 ### States
 
@@ -403,23 +403,53 @@ rose from 232 to 448 days as τ_screen went from 0.1 to 3). With the
 average instead, planning and evaluation differ only in the employer's
 beliefs and tastes (κ, π_r, β_B), and more noise always costs.
 
-**Objective.** The value of the opening is the value of a fresh opening with
-the whole window left:
+**Objective: the employer plans for the long run. [Change #23]** The job goes
+on indefinitely, and the employer maximizes its long-run surplus per day, g.
+The formulas above, with days left t, describe an employer whose world ends
+after t days (V(x, t ≤ 0) = 0). That employer stops hiring once no hire can
+pay back its ramp-up before the end (in health care, the last 86 days of a
+365-day window), and how picky it is depends on how far ahead it looks
+(retail: 2.4 interviews per hire planning one year ahead, 4.6 planning six).
+So planning drops t. Values are relative to a fresh opening, which is worth
+0, and every day costs g, the surplus an average day brings:
 
-$$J = V_{new}(H)$$
+$$Q(x,\text{INT})=-\frac{c_{int}}{s}+(v-g)\,t_{int}+\sum_{y}P(y\mid x)\,V(x_y)$$
 
-**Evaluation.** The evaluation reward uses the same recursion with π_r = β_B = 0
-and the true record rates (κ = 1) in every expectation, and follows the action
-probabilities P(a | x, t) found in the planning run:
+$$Q(x,\text{OFFER})=a\Big[-\frac{c_{chk}}{s}+(v-g)\,d+\sum_{z}P(z\mid x)\,V(x_z)\Big]+(1-a)\,(v-g)\,t_{off}$$
 
-$$V^{eval}(x,t)=\sum_{a}P(a\mid x,t)\,Q^{eval}(x,a,t), \qquad J^{eval}=V^{eval}_{new}(H)$$
+$$Q(x,\text{HIRE})=\sum_{r,q}b_r(r\mid x)\,b_q(q\mid x)\Big[V_E(q,r,1)-\pi_r-\beta_B\,\mathbf 1[g=B]\Big], \qquad Q(x,\text{REJECT})=Q(x,\text{RESCIND})=0$$
 
-So the biases reach the evaluation only through the actions the employer
-chose. Its expectations use the truth.
+$$V_E(q,r,k)=u(q,k)-g+(1-\bar\lambda_{r,q})\,V_E(q,r,k^+), \qquad V_E(q,r,K{+}1)=\frac{u(q,K{+}1)-g}{\bar\lambda_{r,q}}$$
+
+$$W(0)=v-g, \qquad W(n)=\sum_{g',x}P(g')\,P(x)\,V\big((\text{applied},g',x,n-1)\big), \qquad V_{new}=\sum_N P(N;\lambda)\,W(N)$$
+
+ASK, the choice rule (P(a | x) and V(x) = Σ P(a | x) Q(x, a)), and the
+regimes are as above, without t. **g is the number that makes V_new = 0**: a
+fresh opening, valued with these formulas, must be worth exactly what it was
+set to. For a given g every value follows in one pass (below), and V_new
+falls as g rises, so g is found by bisection, to 10⁻¹² days. The long-run
+surplus per opening per year is 365 g.
+
+**What is reported: the first year. [Change #23]** Every output in Section 1
+counts the first H = 365 days of a new opening, which starts empty, with the
+employer following its long-run policy every day. So the employer never acts
+as if the job ends. J (first year) is the surplus over those days from the
+flows ("Outcomes and value of asking"); it equals the days-left recursion
+above run for H days with the long-run policy held fixed. The long-run 365 g
+is reported beside it. The two differ: the first year starts with an empty
+job and includes the first fill and the hire's ramp-up, which pay off later.
+365 g is a typical year once things have settled.
+
+**Evaluation.** The evaluation uses the same formulas with π_r = β_B = 0 and
+the true record rates (κ = 1) in every expectation, and follows the action
+probabilities P(a | x) found in the planning run. That gives g^eval, the true
+long-run surplus of the employer's policy, and the true first-year J^eval
+(from the flows). So the biases reach the evaluation only through the
+actions the employer chose. Its expectations use the truth.
 
 **Benchmark.** A third run: planning with κ = 1, π_r = β_B = 0, and strict
-best choices (τ and τ_screen → 0, the plain maximum). It gives J* by sector
-and regime.
+best choices (τ and τ_screen → 0, the plain maximum). It gives g* and the
+first-year J* by sector and regime.
 
 - **Cost of the employer's beliefs, tastes, and randomness:** J* − J^eval.
   With the placeholders (κ = 1, π_r = β_B = 0) this gap is only the cost of
@@ -429,22 +459,23 @@ and regime.
 benchmark does not depend on κ, β_B, π_r, or τ, so solve it once per sector
 and regime and write its policy and J* to a file
 (`results/benchmark_policy.npz`; the policy is stored as the index of the
-best action at every state and t), so the optimal policy is on record and is
+best action at every state, the same every day, Change #23), so the optimal policy is on record and is
 not recomputed for each comparison. Then re-solve only the employer's
 planning and evaluation runs as κ, β_B, π_r, and τ are varied, and compare
 with the saved benchmark. The file stores the other `config.py` inputs it
 was solved with, and is re-made automatically when any of them change. Each
 run's J* is also written into the run log (below).
 
-**Order of computation.** Because a quit or firing reopens the job, values
-depend on days left, t. Solve by backward induction from t = 0 up to t = H.
-Within a day, the pile is counted down: W(t, 0) uses only V_new(t − 1), and
-W(t, n) uses the applied values with n − 1 left, whose REJECT is W(t, n − 1).
-So V_new(t) is built from smaller t and smaller n only, and no guessing loop
-is needed **[Change #17]**. There are 1,920 hiring-stage situations (below,
-with the applied stage repeated for each pile size n) times 365 days, plus the employed
-values (2 qualities × 4 record levels × 85 tenure values × 365 days, about
-250,000 numbers), which is small enough to solve exactly.
+**Order of computation. [Change #23]** Every exit (reject, rescind, declined
+offer, quit, firing) leads to a fresh opening, worth 0, so for a given g
+nothing loops back: one pass computes every value. Then g is moved until
+V_new = 0. There are 1,920 hiring-stage situations (below, with the applied
+stage repeated for each pile size n), plus the employed values (2 qualities ×
+4 record levels × 85 tenure values), and a pass is about one day's work of
+the old days-left recursion, so a solve (about 50 passes) is small. The
+days-left recursion (backward induction from t = 0 up to t = H, the pile
+counted down within each day **[Change #17]**) is kept for one job: valuing
+a fixed policy over the first H days, which checks the flows' books.
 
 **How `solver.py` does it.**
 
@@ -456,21 +487,24 @@ values (2 qualities × 4 record levels × 85 tenure values × 365 days, about
 - **Pile size.** The applied stage carries n = 0, …, N_max − 1 applications
   left, where N_max is the smallest pile size with P(N ≥ N_max; λ) below
   10⁻⁹; that tail probability is added to N_max.
-- **Order within each day t** **[Change #17]**: V_E(t), from V_E(t − 1) and
-  V_new(t − 1); W(t, 0); then the applied stage for n = 0, 1, … (INTERVIEW
-  uses interviewed values at t − t_int; REJECT uses W(t, n)), each giving
-  W(t, n + 1); then V_new(t); then the offered stage (HIRE uses V_E(t),
-  RESCIND uses V_new(t)) and the interviewed stage (OFFER uses offered values
-  at t − t_off − t_chk; REJECT uses V_new(t)). ASK takes 0 days, so within a stage the states where
+- **Order within a pass, for a given g** **[Change #23]**: V_E, from the
+  fully ramped value (u − g) / λ̄ back to k = 1; the offered stage (HIRE uses
+  V_E(k = 1), RESCIND is 0); the interviewed stage (OFFER uses the offered
+  values; REJECT is 0); then W(0) = v − g and the applied stage for n = 0,
+  1, … (INTERVIEW uses the interviewed values; REJECT uses W(n)), each giving
+  W(n + 1); then V_new = Σ P(N) W(N). ASK takes 0 days, so within a stage the states where
   the answer is known are settled before the not-asked states. Where the
   regime allows ASK, a not-asked state takes ASK with probability 1
-  (Change #10).
+  (Change #10). The days-left recursion keeps its old order within each day
+  t (Change #17).
 - **τ = 0** means the plain maximum, with exact ties split evenly between the
   tied actions (the benchmark uses this).
-- **Cost of delaying ASK** is computed from J^eval, the real value of the
-  employer's policy, not its own planning J: J^eval(R0) − J^eval(R1 or R2).
-- **Runtime:** about 3 seconds for all 3 sectors × 3 regimes × 3 runs,
-  including re-solving the benchmark (about 0.2 seconds per solve).
+- **Cost of delaying ASK** is computed from the real value of the
+  employer's policy, not its own planning value: the first-year J^eval(R0) −
+  J^eval(R1 or R2), and beside it the long-run 365 (g^eval(R0) − g^eval(R1 or
+  R2)) per year **[Change #23]**.
+- **Runtime:** to be measured after Change #23; a solve is about 50 passes,
+  each about one day's work of the old 365-day recursion.
 
 **First results with the placeholders.** With κ = 1, π_r = β_B = 0, and τ =
 0.1, every gap is a few hundredths of a day (log of Nov 30, 2026, after
@@ -494,9 +528,10 @@ results need calibrated π_r, β_B, κ, and τ.
 
 **Run log.** Each run of `solver.py` appends to one running text file,
 `results/solver_runs.txt`: a header identifying the run (date and time, and
-the κ, β_B, π_r, and τ used), then a table by sector and regime of J
-(planning), J^eval, the benchmark's J*, the gap J* − J^eval, and the cost of
-delaying ASK. Earlier runs are kept, so results can be
+the κ, β_B, π_r, and τ used), then a table by sector and regime of the
+long-run surplus per year, 365 g (planning, evaluation, and the benchmark's
+365 g*), the gap 365 (g* − g^eval), and the long-run cost of delaying ASK
+**[Change #23]**; the first-year numbers are in `outcomes.py`'s log. Earlier runs are kept, so results can be
 compared without scrolling the terminal.
 
 ### Outcomes and value of asking **[Change #16]**
@@ -511,7 +546,7 @@ simulation of fake applicants is kept in the tests as a cross-check.
 **The flow calculation.** Think of the opening as water in pipes. Start with
 probability 1 on an empty job with the whole window left, t = H, and move
 forward one day at a time (t = H, H − 1, …, 1). The policy is the employer's
-planning policy P(a | x, t), so κ, π_r, β_B, and τ shape it; everything else
+long-run planning policy P(a | x), the same every day **[Change #23]**, so κ, π_r, β_B, and τ shape it; everything else
 in the flows uses the truth (true record rates, κ = 1). Hidden record and
 quality travel with the flow, so each situation carries (r, q):
 
@@ -603,9 +638,19 @@ interviewed stage under R0, where the employer has already asked) shows "—".
 
 - **The books balance.** From the flows, add up each employed day's u(q, k),
   v for each vacant day, minus c_int/s per interview and c_chk/s per accepted
-  offer. With π_r = β_B = 0 in the sum, this must equal the solver's J^eval
-  for every sector and regime. The solver works backward and the flows work
+  offer. With π_r = β_B = 0 in the sum, this must equal J^eval from the
+  days-left recursion run for H days with the long-run policy held fixed, for
+  every sector and regime. The solver works backward and the flows work
   forward, so this is an independent check.
+- **The long run is the limit of a long plan [Change #23].** Valuing the fixed
+  long-run policy with the days-left recursion over a long horizon, the value
+  added per extra day, V_new(t) − V_new(t − 1), approaches g; and the planning
+  policy of a long days-left plan, far from its end, approaches the long-run
+  policy.
+- **No end-of-window rescissions [Change #23].** In health care, where the
+  old 365-day employer rescinded every offer in its last 86 days, the
+  first-year rescissions of applicants with no record and a clean check are
+  near zero.
 - **Nothing leaks.** Probability is conserved: on every day it is in exactly
   one situation, or has left the window.
 - **The simulation agrees.** About 20,000 simulated openings, with applicants
@@ -866,7 +911,7 @@ is the ramp in the next table.
 | Quit multiplier, any record | m_quit | 0.84 | 0.76–0.93 | Minor, Persico and Weiss 2018, Table 5: Cox coefficient −0.178 (t = −3.47); 0.81 customer service, 0.85 sales | Proxy |
 | Firing multiplier (minor / serious / felony) | m_fire,r | 1.21 / 1.21 / 0.94 | 1.18–1.24 / 1.18–1.24 / 0.89–1.00 | Lundquist et al. 2018, appendix model 1, military waivers | Proxy |
 | Firing multiplier, bad worker | m_bad | 1.0; **1.5 in health care** **[Change #9]** | 1.0–1.5 | No source, so no difference by default; raised to the top of the range where ω > perf_bad (health care) | Assumption |
-| Window | H | 365 days | 180–730 | Tested at 6 months and 2 years | Design |
+| Window | H | 365 days: the days every output counts, the first year of a new opening; the employer itself plans for the long run **[Change #23]** | 180–730 | Tested at 6 months and 2 years | Design |
 
 **Why divide by 81.4.** The survey's 0–100 scale is measured against the
 *maximum feasible* output, which nobody reaches: even settled workers score
@@ -1188,6 +1233,7 @@ are marked **[Change #n]** above. Log future changes here.
 | 20 | Truthful answers, h (`ADMIT_RATE`) | 0.8: a record holder admits it 80% of the time | 1.0: everyone answers ASK truthfully, in every run including the audit | Spurti decided not to model lying: it adds little and complicates every belief, and it matches Agan and Starr's experiment. With h = 0.8 the employer distrusted a group B "no", which made the audit's R0 gap 45% with β_B = 0. Consequence: wherever the employer has asked, the check adds nothing to its decision, so wrongful screen-outs are near zero (what remains comes from the noise of later decisions; see Section 2). |
 | 21 | Value of a noisy choice (`solver.settle`) | V = τ ln Σ e^{Q/τ} (the logit's expected maximum, which counts noise as value) | V = Σ P(a) Q(a), the average of what the noisy choice gets | With the daily pile, the log-sum-exp bonus accumulated over free draws: at τ_screen = 3 the employer valued starting over above any hire and never hired (R2, λ = 3, π_r = 20). Treating noise as mistakes matches the spec's purpose for it (employers do not all act alike) and keeps planning equal to evaluation when beliefs and tastes are true. Consequence: an average of noisy choices is not convex in Q, so the employer's own value of asking can be slightly negative at some states (at most about 0.03 days in the fitted retail runs); ASK is forced (Change #10), so behavior is unchanged, but the employer-view value of asking mixes the cost of noise with the value of the answer. Found while building; Spurti agreed (Dec 1, 2026). |
 | 22 | What a model applicant is | — (Change #19 fitted CareerPlug's raw applicants per hire and interview rate) | A qualified application: applicant → interview fitted to Agan and Starr's 14.7%; qualified applicants per hire to 1 ÷ (14.7% × CareerPlug's interview → hire) | CareerPlug's raw numbers count unqualified applications; the model topped out near 54 applicants per hire and 4.5% interviewed even at λ = 40, d_x = d. The two sources together imply 82–88% of CareerPlug's applications are unqualified. Spurti agreed. |
+| 23 | Planning horizon, and what is reported | J = V_new(H) with V(t ≤ 0) = 0: the employer's world ends with the 365-day window | The employer plans for the long run: it maximizes surplus per day, g, with values relative to a fresh opening (worth 0) and each day costing g. Outputs count the first 365 days of a new opening under that long-run policy; the long-run surplus per year, 365 g, is reported beside them | With the world ending at day 365, health care stopped hiring 86 days before the end and rescinded every offer made there. Planning one more year did not fix it: first-year results kept moving as the plan lengthened (retail: 2.4 interviews per hire planning one year ahead, 4.6 planning six), because a good worker stays for years, so how picky the employer is depended on an unsourced horizon. Spurti decided (Dec 1, 2026): plan for the long run, report the first year. |
 
 ---
 
