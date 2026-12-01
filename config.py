@@ -200,8 +200,11 @@ GROUP_B_PENALTY = 0.0                    # beta_B
 # Placeholders until calibration (Section 4); see SPEC.md, Change #8.
 BIAS_KAPPA = 1.0               # kappa: multiplies group B's odds of a record (Change #7); 1 = no bias
 LOGIT_SCALE = 0.1              # tau, in days of surplus, for OFFER, HIRE, REJECT, RESCIND; near 0 = strict
-SCREEN_LOGIT_SCALE = 0.1       # tau_screen, the resume screen (INTERVIEW / REJECT at the applied stage).
-                               # Calibrated by sector to Agan & Starr's +63% (SPEC.md, Change #18)
+SCREEN_LOGIT_SCALE = 0.1       # tau_screen, the resume screen (INTERVIEW / REJECT at the applied stage;
+                               # SPEC.md, Change #18). Fixed at tau: careful (Change #24)
+BOX_ATTENTION = 1.0            # omega: chance a record answer asked before the offer is acted on before it;
+                               # otherwise skipped until the offer (SPEC.md, Change #24). 1 = always.
+                               # Calibrated by sector (to +63% in the audit world, Weiss in the hiring world)
 
 # Where each regime allows ASK (the action mask). Only ASK is restricted.
 ASK_ALLOWED = {

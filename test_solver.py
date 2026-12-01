@@ -56,7 +56,7 @@ def test_interviewed_value_is_best_of_its_action_values(rewards, t):
     declined = new[back(t - config.DAYS_TO_OFFER)]
     offer = config.OFFER_ACCEPT_RATE * accepted + (1 - config.OFFER_ACCEPT_RATE) * declined
     reject = new[t]
-    ask = view["answer_forecast"][g] @ result["values"]["interviewed"][t][1:, g, x, y]
+    ask = view["answer_forecast"][g] @ result["values"]["interviewed"][t][solver.KNOWN, g, x, y]
     assert result["values"]["interviewed"][t][0, g, x, y] == pytest.approx(max(offer, reject, ask))
 
 
@@ -69,7 +69,7 @@ def test_solver_returns_ask_and_no_ask_values(rewards):
     accepted = -rewards["check_cost"] + view["check_forecast"][0, g] @ off[t - d][0, g, x, y]
     offer = config.OFFER_ACCEPT_RATE * accepted + (1 - config.OFFER_ACCEPT_RATE) * new[t - config.DAYS_TO_OFFER]
     assert result["no_ask_value"]["interviewed"][t][g, x, y] == pytest.approx(max(offer, new[t]))
-    ask = view["answer_forecast"][g] @ result["values"]["interviewed"][t][1:, g, x, y]
+    ask = view["answer_forecast"][g] @ result["values"]["interviewed"][t][solver.KNOWN, g, x, y]
     assert result["ask_value"]["interviewed"][t][g, x, y] == pytest.approx(ask)
 
 
@@ -360,3 +360,84 @@ def test_benchmark_file_is_stale_when_the_solver_code_changes(tmp_path, monkeypa
     assert "loaded" in solver.load_or_solve_benchmark([SECTOR], path)[1]
     code.write_text("x = 2\n")
     assert "re-solved" in solver.load_or_solve_benchmark([SECTOR], path)[1]
+
+
+# --- Box attention (SPEC.md, Change #24) -------------------------------------------------------
+
+def felony_penalty(monkeypatch, days=20.0):
+    monkeypatch.setitem(config.RECORD_PENALTY, "felony", days)
+
+
+def test_without_attention_every_regime_is_the_same(rewards, monkeypatch):
+    """omega = 0: every pre-offer answer is skipped, so R0 and R1 learn the record when R2 does."""
+    felony_penalty(monkeypatch)
+    g = [solver.solve_long_run(rewards, r, employer(), 0.1, attention=0.0)["g"] for r in solver.REGIMES]
+    assert g[0] == pytest.approx(g[2], abs=1e-9) and g[1] == pytest.approx(g[2], abs=1e-9)
+
+
+@pytest.mark.parametrize("regime", ["R0", "R1"])
+def test_more_attention_never_hurts_a_strict_unbiased_employer(rewards, regime):
+    g = [solver.solve_long_run(rewards, regime, truth(), 0, attention=w)["g"] for w in (0.0, 0.5, 1.0)]
+    assert g[0] <= g[1] + 1e-12 and g[1] <= g[2] + 1e-12
+
+
+def test_a_skipped_answer_waits_for_the_offer(rewards, monkeypatch):
+    felony_penalty(monkeypatch)
+    r = solver.solve_long_run(rewards, "R0", employer(), 0.1, attention=0.5)
+    p, v = r["policy"], r["values"]
+    assert np.all(p["applied"][solver.SKIPPED, ..., solver.ASK] == 0)
+    assert np.all(p["interviewed"][solver.SKIPPED, ..., solver.ASK] == 0)
+    np.testing.assert_allclose(p["offered"][solver.SKIPPED, ..., solver.ASK], 1.0)
+    np.testing.assert_allclose(v["offered"][solver.SKIPPED], v["offered"][solver.NOT_ASKED])
+
+
+def test_asking_before_the_offer_mixes_the_answer_and_the_skip(rewards, monkeypatch):
+    """Q(ASK) = omega sum_u P(u) V(u) + (1 - omega) V(skipped), at R1's interviewed stage."""
+    felony_penalty(monkeypatch)
+    w = 0.3
+    r = solver.solve_long_run(rewards, "R1", employer(), 0.1, attention=w)
+    view, known = employer(), r["values"]["interviewed"][solver.KNOWN]
+    told = np.einsum("gu,ugxy->gxy", view["answer_forecast"], known)
+    expected = w * told + (1 - w) * r["values"]["interviewed"][solver.SKIPPED]
+    np.testing.assert_allclose(r["ask_value"]["interviewed"], expected, atol=1e-12)
+    np.testing.assert_allclose(r["values"]["interviewed"][solver.NOT_ASKED], expected, atol=1e-12)
+
+
+def test_r2_does_not_depend_on_attention(rewards, monkeypatch):
+    felony_penalty(monkeypatch)
+    g = [solver.solve_long_run(rewards, "R2", employer(), 0.1, attention=w)["g"] for w in (0.0, 1.0)]
+    assert g[0] == pytest.approx(g[1], abs=1e-12)
+
+
+def test_attention_defaults_to_config(rewards, monkeypatch):
+    felony_penalty(monkeypatch)
+    monkeypatch.setattr(config, "BOX_ATTENTION", 0.4)
+    assert (solver.solve_long_run(rewards, "R0", employer(), 0.1)["g"]
+            == solver.solve_long_run(rewards, "R0", employer(), 0.1, attention=0.4)["g"])
+
+
+def test_benchmark_ignores_attention(rewards, monkeypatch):
+    felony_penalty(monkeypatch)
+    before = solver.solve_benchmark(rewards, "R0")["g"]
+    monkeypatch.setattr(config, "BOX_ATTENTION", 0.2)
+    assert solver.solve_benchmark(rewards, "R0")["g"] == before
+    assert "BOX_ATTENTION" in solver.EMPLOYER_INPUTS
+
+
+def test_long_run_gain_is_the_limit_of_a_long_plan_with_partial_attention(rewards, monkeypatch):
+    felony_penalty(monkeypatch)
+    rw = fast_turnover(rewards)
+    lr = solver.solve_long_run(rw, "R0", employer(), 0.1, attention=0.4)
+    H = LONG_PLAN
+    days = solver.solve(rw, "R0", truth(), None, policy=lr["policy"], horizon=H, attention=0.4)
+    evaluation = solver.solve_long_run(rw, "R0", truth(), None, policy=lr["policy"], attention=0.4)
+    assert (days["new_opening"][H] - days["new_opening"][H - 365]) / 365 == pytest.approx(evaluation["g"], abs=1e-8)
+
+
+def test_days_left_plan_with_attention_matches_the_long_run_far_from_its_end(rewards, monkeypatch):
+    felony_penalty(monkeypatch)
+    rw = fast_turnover(rewards)
+    lr = solver.solve_long_run(rw, "R1", employer(), 0.1, attention=0.4)
+    days = solver.solve(rw, "R1", employer(), 0.1, horizon=LONG_PLAN, attention=0.4)
+    for stage in solver.STAGES:
+        assert np.max(np.abs(days["policy"][stage][LONG_PLAN] - lr["policy"][stage])) < 1e-4, stage

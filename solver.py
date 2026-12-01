@@ -12,7 +12,7 @@ Three runs per sector and regime:
     python3 solver.py      # appends a table of results to config.SOLVER_LOG_PATH
 
 Visible states. u (ASK answer) is the first axis of every array:
-    applied       [u, group, x, n]            u: not asked, yes, no; n: applications left in the pile
+    applied       [u, group, x, n]            u: not asked, yes, no, skipped; n: applications left in the pile
     interviewed   [u, group, x, y]            y: low, medium, high
     offered       [u, group, x, y, z]         z: the check result (5 values)
 All values are in days of surplus. Arrays are indexed by days left, t = 0, ..., H,
@@ -31,7 +31,8 @@ import config
 import reward
 
 GROUPS = ["A", "B"]
-ANSWER_STATES = [None] + beliefs.ANSWERS         # u index 0 = not asked
+ANSWER_STATES = [None] + beliefs.ANSWERS + ["skipped"]   # u index 0 = not asked (SPEC.md, Change #24)
+NOT_ASKED, KNOWN, SKIPPED = 0, slice(1, 3), 3   # skipped: asked before the offer, answer not acted on
 STAGES = ["applied", "interviewed", "offered"]
 ACTIONS = {                                       # the last action at every stage is ASK
     "applied": ["INTERVIEW", "REJECT", "ASK"],
@@ -40,7 +41,8 @@ ACTIONS = {                                       # the last action at every sta
 }
 ASK = 2
 REGIMES = list(config.ASK_ALLOWED)
-EMPLOYER_INPUTS = ["BIAS_KAPPA", "LOGIT_SCALE", "SCREEN_LOGIT_SCALE", "RECORD_PENALTY", "GROUP_B_PENALTY"]
+EMPLOYER_INPUTS = ["BIAS_KAPPA", "LOGIT_SCALE", "SCREEN_LOGIT_SCALE", "RECORD_PENALTY", "GROUP_B_PENALTY",
+                   "BOX_ATTENTION"]
 
 
 # --- What the employer believes ------------------------------------------------------
@@ -52,7 +54,8 @@ def make_view(kappa, planning):
     kappa = 1 and planning = False give the truth (evaluation and benchmark).
     """
     checks = [None] + beliefs.CHECK_RESULTS
-    record = np.array([[[beliefs.record_belief(g, kappa, u, z) for z in checks]
+    seen = lambda u: None if u == "skipped" else u      # a skipped answer tells the employer nothing
+    record = np.array([[[beliefs.record_belief(g, kappa, seen(u), z) for z in checks]
                         for g in GROUPS] for u in ANSWER_STATES])          # [u, g, z (6), r]
     quality = np.array([[beliefs.quality_belief(x, y) for y in [None] + beliefs.SCORES]
                         for x in beliefs.RESUME_GROUPS])                    # [x, y (4), q]
@@ -97,21 +100,34 @@ def settle(q, allowed, tau, policy=None):
     return (policy * np.where(allowed, q, 0.0)).sum(-1), policy
 
 
-def settle_stage(q, ask_value, ask_allowed, tau, policy):
+def settle_stage(q, ask_value, ask_allowed, tau, policy, attention=1.0, before_offer=True):
     """Settle one stage at one t. States where ASK was already answered (u = yes, no)
-    come first, since ASK's value for not-asked states (ask_value) is built from them.
+    come first, since ASK's value for the other states (ask_value) is built from them.
 
     Where the regime allows ASK, a not-asked employer asks: the answer is free, so
     it is never worth less than acting without it (SPEC.md, Change #10). The logit
-    choice applies only to the other actions."""
+    choice applies only to the other actions.
+
+    Box attention (SPEC.md, Change #24): before the offer, an answer is acted on with chance
+    `attention`; otherwise it is skipped (u = skipped), and the employer cannot ask again until
+    the offer, so Q(ASK) = attention * sum_u P(u) V(u) + (1 - attention) * V(skipped). After the
+    offer (before_offer False) every answer is acted on, and a skipped state asks like a
+    not-asked one."""
     allowed = np.ones(q.shape, dtype=bool)
     allowed[..., ASK] = False
-    known, known_policy = settle(q[1:], allowed[1:], tau, None if policy is None else policy[1:])
-    q[0, ..., ASK] = ask_value(known)
+    given = lambda u: None if policy is None else policy[u]
+    known, known_policy = settle(q[KNOWN], allowed[KNOWN], tau, given(KNOWN))
+    told = ask_value(known)
+    if ask_allowed and not before_offer:
+        q[SKIPPED, ..., ASK] = told
+        allowed[SKIPPED] = False
+        allowed[SKIPPED, ..., ASK] = True
+    skipped, skipped_policy = settle(q[SKIPPED], allowed[SKIPPED], tau, given(SKIPPED))
+    q[NOT_ASKED, ..., ASK] = attention * told + (1 - attention) * skipped if before_offer else told
     if ask_allowed:
-        allowed[0] = False
-        allowed[0, ..., ASK] = True
-    unknown, unknown_policy = settle(q[0], allowed[0], tau, None if policy is None else policy[0])
+        allowed[NOT_ASKED] = False
+        allowed[NOT_ASKED, ..., ASK] = True
+    unknown, unknown_policy = settle(q[NOT_ASKED], allowed[NOT_ASKED], tau, given(NOT_ASKED))
 
     # For the value of asking (SPEC.md, "Outcomes and value of asking"): Q(ASK) and the
     # value of choosing among the other actions without the answer. Planning runs only.
@@ -119,14 +135,15 @@ def settle_stage(q, ask_value, ask_allowed, tau, policy):
     if policy is None:
         without_ask = np.ones(q.shape[1:], dtype=bool)
         without_ask[..., ASK] = False
-        no_ask = settle(q[0], without_ask, tau)[0]
-    return (np.concatenate([unknown[None], known]), np.concatenate([unknown_policy[None], known_policy]),
-            q[0, ..., ASK].copy(), no_ask)
+        no_ask = settle(q[NOT_ASKED], without_ask, tau)[0]
+    return (np.concatenate([unknown[None], known, skipped[None]]),
+            np.concatenate([unknown_policy[None], known_policy, skipped_policy[None]]),
+            q[NOT_ASKED, ..., ASK].copy(), no_ask)
 
 
 # --- The recursion -------------------------------------------------------------------------
 
-def solve(rewards, regime, view, tau, policy=None, horizon=None, screen_tau=None):
+def solve(rewards, regime, view, tau, policy=None, horizon=None, screen_tau=None, attention=None):
     """Backward induction over days left t = 1, ..., horizon.
 
     rewards: reward.sector_rewards(sector). view: make_view(...).
@@ -136,8 +153,10 @@ def solve(rewards, regime, view, tau, policy=None, horizon=None, screen_tau=None
     choosing among the other actions (zeros in evaluation runs).
     tau is the logit scale of the later decisions; screen_tau that of the resume screen at the
     applied stage (None: the same as tau; SPEC.md, Change #18). horizon None: config.WINDOW_DAYS.
+    attention: box attention omega (None: config.BOX_ATTENTION; SPEC.md, Change #24).
     """
     horizon = config.WINDOW_DAYS if horizon is None else horizon
+    attention = config.BOX_ATTENTION if attention is None else attention
     screen_tau = tau if screen_tau is None else screen_tau
     pile_p = reward.pile_probs(rewards["applicants_per_day"])        # P(N), N = 0, ..., N_max
     n_pile = len(pile_p) - 1                                          # applied: n = 0, ..., N_max - 1 left
@@ -179,7 +198,8 @@ def solve(rewards, regime, view, tau, policy=None, horizon=None, screen_tau=None
             q = np.stack([interview, np.full_like(interview, pile[t, n]), np.zeros_like(interview)], axis=-1)
             settled = settle_stage(q, lambda known: np.einsum("gu,ugx->gx", view["answer_forecast"], known),
                                    ask["applied"], screen_tau,
-                                   None if policy is None else policy_at(policy, "applied", t)[..., n, :])
+                                   None if policy is None else policy_at(policy, "applied", t)[..., n, :],
+                                   attention)
             (values["applied"][t][..., n], probs["applied"][t][..., n, :],
              ask_value["applied"][t][..., n], no_ask_value["applied"][t][..., n]) = settled
             pile[t, n + 1] = (arrival * values["applied"][t][0, :, :, n]).sum()
@@ -193,7 +213,7 @@ def solve(rewards, regime, view, tau, policy=None, horizon=None, screen_tau=None
         (values["offered"][t], probs["offered"][t],
          ask_value["offered"][t], no_ask_value["offered"][t]) = settle_stage(
             q, lambda known: np.einsum("gzu,ugxyz->gxyz", view["answer_forecast_after_check"], known),
-            ask["offered"], tau, stage_policy("offered"))
+            ask["offered"], tau, stage_policy("offered"), before_offer=False)
 
         # Interviewed: OFFER, REJECT, ASK
         accepted = (-rewards["check_cost"] + v * min(t_offer_and_check, t)
@@ -205,7 +225,7 @@ def solve(rewards, regime, view, tau, policy=None, horizon=None, screen_tau=None
         (values["interviewed"][t], probs["interviewed"][t],
          ask_value["interviewed"][t], no_ask_value["interviewed"][t]) = settle_stage(
             q, lambda known: np.einsum("gu,ugxy->gxy", view["answer_forecast"], known),
-            ask["interviewed"], tau, stage_policy("interviewed"))
+            ask["interviewed"], tau, stage_policy("interviewed"), attention)
 
     return {"J": new_opening[horizon], "values": values, "policy": probs,
             "ask_value": ask_value, "no_ask_value": no_ask_value,
@@ -227,7 +247,7 @@ def policy_at(policy, stage, t):
     return p if p.ndim == STATIONARY_NDIM[stage] else p[t]
 
 
-def _long_run_pass(g, rewards, regime, view, tau, screen_tau, policy, pile_p):
+def _long_run_pass(g, rewards, regime, view, tau, screen_tau, policy, pile_p, attention):
     """Every value for a given g, in one pass (SPEC.md, "Order within a pass"): a fresh
     opening is worth 0 and each day costs g. Returns the values, with new_opening = V_new,
     which is 0 only at the right g."""
@@ -257,7 +277,7 @@ def _long_run_pass(g, rewards, regime, view, tau, screen_tau, policy, pile_p):
     q = np.stack([hire, np.zeros_like(hire), np.zeros_like(hire)], axis=-1)
     (values["offered"], probs["offered"], ask_value["offered"], no_ask_value["offered"]) = settle_stage(
         q, lambda known: np.einsum("gzu,ugxyz->gxyz", view["answer_forecast_after_check"], known),
-        ask["offered"], tau, fixed("offered"))
+        ask["offered"], tau, fixed("offered"), before_offer=False)
 
     # Interviewed: OFFER, REJECT (0), ASK
     accepted = (-rewards["check_cost"] + (v - g) * d
@@ -267,7 +287,7 @@ def _long_run_pass(g, rewards, regime, view, tau, screen_tau, policy, pile_p):
     (values["interviewed"], probs["interviewed"], ask_value["interviewed"],
      no_ask_value["interviewed"]) = settle_stage(
         q, lambda known: np.einsum("gu,ugxy->gxy", view["answer_forecast"], known),
-        ask["interviewed"], tau, fixed("interviewed"))
+        ask["interviewed"], tau, fixed("interviewed"), attention)
 
     # The pile: an empty pile waits a vacant day; with n unread, REJECT reads the next one
     interview = (-rewards["interview_cost"] + (v - g) * t_int
@@ -283,23 +303,24 @@ def _long_run_pass(g, rewards, regime, view, tau, screen_tau, policy, pile_p):
         (values["applied"][..., n], probs["applied"][..., n, :], ask_value["applied"][..., n],
          no_ask_value["applied"][..., n]) = settle_stage(
             q, lambda known: np.einsum("gu,ugx->gx", view["answer_forecast"], known),
-            ask["applied"], screen_tau, None if policy is None else policy["applied"][..., n, :])
+            ask["applied"], screen_tau, None if policy is None else policy["applied"][..., n, :], attention)
         pile[n + 1] = (arrival * values["applied"][0, :, :, n]).sum()
     return {"values": values, "policy": probs, "ask_value": ask_value, "no_ask_value": no_ask_value,
             "new_opening": float(pile_p @ pile), "pile": pile, "employed": employed}
 
 
-def solve_long_run(rewards, regime, view, tau, policy=None, screen_tau=None):
+def solve_long_run(rewards, regime, view, tau, policy=None, screen_tau=None, attention=None):
     """The employer's long run (SPEC.md, Change #23): surplus per day g, values relative to a
     fresh opening (worth 0), the policy the same every day. g is bisected until V_new = 0.
 
-    Same arguments as solve, without a horizon. Returns g, per_year = 365 g, and the values,
+    Same arguments as solve (attention None: config.BOX_ATTENTION), without a horizon. Returns g, per_year = 365 g, and the values,
     policy, ask_value, and no_ask_value of every stage (no t axis), new_opening (about 0),
     pile W(n), and employed V_E [q, r, k]. Raises RuntimeError if no bracket for g is found.
     """
     screen_tau = tau if screen_tau is None else screen_tau
+    attention = config.BOX_ATTENTION if attention is None else attention
     pile_p = reward.pile_probs(rewards["applicants_per_day"])
-    run = lambda g: _long_run_pass(g, rewards, regime, view, tau, screen_tau, policy, pile_p)
+    run = lambda g: _long_run_pass(g, rewards, regime, view, tau, screen_tau, policy, pile_p, attention)
     v, width = rewards["vacancy"], LONG_RUN_HALF_WIDTH
     for expansion in range(LONG_RUN_MAX_EXPANSIONS + 1):
         low, high = v - width, v + width
@@ -328,15 +349,17 @@ def solve_employer(rewards, regime):
 
 
 def solve_benchmark(rewards, regime):
+    """An unbiased employer making strict best choices, acting on every answer (omega = 1)."""
     return solve_long_run(rewards, regime, make_view(1.0, planning=False), config.BENCHMARK_LOGIT_SCALE,
-                          screen_tau=config.BENCHMARK_LOGIT_SCALE)
+                          screen_tau=config.BENCHMARK_LOGIT_SCALE, attention=1.0)
 
 
-def first_year(rewards, regime, policy, horizon=None):
+def first_year(rewards, regime, policy, horizon=None, attention=None):
     """The true value of a fixed policy over the first H days of a new opening (the days-left
     recursion with the policy held fixed; H = config.WINDOW_DAYS by default)."""
     horizon = config.WINDOW_DAYS if horizon is None else horizon
-    return solve(rewards, regime, make_view(1.0, planning=False), None, policy=policy, horizon=horizon)["J"]
+    return solve(rewards, regime, make_view(1.0, planning=False), None, policy=policy, horizon=horizon,
+                 attention=attention)["J"]
 
 
 # --- The saved benchmark ----------------------------------------------------------------
