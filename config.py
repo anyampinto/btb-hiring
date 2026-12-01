@@ -146,7 +146,12 @@ WINDOW_DAYS = 365              # H, range 180-730
 DAYS_TO_INTERVIEW = 7          # t_int, range 3-14
 DAYS_TO_OFFER = 3              # t_off, range 1-7
 DAYS_FOR_CHECK = 4             # t_chk, range 3-5
-DAYS_TO_NEXT_APPLICANT = 2     # t_new, range 1-5
+# The daily pile of applications (SPEC.md, Change #17): while the job is open, N ~ Poisson(lambda)
+# applications wait each day; the employer reads them one at a time. lambda is calibrated by
+# sector to CareerPlug's applicants per hire; 0.5 a day (about the old one applicant every 2
+# days) until then. The pile is cut at N_max, the smallest N with P(N >= N_max) < PILE_TAIL.
+APPLICANTS_PER_DAY = {s["sector"]: 0.5 for s in SECTORS}
+PILE_TAIL = 1e-9
 
 # Hiring costs in dollars (divided by s in reward.py)
 INTERVIEW_COST = 66            # c_int

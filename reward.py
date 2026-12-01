@@ -6,12 +6,14 @@ output minus pay, s dollars. Dollar costs are divided by s.
     1. Surplus unit, vacancy, and the ramp:  surplus_per_day, vacancy_value, daily_surplus
     2. Separations:                          daily_separation
     3. Value of an employed worker:          employed_value_step
-    4. Value of a fresh opening:             new_opening_value
+    4. Value of a fresh opening:             pile_probs (the daily pile; the solver counts it down)
 
 Parts 3 and 4 are one-day steps of the backward induction. The solver
 (next step) calls them for t = 1, ..., H, together with the hiring-stage
 values V(x, t). All numbers live in config.py and data/sector_inputs.csv.
 """
+
+import math
 
 import numpy as np
 import pandas as pd
@@ -45,6 +47,7 @@ def sector_rewards(sector):
         "separation": daily_separation_table(sector["quit_rate_monthly"], sector["fire_rate_monthly"],
                                              bad_fire_multiplier(sector["sector"])),
         "quit": daily_quit_table(sector["quit_rate_monthly"]),
+        "applicants_per_day": config.APPLICANTS_PER_DAY[sector["sector"]],
     }
 
 
@@ -149,20 +152,19 @@ def employed_values(new_opening, surplus, separation):
     return values
 
 
-# --- 4. Value of a fresh opening ----------------------------------------------------
+# --- 4. Value of a fresh opening: the daily pile -----------------------------------------
 
-def new_opening_value(t, applied_values, vacancy):
-    """V_new(t) = v min(t_new, t) + sum_g P(g) sum_x P(x) V((g, applied, x), t - t_new).
-
-    applied_values: V((g, applied, x), t - t_new), array [group (A, B), resume group];
-                    the caller passes zeros when t - t_new <= 0.
-    """
-    if t <= 0:
-        return 0.0
-    group_probs = np.array([1 - config.SHARE_GROUP_B, config.SHARE_GROUP_B])
-    resume_probs = np.full(config.RESUME_GROUPS, 1 / config.RESUME_GROUPS)
-    waiting = vacancy * min(config.DAYS_TO_NEXT_APPLICANT, t)
-    return waiting + group_probs @ applied_values @ resume_probs
+def pile_probs(lam):
+    """P(N) for a day's pile of applications, N ~ Poisson(lam), N = 0, ..., N_max, where N_max
+    is the smallest N with P(N >= N_max) < config.PILE_TAIL; that tail is put on N_max.
+    (SPEC.md, Change #17.) The solver counts the pile down: W(t, n), n applications unread."""
+    probs = [math.exp(-lam)]
+    total = probs[0]
+    while 1 - total >= config.PILE_TAIL:
+        probs.append(probs[-1] * lam / len(probs))
+        total += probs[-1]
+    probs.append(max(1 - total, 0.0))
+    return np.array(probs)
 
 
 # --- Summary --------------------------------------------------------------------------

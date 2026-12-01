@@ -12,7 +12,7 @@ Three runs per sector and regime:
     python3 solver.py      # appends a table of results to config.SOLVER_LOG_PATH
 
 Visible states. u (ASK answer) is the first axis of every array:
-    applied       [u, group, x]               u: not asked, yes, no
+    applied       [u, group, x, n]            u: not asked, yes, no; n: applications left in the pile
     interviewed   [u, group, x, y]            y: low, medium, high
     offered       [u, group, x, y, z]         z: the check result (5 values)
 All values are in days of surplus. Arrays are indexed by days left, t = 0, ..., H,
@@ -138,30 +138,51 @@ def solve(rewards, regime, view, tau, policy=None, horizon=None, screen_tau=None
     """
     horizon = config.WINDOW_DAYS if horizon is None else horizon
     screen_tau = tau if screen_tau is None else screen_tau
+    pile_p = reward.pile_probs(rewards["applicants_per_day"])        # P(N), N = 0, ..., N_max
+    n_pile = len(pile_p) - 1                                          # applied: n = 0, ..., N_max - 1 left
     n_u, n_g, n_x = len(ANSWER_STATES), len(GROUPS), len(beliefs.RESUME_GROUPS)
     n_y, n_z = len(beliefs.SCORES), len(beliefs.CHECK_RESULTS)
-    shapes = {"applied": (n_u, n_g, n_x), "interviewed": (n_u, n_g, n_x, n_y),
+    shapes = {"applied": (n_u, n_g, n_x, n_pile), "interviewed": (n_u, n_g, n_x, n_y),
               "offered": (n_u, n_g, n_x, n_y, n_z)}
     values = {stage: np.zeros((horizon + 1,) + shapes[stage]) for stage in STAGES}
     probs = {stage: np.zeros((horizon + 1,) + shapes[stage] + (len(ACTIONS[stage]),)) for stage in STAGES}
     ask_value = {stage: np.zeros((horizon + 1,) + shapes[stage][1:]) for stage in STAGES}
     no_ask_value = {stage: np.zeros((horizon + 1,) + shapes[stage][1:]) for stage in STAGES}
     new_opening = np.zeros(horizon + 1)
+    pile = np.zeros((horizon + 1, n_pile + 1))                        # W(t, n): n applications unread
     employed = np.zeros((horizon + 1, len(reward.QUALITIES), len(config.RECORD_LEVELS), reward.TENURE_STATES))
 
     a, v = config.OFFER_ACCEPT_RATE, rewards["vacancy"]
-    t_int, t_off, t_new = config.DAYS_TO_INTERVIEW, config.DAYS_TO_OFFER, config.DAYS_TO_NEXT_APPLICANT
+    t_int, t_off = config.DAYS_TO_INTERVIEW, config.DAYS_TO_OFFER
     t_offer_and_check = t_off + config.DAYS_FOR_CHECK
     ask = config.ASK_ALLOWED[regime]
     back = lambda t: max(t, 0)                    # values at t <= 0 are 0, stored at index 0
+    group_probs = np.array([1 - config.SHARE_GROUP_B, config.SHARE_GROUP_B])
+    arrival = np.outer(group_probs, np.full(n_x, 1 / n_x))           # P(g) P(x) of the next application
 
     for t in range(1, horizon + 1):
         policy_at = (lambda stage: None) if policy is None else (lambda stage: policy[stage][t])
 
-        # A fresh opening, then each employed worker's value
-        new_opening[t] = reward.new_opening_value(t, values["applied"][back(t - t_new)][0], v)
+        # Each employed worker's value
         employed[t] = reward.employed_value_step(employed[t - 1], new_opening[t - 1],
                                                  rewards["surplus"], rewards["separation"])
+
+        # The day's pile (SPEC.md, Change #17), counted down: an empty pile waits a vacant
+        # day; with n unread, the next application is read, and REJECT moves on to W(t, n).
+        pile[t, 0] = v * min(1, t) + new_opening[t - 1]
+        interview = (-rewards["interview_cost"] + v * min(t_int, t)
+                     + np.einsum("xy,ugxy->ugx", view["score_forecast"],
+                                 values["interviewed"][back(t - t_int)]))
+        for n in range(n_pile):
+            # Applied with n left: INTERVIEW, REJECT, ASK
+            q = np.stack([interview, np.full_like(interview, pile[t, n]), np.zeros_like(interview)], axis=-1)
+            settled = settle_stage(q, lambda known: np.einsum("gu,ugx->gx", view["answer_forecast"], known),
+                                   ask["applied"], screen_tau,
+                                   None if policy is None else policy["applied"][t][..., n, :])
+            (values["applied"][t][..., n], probs["applied"][t][..., n, :],
+             ask_value["applied"][t][..., n], no_ask_value["applied"][t][..., n]) = settled
+            pile[t, n + 1] = (arrival * values["applied"][t][0, :, :, n]).sum()
+        new_opening[t] = pile_p @ pile[t]
 
         # Offered (accepted, check done): HIRE, RESCIND, ASK
         hire = (np.einsum("xyq,ugzr,qr->ugxyz", view["quality_after_interview"],
@@ -185,19 +206,9 @@ def solve(rewards, regime, view, tau, policy=None, horizon=None, screen_tau=None
             q, lambda known: np.einsum("gu,ugxy->gxy", view["answer_forecast"], known),
             ask["interviewed"], tau, policy_at("interviewed"))
 
-        # Applied: INTERVIEW, REJECT, ASK
-        interview = (-rewards["interview_cost"] + v * min(t_int, t)
-                     + np.einsum("xy,ugxy->ugx", view["score_forecast"],
-                                 values["interviewed"][back(t - t_int)]))
-        q = np.stack([interview, np.full_like(interview, new_opening[t]), np.zeros_like(interview)], axis=-1)
-        (values["applied"][t], probs["applied"][t],
-         ask_value["applied"][t], no_ask_value["applied"][t]) = settle_stage(
-            q, lambda known: np.einsum("gu,ugx->gx", view["answer_forecast"], known),
-            ask["applied"], screen_tau, policy_at("applied"))
-
     return {"J": new_opening[horizon], "values": values, "policy": probs,
             "ask_value": ask_value, "no_ask_value": no_ask_value,
-            "new_opening": new_opening, "employed": employed}
+            "new_opening": new_opening, "pile": pile, "employed": employed}
 
 
 def solve_employer(rewards, regime):

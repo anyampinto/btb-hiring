@@ -5,6 +5,7 @@ import pytest
 
 import beliefs
 import config
+import flows
 import reward
 import solver
 
@@ -83,11 +84,30 @@ def test_forced_ask_value_equals_state_value(rewards):
     np.testing.assert_allclose(result["values"]["applied"][1:, 0], result["ask_value"]["applied"][1:])
 
 
-def test_new_opening_averages_applied_values(rewards):
-    result = solver.solve(rewards, "R1", truth(), tau=0, horizon=SHORT)
-    t = SHORT
-    applied = result["values"]["applied"][t - config.DAYS_TO_NEXT_APPLICANT][0]
-    assert result["new_opening"][t] == pytest.approx(reward.new_opening_value(t, applied, rewards["vacancy"]))
+def test_empty_pile_waits_a_day(rewards):
+    """SPEC.md Change #17: W(t, 0) = v min(1, t) + V_new(t - 1)."""
+    r = solver.solve(dict(rewards, vacancy=0.3), "R1", truth(), 0, horizon=SHORT)
+    assert r["pile"][SHORT, 0] == pytest.approx(0.3 + r["new_opening"][SHORT - 1])
+
+
+def test_next_application_averages_the_applied_values(rewards):
+    """W(t, n) = sum over g, x of P(g) P(x) V((g, applied, x, n - 1), t)."""
+    r = solver.solve(rewards, "R1", truth(), 0, horizon=SHORT)
+    n, weights = 2, flows.truth_tables()["arrival"].sum(axis=(2, 3))      # [g, x]
+    by_hand = (weights * r["values"]["applied"][SHORT][0, :, :, n - 1]).sum()
+    assert r["pile"][SHORT, n] == pytest.approx(by_hand)
+
+
+def test_new_opening_averages_over_pile_sizes(rewards):
+    r = solver.solve(rewards, "R1", truth(), 0, horizon=SHORT)
+    p = reward.pile_probs(rewards["applicants_per_day"])
+    assert r["new_opening"][SHORT] == pytest.approx(p @ r["pile"][SHORT, :len(p)])
+
+
+def test_a_fuller_pile_makes_the_screen_pickier(rewards):
+    r = solver.solve(dict(rewards, applicants_per_day=10.0), "R1", truth(), 0.1, horizon=SHORT)
+    p = r["policy"]["applied"][SHORT, 0, 0, :, :, 0].mean(axis=0)        # P(interview) by n left
+    assert p[-1] < p[0]
 
 
 def test_regime_blocks_ask(rewards):
@@ -169,9 +189,10 @@ def test_more_randomness_raises_planning_value_and_lowers_real_value(rewards):
 
 
 def interview_chance(rewards, regime, kappa, group):
-    """Chance a not-asked applicant in resume group 3 is interviewed, with the whole window left."""
+    """Chance a not-asked applicant in resume group 3 is interviewed, with the whole window left,
+    as the day's last application (n = 0 left in the pile)."""
     result = solver.solve(rewards, regime, employer(kappa), tau=1.0, horizon=SHORT)
-    return result["policy"]["applied"][SHORT][0, solver.GROUPS.index(group), 2, 0]
+    return result["policy"]["applied"][SHORT][0, solver.GROUPS.index(group), 2, 0, 0]
 
 
 def test_more_bias_means_fewer_group_b_interviews(rewards, monkeypatch):

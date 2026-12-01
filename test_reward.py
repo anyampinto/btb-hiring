@@ -88,20 +88,18 @@ def test_employed_value_adds_refill_value():
     assert values[100, 0, 0, 0] == pytest.approx(10 * (1 - 0.99**100))
 
 
-def test_new_opening_value():
-    applied = np.full((2, config.RESUME_GROUPS), 10.0)
-    assert reward.new_opening_value(50, applied, vacancy=0.0) == pytest.approx(10.0)
-    assert reward.new_opening_value(50, applied, vacancy=0.5) == pytest.approx(
-        10.0 + 0.5 * config.DAYS_TO_NEXT_APPLICANT)
-    assert reward.new_opening_value(1, np.zeros_like(applied), vacancy=0.5) == pytest.approx(0.5)
-    assert reward.new_opening_value(0, applied, vacancy=0.5) == 0.0
+@pytest.mark.parametrize("lam", [0.2, 3.0, 40.0])
+def test_pile_probs_are_poisson_with_the_tail_folded_in(lam):
+    """SPEC.md Change #17: N ~ Poisson(lambda), the tail beyond N_max added to N_max."""
+    p = reward.pile_probs(lam)
+    assert p.sum() == pytest.approx(1.0)
+    assert p @ np.arange(len(p)) == pytest.approx(lam, rel=1e-6)
+    assert p[0] == pytest.approx(np.exp(-lam))
 
 
-def test_new_opening_weights_groups_and_resume():
-    applied = np.zeros((2, config.RESUME_GROUPS))
-    applied[1, 0] = 1.0                      # group B, resume group 1
-    expected = config.SHARE_GROUP_B / config.RESUME_GROUPS
-    assert reward.new_opening_value(50, applied, vacancy=0.0) == pytest.approx(expected)
+def test_sector_rewards_carry_applications_per_day():
+    sector = reward.load_sector("Retail trade")
+    assert reward.sector_rewards(sector)["applicants_per_day"] == config.APPLICANTS_PER_DAY["Retail trade"]
 
 
 def test_sector_rewards_include_daily_quit_chance():
