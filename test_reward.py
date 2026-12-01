@@ -102,3 +102,13 @@ def test_new_opening_weights_groups_and_resume():
     applied[1, 0] = 1.0                      # group B, resume group 1
     expected = config.SHARE_GROUP_B / config.RESUME_GROUPS
     assert reward.new_opening_value(50, applied, vacancy=0.0) == pytest.approx(expected)
+
+
+def test_sector_rewards_include_daily_quit_chance():
+    """flows.py splits separations into quits and firings."""
+    sector = reward.load_sector("Retail trade")
+    r = reward.sector_rewards(sector)
+    q = sector["quit_rate_monthly"] / 30
+    np.testing.assert_allclose(r["quit"][:, 0], q)
+    np.testing.assert_allclose(r["quit"][:, 3], q * config.QUIT_MULTIPLIER_RECORD)
+    assert np.all(r["quit"] <= r["separation"])

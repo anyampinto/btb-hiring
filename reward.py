@@ -44,6 +44,7 @@ def sector_rewards(sector):
         "surplus": daily_surplus_table(sector["omega"], sector["perf_bad"]),
         "separation": daily_separation_table(sector["quit_rate_monthly"], sector["fire_rate_monthly"],
                                              bad_fire_multiplier(sector["sector"])),
+        "quit": daily_quit_table(sector["quit_rate_monthly"]),
     }
 
 
@@ -96,6 +97,13 @@ def daily_separation(record, quality, quit_rate, fire_rate, bad_multiplier=None)
     quit = quit_rate * (config.QUIT_MULTIPLIER_RECORD if record != "none" else 1.0)
     fire = fire_rate * config.FIRE_MULTIPLIER[record] * (m_bad if quality == "bad" else 1.0)
     return (quit + fire) / config.DAYS_PER_SEPARATION_MONTH
+
+
+def daily_quit_table(quit_rate):
+    """The quit part of daily_separation, as an array [quality, record]."""
+    return np.array([[quit_rate * (config.QUIT_MULTIPLIER_RECORD if r != "none" else 1.0)
+                      / config.DAYS_PER_SEPARATION_MONTH for r in config.RECORD_LEVELS]
+                     for q in QUALITIES])
 
 
 def daily_separation_table(quit_rate, fire_rate, bad_multiplier=None):
