@@ -121,3 +121,21 @@ def test_bias_widens_the_gap_once_records_matter(rewards, monkeypatch):
     r0 = outcomes.regime_results(rewards, "R0")["audit"]["race_gap"]
     r1 = outcomes.regime_results(rewards, "R1")["audit"]["race_gap"]
     assert r1 > r0
+
+
+def test_log_shows_a_dash_where_value_of_asking_is_never_reached():
+    """SPEC.md: a stage never reached not-asked shows "—", not nan."""
+    outputs = outcomes.sector_tables(SECTOR)["outputs"]
+    assert outputs.loc["value_of_asking_interviewed_true", "R0"] == "—"
+    assert outputs.loc["value_of_asking_offered_employer", "R1"] == "—"
+
+# --- Run log ---------------------------------------------------------------------------------
+
+def test_outcome_log_appends(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "WINDOW_DAYS", 20)
+    log = str(tmp_path / "outcomes.txt")
+    outcomes.main(log)
+    outcomes.main(log)
+    text = open(log).read()
+    assert text.count("Run ") == 2 and text.count("Retail trade") == 2 and "target" in text
+    assert "delay_cost_days" in text and "value_of_asking_applied_true" in text

@@ -9,11 +9,16 @@ Everything comes from flows.py (exact; no sampling). Values are per opening
 otherwise.
 """
 
+import datetime
+import os
+
 import numpy as np
+import pandas as pd
 
 import beliefs
 import config
 import flows
+import reward
 import solver
 
 LEVELS = [r for r in config.RECORD_LEVELS if r != "none"]
@@ -126,3 +131,86 @@ def regime_results(rewards, regime):
     }
     return {"J_eval": flows.books(flow, rewards), "outputs": outputs, "calibration": calibration,
             "audit": the_audit, "plan": plan, "benchmark": benchmark, "flow": flow, "first_fill": first}
+
+
+# --- All regimes for a sector, and the run log --------------------------------------------
+
+def show(value):
+    """A table cell: '—' for None, enough digits for shares and for days."""
+    if value is None:
+        return "—"
+    if np.isnan(value):
+        return "nan"
+    if abs(value) >= 100:
+        return f"{value:,.1f}"
+    return f"{value:.2f}" if abs(value) >= 1 else f"{value:.3f}"
+
+
+def sector_tables(name):
+    """Two tables for one sector: the outputs and the calibration numbers, by regime."""
+    sector = reward.load_sector(name)
+    rewards = reward.sector_rewards(sector)
+    by_regime = {regime: regime_results(rewards, regime) for regime in solver.REGIMES}
+    base = by_regime[solver.REGIMES[0]]
+
+    output_rows = {}
+    for regime, res in by_regime.items():
+        out = res["outputs"]
+        rows = {"J_eval": res["J_eval"],
+                "delay_cost_days": base["J_eval"] - res["J_eval"],
+                "delay_cost_dollars": (base["J_eval"] - res["J_eval"]) * rewards["s"]}
+        for key, value in out.items():
+            if key == "hires_with_record_true":
+                rows.update({f"hires_with_record_true_{r}": v for r, v in value.items()})
+            elif key == "value_of_asking":
+                rows.update({f"value_of_asking_{stage}_{view}": v
+                             for stage, views in value.items() for view, v in views.items()})
+            else:
+                rows[key] = value
+        output_rows[regime] = {k: show(v) for k, v in rows.items()}     # before pandas turns None into NaN
+    outputs = pd.DataFrame(output_rows)
+
+    base_b = base["calibration"]["group_b_hires"]
+    calibration_rows = {regime: {k: show(v) for k, v in {
+                            **res["calibration"],
+                            "group_b_hires_change": ratio(res["calibration"]["group_b_hires"], base_b) - 1,
+                        }.items()} for regime, res in by_regime.items()}
+    calibration = pd.DataFrame(calibration_rows)
+    targets = {**config.CALIBRATION_TARGETS, "vacant_days_per_hire": {"any": sector["time_to_fill_days"]}}
+    calibration["target"] = [", ".join(f"{show(v)} ({r})" for r, v in targets[row].items())
+                             if row in targets else "" for row in calibration.index]
+    return {"sector": name, "s": rewards["s"], "outputs": outputs, "calibration": calibration}
+
+
+def format_run(tables, when):
+    lines = [
+        "=" * 100,
+        f"Run {when:%Y-%m-%d %H:%M:%S}",
+        f"kappa {config.BIAS_KAPPA} | tau {config.LOGIT_SCALE} | beta_B {config.GROUP_B_PENALTY} | "
+        "pi_r " + ", ".join(f"{r} {p}" for r, p in config.RECORD_PENALTY.items()),
+        f"Per opening over a {config.WINDOW_DAYS}-day window, in days of surplus unless named. "
+        "See SPEC.md, \"Outcomes and value of asking\".",
+        "",
+    ]
+    for table in tables:
+        lines.append(f"{table['sector']} (s = ${table['s']:.2f} a day)")
+        lines.append("Outputs")
+        lines.append(table["outputs"].to_string())
+        lines.append("Calibration numbers (target, with the regime it applies to)")
+        lines.append(table["calibration"].to_string())
+        lines.append("")
+    return "\n".join(lines)
+
+
+def main(log_path=config.OUTCOME_LOG_PATH):
+    names = list(pd.read_csv(config.SECTOR_OUTPUT_PATH)["sector"])
+    text = format_run([sector_tables(name) for name in names], datetime.datetime.now())
+    os.makedirs(os.path.dirname(log_path) or ".", exist_ok=True)
+    with open(log_path, "a") as f:
+        f.write(text + "\n")
+    print(text)
+    print(f"Appended to {log_path}")
+
+
+if __name__ == "__main__":
+    main()
