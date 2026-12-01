@@ -57,6 +57,28 @@ def test_audit_under_r0_uses_the_truthful_answer(rewards):
     assert results["audit"]["callback"][("A", "none")] == pytest.approx(by_hand)
 
 
+def test_audit_mixes_read_and_skipped_boxes(rewards, monkeypatch):
+    """R0 with box attention omega (SPEC.md, Change #24): after asking, the callback is
+    omega P(INTERVIEW | answer) + (1 - omega) P(INTERVIEW | skipped)."""
+    penalize_records(monkeypatch)
+    monkeypatch.setattr(config, "BOX_ATTENTION", 0.3)
+    results = outcomes.regime_results(rewards, "R0")
+    p = results["plan"]["policy"]["applied"]
+    w = results["flow"]["arrivals_by_tn"].sum(axis=0) / results["flow"]["arrivals_by_tn"].sum()
+    px = flows.truth_tables()["resume"]
+    yes = solver.ANSWER_STATES.index("yes")
+    after = 0.3 * p[yes, 1, :, :, 0] + 0.7 * p[solver.SKIPPED, 1, :, :, 0]
+    by_hand = sum(w[n] * px @ after[:, n] for n in range(len(w)))
+    assert results["audit"]["callback"][("B", "felony")] == pytest.approx(by_hand)
+    assert results["audit"]["record_effect"] < outcomes.regime_results(
+        rewards, "R0", attention=1.0)["audit"]["record_effect"]
+
+
+def test_offer_share_with_any_record_is_the_flagged_share(rewards):
+    c = outcomes.regime_results(rewards, "R2")["calibration"]
+    assert c["offer_share_any_record"] == pytest.approx(sum(c[f"offer_share_{l}"] for l in LEVELS))
+
+
 # --- Definitions -----------------------------------------------------------------------------
 
 def test_every_spec_row_is_reported(rewards):
@@ -70,7 +92,8 @@ def test_every_spec_row_is_reported(rewards):
         {f"offer_share_{l}" for l in LEVELS} | {f"start_ratio_{l}" for l in LEVELS}
         | {"start_rate_no_record", "hires_with_record", "applicants_per_hire", "applicant_to_interview",
            "interview_to_hire", "race_gap", "record_effect",
-           "days_to_fill", "vacant_days_per_hire", "group_b_hires", "employer_belief_b"})
+           "days_to_fill", "vacant_days_per_hire", "group_b_hires", "employer_belief_b",
+           "offer_share_any_record"})                                   # Change #24
 
 
 def test_hires_with_a_record_by_check_result_at_each_level(rewards):

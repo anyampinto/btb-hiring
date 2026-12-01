@@ -39,11 +39,12 @@ def applicant_batches(rng, size=100_000):
             yield {k: v[i] for k, v in cols.items()}
 
 
-def simulate_openings(rewards, policy, n_openings, horizon, rng):
+def simulate_openings(rewards, policy, n_openings, horizon, rng, attention=1.0):
     """Walk n_openings openings through the policy, one application at a time, using each
     applicant's own potential observations. Each restart finds a fresh pile of
     min(Poisson(lambda), N_max) applications, read in turn at no time cost; an empty pile is
-    a vacant day, then tomorrow's pile (SPEC.md, Change #17). Returns the mean and standard
+    a vacant day, then tomorrow's pile (SPEC.md, Change #17). An answer asked before the offer is
+    acted on with chance `attention`, else skipped until the offer (Change #24). Returns the mean and standard
     error per opening of everything flows.run counts that the outputs use."""
     choose = lambda p: min(int(np.searchsorted(np.cumsum(p), rng.random())), len(p) - 1)
     t_int, t_off = config.DAYS_TO_INTERVIEW, config.DAYS_TO_OFFER
@@ -77,7 +78,7 @@ def simulate_openings(rewards, policy, n_openings, horizon, rng):
                        "offered": (u, a["g"], a["x"], a["y"], a["z"])}[stage]
                 action = choose(solver.policy_at(policy, stage, t)[idx])
                 if action == solver.ASK:
-                    u = a["u"]
+                    u = a["u"] if stage == "offered" or rng.random() < attention else solver.SKIPPED
                     continue
                 if action == 1:                                         # REJECT or RESCIND
                     if stage == "offered":
@@ -238,3 +239,51 @@ def test_no_end_of_window_rescissions_in_health_care():
     assert flow["rescinds"][none, clean] < 0.01 * flow["hires"].sum()
     reaching_the_check_late = flow["not_asked"]["offered"][1:87].sum()      # the last 86 days (R2 asks there)
     assert reaching_the_check_late > 0.05
+
+
+
+# --- Box attention (SPEC.md, Change #24) -------------------------------------------------------
+
+def penalties(monkeypatch):
+    for level in ["minor_misd", "serious_misd", "felony"]:
+        monkeypatch.setitem(config.RECORD_PENALTY, level, 20.0)
+
+
+@pytest.mark.parametrize("sector", ["Retail trade", "Health care and social assistance"])
+@pytest.mark.parametrize("regime", ["R0", "R1"])
+def test_books_balance_with_partial_attention(sector, regime, monkeypatch):
+    penalties(monkeypatch)
+    monkeypatch.setattr(config, "BOX_ATTENTION", 0.4)
+    rewards = reward.sector_rewards(reward.load_sector(sector))
+    plan, _ = solver.solve_employer(rewards, regime)
+    flow = flows.run(rewards, regime, plan["policy"])
+    assert flows.books(flow, rewards) == pytest.approx(solver.first_year(rewards, regime, plan["policy"]), rel=1e-9)
+    assert flow["left_window"] == pytest.approx(1.0, abs=1e-12)
+
+
+def test_without_attention_the_flows_are_the_same_in_every_regime(rewards, monkeypatch):
+    penalties(monkeypatch)
+    monkeypatch.setattr(config, "BOX_ATTENTION", 0.0)
+    runs = [flows.run(rewards, r, solver.solve_employer(rewards, r)[0]["policy"], 120) for r in solver.REGIMES]
+    for key in ("hires", "interviews", "rescinds"):
+        np.testing.assert_allclose(runs[0][key], runs[2][key], atol=1e-10)
+        np.testing.assert_allclose(runs[1][key], runs[2][key], atol=1e-10)
+
+
+def test_simulation_agrees_with_flows_with_partial_attention(rewards, monkeypatch):
+    """R0 at omega = 0.4: skipped boxes reach the offer, so both rejections after a "yes" and
+    rescissions happen."""
+    penalties(monkeypatch)
+    monkeypatch.setattr(config, "BOX_ATTENTION", 0.4)
+    covered = dict(rewards, vacancy=0.3, applicants_per_day=3.0)
+    horizon, n = 120, 20_000
+    plan = solver.solve_long_run(covered, "R0", solver.make_view(1.0, True), config.LOGIT_SCALE, screen_tau=1.0)
+    flow = flows.run(covered, "R0", plan["policy"], horizon)
+    sim = simulate_openings(covered, plan["policy"], n, horizon, np.random.default_rng(11), attention=0.4)
+    exact = {"books": flows.books(flow, covered), "hires": flow["hires"].sum(),
+             "interviews": flow["interviews"].sum(), "rescinds": flow["rescinds"].sum(),
+             "rejects_after_yes": flow["rejects_after_yes"]}
+    assert exact["rescinds"] > 0.002 and exact["rejects_after_yes"] > 0.01
+    for key, value in exact.items():
+        se = max(sim[key]["se"], np.sqrt(abs(value) / n))
+        assert abs(sim[key]["mean"] - value) <= 4 * se, (key, sim[key], value)

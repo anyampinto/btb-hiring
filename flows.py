@@ -18,6 +18,9 @@ Within one t: offered, interviewed (not-asked states split by ASK first), then
 the empty job opens today's pile, then the applied stage from the most
 applications left down to none, then the employed (SPEC.md, Change #17). Arrows that land at t <= 0 have
 left the window. Every count is an expectation per opening.
+
+Box attention omega (SPEC.md, Change #24): before the offer, (1 - omega) of the mass that asks
+moves to u = skipped instead of yes / no; after the offer, skipped mass asks like not-asked mass.
 """
 
 import numpy as np
@@ -47,24 +50,30 @@ def truth_tables():
     }
 
 
-def split(mass, p, answer):
-    """ASK at one stage and t: the not-asked mass (u index 0) that asks moves to
-    yes / no by P(u' | r). Then the flows of the stage's other two actions, for
+def split(mass, p, answer, attention=1.0):
+    """ASK at one stage and t: of the not-asked mass (u index 0) that asks, `attention` moves to
+    yes / no by P(u' | r) and the rest to skipped (SPEC.md, Change #24); skipped mass that asks
+    (after the offer) moves to yes / no. Then the flows of the stage's other two actions, for
     every u. mass is [u, ..., r, q]; p is the policy [u, ..., action]."""
-    asked = mass[0] * p[0, ..., ASK][..., None, None]
-    mass[1:] += asked[None] * answer.reshape((2,) + (1,) * (asked.ndim - 2) + (-1, 1))
+    asked = mass[solver.NOT_ASKED] * p[solver.NOT_ASKED, ..., ASK][..., None, None]
+    asked_again = mass[solver.SKIPPED] * p[solver.SKIPPED, ..., ASK][..., None, None]
+    told = attention * asked + asked_again
+    mass[solver.KNOWN] += told[None] * answer.reshape((2,) + (1,) * (asked.ndim - 2) + (-1, 1))
+    mass[solver.SKIPPED] += (1 - attention) * asked
     first = mass * p[..., FIRST][..., None, None]
     second = mass * p[..., SECOND][..., None, None]
     return first, second
 
 
-def run(rewards, regime, policy, horizon=None, first_fill=False):
+def run(rewards, regime, policy, horizon=None, first_fill=False, attention=None):
     """The flows of one opening. With first_fill, HIRE ends the flow (for days to fill).
 
     regime is not used by the arithmetic (the law already shaped the policy); it is
     kept so callers name the run they push through. horizon None: config.WINDOW_DAYS.
+    attention: box attention omega (None: config.BOX_ATTENTION).
     """
     horizon = config.WINDOW_DAYS if horizon is None else horizon
+    attention = config.BOX_ATTENTION if attention is None else attention
     tab = truth_tables()
     pile_p = reward.pile_probs(rewards["applicants_per_day"])        # P(N), N = 0, ..., N_max
     n_u, n_g, n_x = len(solver.ANSWER_STATES), len(solver.GROUPS), len(beliefs.RESUME_GROUPS)
@@ -112,7 +121,8 @@ def run(rewards, regime, policy, horizon=None, first_fill=False):
     for t in range(H, 0, -1):
         # Offered (accepted, check done): HIRE, RESCIND, ASK
         out["checked"] += np.einsum("ugxyzrq->z", offered[t])
-        out["not_asked"]["offered"][t] = offered[t, 0].sum(axis=(-2, -1))
+        out["not_asked"]["offered"][t] = (offered[t, solver.NOT_ASKED]                # after the offer a
+                                           + offered[t, solver.SKIPPED]).sum(axis=(-2, -1))  # skipped answer asks
         hire, rescind = split(offered[t], solver.policy_at(policy, "offered", t), tab["answer"])
         out["hires"] += np.einsum("ugxyzrq->grz", hire)
         if first_fill:
@@ -124,7 +134,7 @@ def run(rewards, regime, policy, horizon=None, first_fill=False):
 
         # Interviewed: OFFER, REJECT, ASK
         out["not_asked"]["interviewed"][t] = interviewed[t, 0].sum(axis=(-2, -1))
-        offer, reject = split(interviewed[t], solver.policy_at(policy, "interviewed", t), tab["answer"])
+        offer, reject = split(interviewed[t], solver.policy_at(policy, "interviewed", t), tab["answer"], attention)
         made = offer.sum()
         out["offers"] += offer.sum(axis=(0, 2, 3, 4))
         out["accepted"] += a * made
@@ -150,7 +160,7 @@ def run(rewards, regime, policy, horizon=None, first_fill=False):
         for n in range(n_pile - 1, -1, -1):
             mass = applied[t][:, :, :, n]                       # [u, g, x, r, q], a view
             out["not_asked"]["applied"][t][..., n] = mass[0].sum(axis=(-2, -1))
-            interview, reject = split(mass, applied_policy[..., n, :], tab["answer"])
+            interview, reject = split(mass, applied_policy[..., n, :], tab["answer"], attention)
             out["interviews"] += interview.sum(axis=(0, 2, 3))
             out["vacant_days"] += interview.sum() * min(t_int, t)
             if t - t_int >= 1:

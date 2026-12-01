@@ -37,15 +37,17 @@ def ratio(top, bottom):
 
 # --- Agan and Starr's audit ------------------------------------------------------------
 
-def audit(policy, arrivals_by_tn):
+def audit(policy, arrivals_by_tn, attention=None):
     """Callbacks of fictitious applicants who meet the employer's policy.
 
     Each has a group and either a felony or no record, answers ASK truthfully, draws
     quality from P(q) and a resume group from P(x | q), and arrives on a day and at a
     place in the pile drawn from the real applications read (arrivals_by_tn [t, n]).
     Callback = P(INTERVIEW) at the applied stage: directly, or after asking where the
-    regime allows it. Answers are truthful (h = 1, SPEC.md Change #20).
+    regime allows it, where the box is read with chance omega and skipped otherwise (SPEC.md,
+    Change #24; attention None: config.BOX_ATTENTION). Answers are truthful (h = 1, Change #20).
     """
+    w = config.BOX_ATTENTION if attention is None else attention
     p = policy["applied"]                                  # [t, u, g, x, n, action], or no t (long run)
     total = arrivals_by_tn.sum()
     weights = arrivals_by_tn / total if total > 0 else arrivals_by_tn
@@ -56,7 +58,8 @@ def audit(policy, arrivals_by_tn):
     for g_i, g in enumerate(solver.GROUPS):
         for record, u in ANSWER.items():
             direct = p[:, 0, g_i, :, :, INTERVIEW]                              # [t, x, n]
-            after_asking = p[:, 0, g_i, :, :, solver.ASK] * p[:, u, g_i, :, :, INTERVIEW]
+            after_asking = p[:, 0, g_i, :, :, solver.ASK] * (w * p[:, u, g_i, :, :, INTERVIEW]
+                                                             + (1 - w) * p[:, solver.SKIPPED, g_i, :, :, INTERVIEW])
             callback[(g, record)] = float(np.einsum("tn,x,txn->", weights, px, direct + after_asking))
     f, b = config.AUDIT_FELONY_SHARE, config.AUDIT_GROUP_B_SHARE
     by_group = {g: (1 - f) * callback[(g, "none")] + f * callback[(g, "felony")] for g in solver.GROUPS}
@@ -86,23 +89,26 @@ def value_of_asking(plan, benchmark, flow):
 
 # --- One sector and regime ---------------------------------------------------------------
 
-def regime_results(rewards, regime, lean=False):
+def regime_results(rewards, regime, lean=False, attention=None):
     """Every output and calibration number for one sector (its rewards) and regime.
 
     lean: skip the benchmark, the first-fill pass, and the value of asking (calibration's
     fast path); days to fill, P(no hire), refills, and value of asking are then NaN / None.
+    attention: box attention omega (None: config.BOX_ATTENTION; SPEC.md, Change #24).
     """
+    attention = config.BOX_ATTENTION if attention is None else attention
     horizon = config.WINDOW_DAYS                     # outputs count the first year of a new opening
     plan = solver.solve_long_run(rewards, regime, solver.make_view(config.BIAS_KAPPA, planning=True),
-                                 config.LOGIT_SCALE, screen_tau=config.SCREEN_LOGIT_SCALE)   # Change #23
-    flow = flows.run(rewards, regime, plan["policy"], horizon)
-    the_audit = audit(plan["policy"], flow["arrivals_by_tn"])
+                                 config.LOGIT_SCALE, screen_tau=config.SCREEN_LOGIT_SCALE,   # Change #23
+                                 attention=attention)
+    flow = flows.run(rewards, regime, plan["policy"], horizon, attention=attention)
+    the_audit = audit(plan["policy"], flow["arrivals_by_tn"], attention)
     benchmark = first = evaluation = None
     if not lean:
         evaluation = solver.solve_long_run(rewards, regime, solver.make_view(1.0, planning=False), None,
-                                           policy=plan["policy"])
+                                           policy=plan["policy"], attention=attention)
         benchmark = solver.solve_benchmark(rewards, regime)
-        first = flows.run(rewards, regime, plan["policy"], horizon, first_fill=True)
+        first = flows.run(rewards, regime, plan["policy"], horizon, first_fill=True, attention=attention)
 
     hires = flow["hires"].sum()
     p_hire = first["hire_t"].sum() if first is not None else float("nan")
@@ -135,6 +141,7 @@ def regime_results(rewards, regime, lean=False):
     calibration = {
         **{f"offer_share_{z}": ratio(flow["checked"][i], flow["checked"].sum())
            for i, z in enumerate(beliefs.CHECK_RESULTS) if z != "clean"},
+        "offer_share_any_record": 1 - ratio(flow["checked"][CLEAN], flow["checked"].sum()),   # Weiss's change
         "start_rate_no_record": config.OFFER_ACCEPT_RATE * keep["clean"],
         **{f"start_ratio_{z}": ratio(keep[z], keep["clean"]) for z in LEVELS},
         "hires_with_record": ratio(hires - hires_by_check[CLEAN], hires),
@@ -202,10 +209,11 @@ def sector_tables(name):
         output_rows[regime] = {k: show(v) for k, v in rows.items()}     # before pandas turns None into NaN
     outputs = pd.DataFrame(output_rows)
 
-    base_b = base["calibration"]["group_b_hires"]
+    base_b, base_offers = base["calibration"]["group_b_hires"], base["calibration"]["offer_share_any_record"]
     calibration_rows = {regime: {k: show(v) for k, v in {
                             **res["calibration"],
                             "group_b_hires_change": ratio(res["calibration"]["group_b_hires"], base_b) - 1,
+                            "offer_change_any_record": res["calibration"]["offer_share_any_record"] - base_offers,
                         }.items()} for regime, res in by_regime.items()}
     calibration = pd.DataFrame(calibration_rows)
     by_sector = {**{k: {"R1": v} for k, v in funnel_targets(name).items()},
