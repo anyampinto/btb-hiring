@@ -537,7 +537,7 @@ in days of surplus. A stage the flows never reach not-asked (e.g. the
 interviewed stage under R0, where the employer has already asked) shows "—".
 `solver.solve` returns Q(ASK) and V_no-ask at every not-asked state for this.
 
-**Checks that the flows are right** (`test_outcomes.py`):
+**Checks that the flows are right** (`test_flows.py`; the definitions and directions in `test_outcomes.py`):
 
 - **The books balance.** From the flows, add up each employed day's u(q, k),
   v for each vacant day, minus c_int/s per interview and c_chk/s per accepted

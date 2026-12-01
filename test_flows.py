@@ -42,16 +42,22 @@ def applicant_batches(rng, size=100_000):
 def simulate_openings(rewards, policy, n_openings, horizon, rng):
     """Walk n_openings openings through the policy, one applicant at a time, using each
     applicant's own potential observations. Returns the mean and standard error per
-    opening of books (total surplus), hires, interviews, and rescinds."""
+    opening of everything flows.run counts that the outputs use: books (total surplus),
+    hires, interviews, rescinds, wrongful rescinds, rejections after a "yes", quits,
+    firings, whether and when the first hire happens, and checks and hires by check result."""
     choose = lambda p: min(int(np.searchsorted(np.cumsum(p), rng.random())), len(p) - 1)
     t_int, t_off, t_new = config.DAYS_TO_INTERVIEW, config.DAYS_TO_OFFER, config.DAYS_TO_NEXT_APPLICANT
     d = t_off + config.DAYS_FOR_CHECK
     K = reward.TENURE_STATES - 1
+    yes, none, clean = solver.ANSWER_STATES.index("yes"), config.RECORD_LEVELS.index("none"), 0
     days = np.arange(horizon + 1)
     earned = np.array([np.concatenate([[0.0], np.cumsum(rewards["surplus"][q, np.minimum(days[1:] - 1, K)])])
                        for q in range(len(reward.QUALITIES))])        # earned[q, n]: first n days on the job
     people = applicant_batches(rng)
-    totals = {k: np.zeros(n_openings) for k in ["books", "hires", "interviews", "rescinds"]}
+    keys = ["books", "hires", "interviews", "rescinds", "wrongful", "rejects_after_yes", "quits", "fires",
+            "first_hire", "first_hire_days"] + [f"{k}_{z}" for k in ("checked", "hires_by_check")
+                                                for z in range(len(beliefs.CHECK_RESULTS))]
+    totals = {k: np.zeros(n_openings) for k in keys}
     for i in range(n_openings):
         t, value, vacant = horizon, 0.0, 0.0
         while True:                                                     # t = days left on an empty job
@@ -69,7 +75,11 @@ def simulate_openings(rewards, policy, n_openings, horizon, rng):
                     u = a["u"]
                     continue
                 if action == 1:                                         # REJECT or RESCIND
-                    totals["rescinds"][i] += stage == "offered"
+                    if stage == "offered":
+                        totals["rescinds"][i] += 1
+                        totals["wrongful"][i] += a["r"] == none and a["z"] != clean
+                    else:
+                        totals["rejects_after_yes"][i] += u == yes
                     break
                 if stage == "applied":                                  # INTERVIEW
                     totals["interviews"][i] += 1
@@ -81,14 +91,23 @@ def simulate_openings(rewards, policy, n_openings, horizon, rng):
                         value -= rewards["check_cost"]
                         vacant += min(d, t)
                         t, stage = t - d, "offered"
+                        if t >= 1:
+                            totals[f"checked_{a['z']}"][i] += 1
                     else:
                         vacant += min(t_off, t)
                         t -= t_off
                         break
                 else:                                                   # HIRE: a spell of L days
                     totals["hires"][i] += 1
-                    spell = rng.geometric(rewards["separation"][a["q"], a["r"]])
+                    totals[f"hires_by_check_{a['z']}"][i] += 1
+                    if not totals["first_hire"][i]:
+                        totals["first_hire"][i], totals["first_hire_days"][i] = 1, horizon - t
+                    lam = rewards["separation"][a["q"], a["r"]]
+                    spell = rng.geometric(lam)
                     value += earned[a["q"], min(spell, t)]
+                    if spell <= t - 1:                                  # leaves with a day still left
+                        quit = rng.random() < rewards["quit"][a["q"], a["r"]] / lam
+                        totals["quits" if quit else "fires"][i] += 1
                     t -= spell
                     break
                 if t < 1:
@@ -109,6 +128,14 @@ def test_books_balance_matches_solver_evaluation(sector, regime):
     flow = flows.run(rewards, regime, plan["policy"])
     assert flows.books(flow, rewards) == pytest.approx(evaluation["J"], rel=1e-9)
 
+
+@pytest.mark.parametrize("regime", ["R0", "R1", "R2"])
+def test_books_balance_when_vacant_days_count(rewards, regime):
+    """With coverage (v != 0), vacant days enter the books, so their counting is checked too."""
+    covered = dict(rewards, vacancy=0.3)
+    plan = solver.solve(covered, regime, solver.make_view(1.0, True), 0.1)
+    evaluation = solver.solve(covered, regime, solver.make_view(1.0, False), None, policy=plan["policy"])
+    assert flows.books(flows.run(covered, regime, plan["policy"]), covered) == pytest.approx(evaluation["J"], rel=1e-9)
 
 def test_books_balance_for_a_biased_penalized_employer(rewards, monkeypatch):
     monkeypatch.setattr(config, "BIAS_KAPPA", 2.0)
@@ -148,17 +175,30 @@ def test_probability_is_conserved(rewards, first_fill):
 
 # --- The simulation agrees (an independent code path) ----------------------------------------
 
-def test_simulation_agrees_with_flows(rewards, monkeypatch):
-    """With a record penalty, so rescissions (and ASK at the offered stage) actually happen."""
+@pytest.mark.parametrize("regime", ["R0", "R2"])
+def test_simulation_agrees_with_flows(rewards, monkeypatch, regime):
+    """With a record penalty, so rescissions (and ASK) actually happen, and with coverage
+    (v = 0.3) so vacant days enter the books. R0 asks on the application, so rejections
+    after a "yes" happen; R2 asks after the offer."""
     for level in ["minor_misd", "serious_misd", "felony"]:
         monkeypatch.setitem(config.RECORD_PENALTY, level, 20.0)
+    covered = dict(rewards, vacancy=0.3)
     horizon, n = 120, 20_000
-    plan, _ = solver.solve_employer(rewards, "R2")
-    flow = flows.run(rewards, "R2", plan["policy"], horizon)
-    sim = simulate_openings(rewards, plan["policy"], n, horizon, np.random.default_rng(7))
-    exact = {"books": flows.books(flow, rewards), "hires": flow["hires"].sum(),
-             "interviews": flow["interviews"].sum(), "rescinds": flow["rescinds"].sum()}
-    assert exact["rescinds"] > 0.01                                    # the penalty bites
+    plan = solver.solve(covered, regime, solver.make_view(1.0, True), config.LOGIT_SCALE)
+    flow = flows.run(covered, regime, plan["policy"], horizon)
+    first = flows.run(covered, regime, plan["policy"], horizon, first_fill=True)
+    sim = simulate_openings(covered, plan["policy"], n, horizon, np.random.default_rng(7))
+    hires_by_check = flow["hires"].sum(axis=(0, 1))
+    exact = {"books": flows.books(flow, covered), "hires": flow["hires"].sum(),
+             "interviews": flow["interviews"].sum(), "rescinds": flow["rescinds"].sum(),
+             "wrongful": flow["rescinds"][0, 1:].sum(), "rejects_after_yes": flow["rejects_after_yes"],
+             "quits": flow["quits"], "fires": flow["fires"], "first_hire": first["hire_t"].sum(),
+             "first_hire_days": first["hire_t"] @ (horizon - np.arange(horizon + 1)),
+             **{f"checked_{z}": flow["checked"][z] for z in range(len(flow["checked"]))},
+             **{f"hires_by_check_{z}": hires_by_check[z] for z in range(len(hires_by_check))}}
+    assert exact["rescinds"] > 0.01                                     # the penalty bites
+    if regime == "R0":
+        assert exact["rejects_after_yes"] > 0.01
     for key, value in exact.items():
         se = max(sim[key]["se"], np.sqrt(abs(value) / n))               # Poisson floor for rare counts
-        assert abs(sim[key]["mean"] - value) < 4 * se, (key, sim[key], value)
+        assert abs(sim[key]["mean"] - value) <= 4 * se, (key, sim[key], value)

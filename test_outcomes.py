@@ -71,6 +71,13 @@ def test_every_spec_row_is_reported(rewards):
            "days_to_fill", "vacant_days_per_hire", "group_b_hires", "employer_belief_b"})
 
 
+def test_hires_with_a_record_by_check_result_at_each_level(rewards):
+    """SPEC.md Outputs: share of hires at each record level, by true record and by check result."""
+    results = outcomes.regime_results(rewards, "R2")
+    flagged = results["outputs"]["hires_with_record_flagged"]
+    assert set(flagged) == set(LEVELS)
+    assert sum(flagged.values()) == pytest.approx(results["calibration"]["hires_with_record"])
+
 def test_j_eval_comes_from_the_books(rewards):
     results = outcomes.regime_results(rewards, "R1")
     evaluation = solver.solve(rewards, "R1", solver.make_view(1.0, False), None,

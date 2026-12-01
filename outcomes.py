@@ -108,7 +108,8 @@ def regime_results(rewards, regime):
         "ramp_loss": flow["ramp_loss"],
         "hires_with_record_true": {r: ratio(flow["hires"].sum(axis=(0, 2))[i], hires)
                                    for i, r in enumerate(config.RECORD_LEVELS) if r != "none"},
-        "hires_with_record_flagged": ratio(hires - hires_by_check[CLEAN], hires),
+        "hires_with_record_flagged": {z: ratio(hires_by_check[i], hires)
+                                      for i, z in enumerate(beliefs.CHECK_RESULTS) if z != "clean"},
         "group_gap_good": ratio(offers_good[0], offers_good[1]),
         "legal_exposure_per_1000": 1000 * (flow["rescinds"].sum() + flow["rejects_after_yes"]),
         "wrongful_per_1000": 1000 * flow["rescinds"][NONE, CLEAN + 1:].sum(),
@@ -120,7 +121,7 @@ def regime_results(rewards, regime):
            for i, z in enumerate(beliefs.CHECK_RESULTS) if z != "clean"},
         "start_rate_no_record": config.OFFER_ACCEPT_RATE * keep["clean"],
         **{f"start_ratio_{z}": ratio(keep[z], keep["clean"]) for z in LEVELS},
-        "hires_with_record": outputs["hires_with_record_flagged"],
+        "hires_with_record": ratio(hires - hires_by_check[CLEAN], hires),
         "callback_rate": ratio(flow["interviews"].sum(), flow["arrivals"].sum()),
         "race_gap": the_audit["race_gap"],
         "record_effect": the_audit["record_effect"],
@@ -160,8 +161,8 @@ def sector_tables(name):
                 "delay_cost_days": base["J_eval"] - res["J_eval"],
                 "delay_cost_dollars": (base["J_eval"] - res["J_eval"]) * rewards["s"]}
         for key, value in out.items():
-            if key == "hires_with_record_true":
-                rows.update({f"hires_with_record_true_{r}": v for r, v in value.items()})
+            if key in ("hires_with_record_true", "hires_with_record_flagged"):
+                rows.update({f"{key}_{r}": v for r, v in value.items()})
             elif key == "value_of_asking":
                 rows.update({f"value_of_asking_{stage}_{view}": v
                              for stage, views in value.items() for view, v in views.items()})
