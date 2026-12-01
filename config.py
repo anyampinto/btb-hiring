@@ -158,8 +158,10 @@ FIRE_MULTIPLIER = {                      # m_fire,r, Lundquist et al. 2018
     "serious_misd": 1.21,                # range 1.18-1.24
     "felony": 0.94,                      # range 0.89-1.00
 }
-FIRE_MULTIPLIER_BAD = 1.0                # m_bad, range 1.0-1.5; raise it if omega > perf_bad
-                                         # (health care; Action item in SPEC.md)
+FIRE_MULTIPLIER_BAD = 1.0                # m_bad, range 1.0-1.5. No source, so 1.0 by default
+FIRE_MULTIPLIER_BAD_BY_SECTOR = {        # sectors where omega > perf_bad, so a bad worker
+    "Health care and social assistance": 1.5,  # loses money every day. Top of the range, a
+}                                        # placeholder (SPEC.md, Change #9)
 
 # Employer tastes, in days of surplus. Used in planning only, never in
 # evaluation. Calibrated later (Section 4); 0 until then (SPEC.md, Change #8).

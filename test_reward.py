@@ -50,6 +50,17 @@ def test_daily_separation_uses_multipliers():
     assert reward.daily_separation("felony", "bad", 0.03, 0.01) == pytest.approx(expected)
 
 
+def test_bad_fire_multiplier_raised_only_in_health_care():
+    # SPEC.md Change #9: m_bad = 1.5 in health care (omega > perf_bad), 1.0 elsewhere.
+    assert reward.bad_fire_multiplier("Health care and social assistance") == 1.5
+    assert reward.bad_fire_multiplier("Retail trade") == config.FIRE_MULTIPLIER_BAD == 1.0
+    sector = reward.load_sector("Health care and social assistance")
+    table = reward.sector_rewards(sector)["separation"]          # [quality, record]
+    quit, fire = sector["quit_rate_monthly"], sector["fire_rate_monthly"]
+    assert table[0, 0] == pytest.approx((quit + fire) / 30)          # good, no record
+    assert table[1, 0] == pytest.approx((quit + 1.5 * fire) / 30)    # bad, no record
+
+
 def test_hire_penalty_only_in_planning(monkeypatch):
     monkeypatch.setitem(config.RECORD_PENALTY, "felony", 5.0)
     monkeypatch.setattr(config, "GROUP_B_PENALTY", 2.0)

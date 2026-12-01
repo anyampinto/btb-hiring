@@ -493,9 +493,9 @@ The ramp loss per hire is (1 − ρ₁)·14/(1 − ω) + (1 − ρ₂)·70/(1 �
 19.6/(1 − ω).
 
 In health care, ω (0.78) is above perf_bad, so a bad worker loses money every
-day even when fully ramped: σ_bad is negative, m_bad must be raised for this
-sector (**Action item (Anya decided; ask Spurti):** no value chosen yet; the code uses 1.0 for every
-sector, within the 1.0–1.5 range), and overtime coverage also loses money, so c = 0. With the ramp, even a
+day even when fully ramped: σ_bad is negative, so m_bad is raised to 1.5 for
+this sector, the top of its 1.0–1.5 range (a placeholder with no source; other
+sectors keep 1.0) **[Change #9]**, and overtime coverage also loses money, so c = 0. With the ramp, even a
 good worker loses money for the first two weeks (−0.59). In accommodation and
 food, a bad worker loses money until ramped. Part of the reason in health care
 is that many providers are nonprofits with little operating surplus, so the
@@ -533,7 +533,8 @@ within each group.
 
 **Group A and RR_g.** Shannon et al.'s 33% vs. 13% compares Black men with
 *all* men, a ratio of about 2.5; Black vs. non-Black is a bit higher. RR_g =
-3.0 is kept, within the 2.0–4.0 range.
+3.0 is kept, within the 2.0–4.0 range. NJ's own felony counts point higher,
+to about 6 for felonies (see "Checks before calibrating").
 
 NJ law uses different names. Disorderly persons offenses (up to 6 months in
 jail) and petty disorderly persons offenses (up to 30 days) are
@@ -546,10 +547,23 @@ year rather than everyone ever convicted.
 
 **Checks before calibrating.**
 
-- Re-check the NJ cell in Shannon et al.'s Table S9 (7–8%): Larson's map puts
-  the Northeast at 2–3%, though it likely measures something narrower, such as
-  people currently under supervision. *Not done yet: Online Resource 1 is
-  behind a Springer login.*
+- **NJ felony share: checked, matches.** Shannon et al. 2017, [Online
+  Resource 1](https://static-content.springer.com/esm/art%3A10.1007%2Fs13524-017-0611-1/MediaObjects/13524_2017_611_MOESM1_ESM.pdf),
+  Table S9 ("Adults with Felony Convictions 2010"), NJ row: 438,000–533,000
+  adults, 7–8%. That is people currently supervised (100,000, 2%) plus people
+  formerly supervised (337,000–432,000, 5–7%).
+- **Larson's 2–3%: not a conflict.** It is Fig. 1 of Larson et al. 2022. It
+  describes the Northeast as a region and counts only people *no longer*
+  under supervision, not people currently supervised. The map prints no NJ
+  number; read from its colors, NJ is about 5%, in line with Table S9's 5–7%
+  formerly supervised.
+- **NJ felony rate for Black adults: points to RR_g ≈ 6 for felonies.** The
+  same Table S9 gives NJ's African American adults at 219,000–269,000, or
+  23–29%. With the NJ average at 7–8%, the Black : non-Black felony ratio is
+  about 6 (5.9–6.0 across the table's range), above RR_g = 3 and its 2.0–4.0
+  range. The code's group B felony rate (17.9%) is below the table's 23–29%.
+  **Action item (Spurti found; ask Anya):** take felony rates by group from
+  Table S9 and keep RR_g = 3 for misdemeanors? Not changed in the code yet.
 - α_apply is held fixed across regimes, even though the box may keep some
   record holders from applying; this is a stated limitation, tested by
   lowering record holders' applications under R0.
@@ -618,7 +632,7 @@ is the ramp in the next table.
 | Monthly firing rate, no record | λ_fire | Set by sector; 0.5% is the low sensitivity | 0.5% up to the JOLTS rate | JOLTS annual Table 24 (layoffs and discharges); Lundquist et al. 2018: about 20% dismissed for poor performance in 4 years | Proxy |
 | Quit multiplier, any record | m_quit | 0.84 | 0.76–0.93 | Minor, Persico and Weiss 2018, Table 5: Cox coefficient −0.178 (t = −3.47); 0.81 customer service, 0.85 sales | Proxy |
 | Firing multiplier (minor / serious / felony) | m_fire,r | 1.21 / 1.21 / 0.94 | 1.18–1.24 / 1.18–1.24 / 0.89–1.00 | Lundquist et al. 2018, appendix model 1, military waivers | Proxy |
-| Firing multiplier, bad worker | m_bad | 1.0 | 1.0–1.5 | No source, so no difference by default; raise it if ω > perf_bad | Assumption |
+| Firing multiplier, bad worker | m_bad | 1.0; **1.5 in health care** **[Change #9]** | 1.0–1.5 | No source, so no difference by default; raised to the top of the range where ω > perf_bad (health care) | Assumption |
 | Window | H | 365 days | 180–730 | Tested at 6 months and 2 years | Design |
 
 **Why divide by 81.4.** The survey's 0–100 scale is measured against the
@@ -805,6 +819,7 @@ are marked **[Change #n]** above. Log future changes here.
 | 6 | Benefit load period (`ECEC_QUARTER`) | Retail from March 2026 ($26.41 ÷ $20.27 = 1.30); the others from June 2026 | June 2026 for every sector. Retail = $27.07 ÷ $20.71 = 1.31, so w = $92.72 and s = $93.32 (PDF $92.42 and $93.02) | One quarter for all sectors. The PDF's March retail figures can't be reproduced: the BLS API's March 2026 private retail series gives $26.64 ÷ $20.41. |
 | 7 | Employer's bias κ: what it multiplies | The rate: P_emp(r ∣ B) = κ · P(r ∣ B) for r ≠ none | The odds: each record level's weight × κ, then rescaled | The rate version gives beliefs above 100% once κ > 1 / 0.54 ≈ 1.85, which calibration to Agan and Starr's 7% → 43% gap could need. The odds version is valid for any κ and keeps the true mix of levels. Worked example: 22.5% → 21%, 5.5% → 5.0%. Action item (Anya decided; ask Spurti). |
 | 8 | Employer behavior: κ, τ, π_r, β_B | Calibrated, no starting values | κ = 1.0, τ = 0.1 days, π_r = β_B = 0 until calibrated | Placeholders so the solver can run before calibration, which needs the solver. κ = 1 is no bias, the bottom of its range. τ = 0.1 is below the smallest cost in the model, so choices are nearly strict. Action item (Anya decided; ask Spurti). |
+| 9 | Firing multiplier for bad workers in health care, m_bad (`FIRE_MULTIPLIER_BAD_BY_SECTOR`) | "Raise m_bad" where ω > perf_bad; no value given (range 1.0–1.5) | 1.5 in health care; 1.0 in the other sectors | In health care ω (0.78) is above perf_bad (0.74), so a bad worker loses money every day even when fully ramped. 1.5 is the top of the range, a placeholder with no source. Spurti decided. |
 
 ---
 
@@ -824,6 +839,8 @@ are marked **[Change #n]** above. Log future changes here.
   Psychology* 75(1).
 - Lageson, S., and R. Stewart. 2024. Background-check accuracy study, New
   Jersey (replication data).
+- Larson, R., S. Shannon, A. Sojourner, and C. Uggen. 2022. Felon History and
+  Change in U.S. Employment Rates. *Social Science Research* 103, 102649.
 - Lundquist, J., D. Pager, and E. Strader. 2018. Does a Criminal Past Predict
   Worker Performance? *Social Forces* 96(3).
 - Minor, D., N. Persico, and D. Weiss. 2018. Criminal Background and Job
