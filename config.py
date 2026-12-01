@@ -259,3 +259,34 @@ CAREERPLUG = {
     "Health care and social assistance": {"applicants_per_hire": 139, "applicant_to_interview": 0.027,
                                           "interview_to_hire": 0.26},
 }
+
+# --- Calibration (calibration.py) ------------------------------------------------------
+# SPEC.md, Section 4, "How the calibration runs". Each sector is fitted separately; the
+# result goes to CALIBRATION_PATH (with the inputs it was fitted with) and a readable table
+# is appended to CALIBRATION_LOG_PATH.
+CALIBRATION_PATH = "results/calibration.json"
+CALIBRATION_LOG_PATH = "results/calibration_runs.txt"
+CALIBRATION_MAX_ROUNDS = 10
+CALIBRATION_BOUNDS = {                 # "d": the interview's score separation (d_x must stay below it)
+    "applicants_per_day": (0.2, 40.0),
+    "resume_separation": (0.0, "d"),
+    "offer_accept_rate": (0.542, 1.0),
+    "apply_rate": (1e-4, 1.0),
+    "record_penalty": (0.0, 300.0),
+    "screen_logit_scale": (0.1, 20.0),  # from tau (LOGIT_SCALE) up
+    "group_b_penalty": (0.0, 100.0),
+    "bias_kappa": (0.05, 50.0),
+    "days_to_interview": (3, 14),
+}
+# A target is met within CALIBRATION_RELATIVE_TOLERANCE of its value or this absolute tolerance.
+CALIBRATION_RELATIVE_TOLERANCE = 0.01
+CALIBRATION_TOLERANCE = {
+    "offer_share": 0.0002,             # 0.02 points
+    "start_rate_no_record": 0.002,
+    "start_ratio": 0.005,
+    "race_gap": 0.005,
+    "record_effect": 0.01,
+    "applicants_per_hire": 1.0,
+    "applicant_to_interview": 0.0005,
+    "vacant_days_per_hire": 0.5,       # t_int is whole days: met at its closest day
+}
