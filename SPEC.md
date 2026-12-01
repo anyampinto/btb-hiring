@@ -965,12 +965,12 @@ these published numbers.
 | CareerPlug's raw funnel **[Change #22]** | Applicants per hire 153, 166, 139; applicant → interview 1.7%, 2.4%, 2.7% | — | not fitted; gives the implied unqualified share, 1 − (CareerPlug's interview rate ÷ 14.7%): 88%, 84%, 82% | CareerPlug 2025 (counts every application, including unqualified ones) |
 | Time to fill, by sector **[Change #19]** | JOLTS openings ÷ hires: retail 30, accommodation and food 33, health care 59 days (Section 3), compared with vacant days per hire | R1 | t_int (whole days) | BLS JOLTS |
 | Time to fill, application to acceptance, first fill | 39 days overall | any | check | SHRM 2026 |
-| Callback advantage for no felony | +63% (5.2 points over 8.2%) | R0 | τ_screen **[Change #19]** | Agan and Starr 2018, box employers before the law |
+| Callback advantage for no felony | +63% (5.2 points over 8.2%) | R0 | ω in the audit world **[Change #24]**; a check in the hiring world | Agan and Starr 2018, box employers before the law |
 | Employer's belief that an applicant has a record | About 87% for group B vs. 16% for group A | R1 | check on κ | Agan and Starr 2018, Section V.B (priors about felonies, backed out of their callback rates; a rough comparison) |
 | Callback drop for a misdemeanor arrest | About −4 pts (a floor) | R0 | check | Uggen et al. 2014 |
 | Hires with a record | 5.4% | R2 | check | Weiss et al. 2025, Table 1 |
-| Employment of young, low-skilled Black men after BTB | −5.1% nationally, −7.4% in the Northeast | R0 → R1 | check | Doleac and Hansen 2020 |
-| Change in offer recipients with a record when the box was removed | −0.5 pts, not significant (95% interval about −2.3 to +1.2) | R0 → R2 | check | Weiss et al. 2025, Table 3 |
+| Employment of young, low-skilled Black men after BTB | −5.1% nationally, −7.4% in the Northeast; as group B hires per opening, −7% and about −10% (their footnote 35: 7% fewer hires ≈ 5% lower employment) | R0 → R1 | κ in the hiring world **[Change #24]**; a check in the audit world | Doleac and Hansen 2020 |
+| Change in offer recipients with a record when the box was removed | −0.53 pts, not significant (95% interval −2.27 to +1.21) | R0 → R2 | ω in the hiring world (the interval's top, +1.21, in `hiring_max`) **[Change #24]**; a check in the audit world | Weiss et al. 2025, Table 3 |
 | Cost of replacing a worker **[v4]** | Median about 16% of annual pay for jobs under $30,000 (20% under $50,000) | any | check | Boushey and Glynn 2012 (31 case studies). Compare with the model's cost per separation: ramp loss + vacant days + interviews + check, as a share of annual pay. Most case studies leave out lost productivity, so treat it as a rough range |
 
 Ratios replace Weiss's absolute drops (−9.2, −7.8, −14.2 points), because
@@ -1047,12 +1047,12 @@ most, and the direction it moves it:
 | a, offer acceptance | Start-work rate, no record (54.2%) | R2 | raises it |
 | α_apply,r, one per level | Offer recipients with a record at that level | R2 | raises it |
 | π_r, one per level | Start-work ratio at that level | R2 | lowers it |
-| τ_screen | Record effect (+63%) | R0 audit (h = 1) | lowers it |
+| ω, box attention **[Change #24]** | Record effect (+63%) in the audit world; Weiss's R0 → R2 offer change in the hiring world | R0 audit (h = 1); R0 and R2 | raises it |
 | β_B | Race gap under R0 (7%) | R0 audit (h = 1) | raises it |
-| κ | Race gap under R1 (43%) | R1 audit (h = 1) | raises it |
+| κ | Race gap under R1 (43%) in the audit world; Doleac and Hansen's R0 → R1 change in group B hires (−7%) in the hiring world | R1 audit (h = 1); R0 and R1 | raises it; lowers it (more negative) |
 | t_int, whole days | Vacant days per hire vs. the sector's JOLTS time to fill | R1 | raises it |
 
-Fixed, not fitted: t_off = 3, τ = 0.1, h = 1,
+Fixed, not fitted: t_off = 3, τ = 0.1, τ_screen = τ (Change #24), h = 1,
 φ = 0.03, and every Strong, Proxy, Derived, Gap, or Assumption value in
 Section 3. The R1 runs stand for "today": NJ's law.
 
@@ -1067,9 +1067,10 @@ t_int is whole days, so it takes the value from 3 to 14 that comes closest.
 A target counts as met within 1% of its value or an absolute tolerance
 (0.02 points for offer shares; 0.2 points for the start-work rate; 0.005 for
 start-work ratios; 0.5 points for race gaps; 1 point for the record effect;
-1 applicant per hire; 0.05 points for applicant → interview; t_int at its
+1 applicant per hire; 0.05 points for applicant → interview; 0.02 points for
+Weiss's offer change; 0.2 points for the change in group B hires; t_int at its
 closest whole day). Bounds: λ 0.2–40 a day; d_x 0 to d; a 0.542–1;
-α_apply,r 0.0001–1; π_r 0–300 days; τ_screen τ to 20; β_B 0–100 days;
+α_apply,r 0.0001–1; π_r 0–300 days; ω 0–1; β_B 0–100 days;
 κ 0.05–50. κ may fall below 1, which would mean employers *under*-state
 group B's record rate relative to RR_g; that is reported, not forced up,
 and contradicts Agan and Starr's backed-out priors.
@@ -1102,6 +1103,79 @@ record from R0 to R2.
 targets they produce on a short window, fit, and get the values back); an
 unreachable target is reported, not hidden; and each value moves its target
 in the direction above.
+
+### Box attention and two calibration worlds **[Change #24]**
+
+**Box attention, ω.** When the employer asks about a record before the offer
+(on the application under R0, after the interview under R1), it acts on the
+answer with chance ω. Otherwise (1 − ω) the answer is skipped: the employer
+goes on as if it never asked and cannot ask again until the offer, where it
+asks and runs the check as under R2. One draw per applicant, at that first
+ask; the employer knows which happened. After the offer every answer is acted
+on. ω = 1 is the model before this change; under R2 ω changes nothing.
+
+- **New visible state:** u = skipped (beside not asked, yes, no). Its belief
+  is the not-asked belief. ASK is not allowed in it at the applied or
+  interviewed stage; at the offered stage it asks like a not-asked state.
+- **Asking before the offer:** Q(ASK) = ω Σ_u P(u) V(u) + (1 − ω) V(skipped).
+- **The flows** send (1 − ω) of the asked mass to skipped. The audit's
+  callback after asking is ω P(INTERVIEW ∣ answer) + (1 − ω) P(INTERVIEW ∣
+  skipped).
+- **The benchmark keeps ω = 1** (strict best choices, like τ = 0).
+- **Why:** with one screening scale, the only way a felony applicant got a
+  callback was a sloppy screen, and a sloppy screen is not picky: the fit
+  called back 16–34% of applicants against 14.7%. ω lets the screen stay
+  careful while skipping the box some of the time. **τ_screen is now fixed
+  at τ = 0.1** (not fitted), and ω takes the +63% record effect.
+
+**Two calibration worlds.** Both fit the same values to the same targets,
+except two:
+
+| Value | Audit world (`audit`) | Real hiring world (`hiring`) |
+|---|---|---|
+| ω | Record effect, +63% (R0 audit) | Weiss's change in offer recipients with any record, R0 → R2: −0.53 points (Table 3, column 1) |
+| κ | Race gap under R1, 43% (R1 audit) | Doleac and Hansen's change in group B hires, R0 → R1: −7% (their own conversion of the −5.1% employment drop, footnote 35) |
+
+β_B stays on Agan and Starr's 7% R0 gap in both. Each world's unfitted
+targets become its checks (the +63% and the 43% in the hiring world; Weiss's
+change and Doleac and Hansen's −7% in the audit world; Northeast −10% in
+both).
+
+**The hiring world's catch.** The model cannot make offers to record holders
+*fall* when the box goes: acting on a record before the offer only ever moves
+offers away from record holders, so R2 − R0 ≥ 0, and = 0 only at ω = 0,
+where all three regimes are the same. Weiss's point estimate therefore pins
+ω = 0, every cost is 0, and κ cannot move Doleac and Hansen's change at all.
+That is reported as it is. A third run, **`hiring_max`**, fits ω to the top
+of Weiss's 95% interval instead (+1.21 points): the most attention Weiss's
+data allow, so its costs are an upper bound for the real hiring world. A
+target that no value in its bounds moves (a flat target, like κ at ω = 0)
+keeps its value where it is and is reported as unreachable.
+
+Each world has its own results file: `results/calibration.json` (audit),
+`results/calibration_hiring.json`, `results/calibration_hiring_max.json`
+(`python3 calibration.py hiring`; `python3 outcomes.py hiring`).
+
+### Sensitivity tests **[Change #24]**
+
+`sensitivity.py` changes one Section 3 value at a time to each end of its
+range, refits every sector (starting from the world's own fit), and records
+the delay costs (first year and long run, R1 and R2 vs. R0), hires with a
+true record, the change in group B hires, and which targets the refit met.
+It runs in the audit world and in `hiring_max` (the point-estimate hiring
+world has every cost at 0 by construction).
+
+| Value | Low | High | Note |
+|---|---|---|---|
+| Last ramp day K | 42 | 340, ρ rising in a straight line from ρ₂ (day 15) to 1 (day K + 1) | Section 3 |
+| First-weeks output ρ₁ | 0.53 | 0.80 | |
+| Monthly quit rate | 2.0% in every sector | 4.2% in every sector | The range spans the three sectors' JOLTS rates (health 2.0%, retail 2.6%, food 4.2%), so both ends set every sector |
+| Days from interview to offer t_off | 1 | 7 | |
+| Check price c_chk | $30 | $95 | |
+| Group B ÷ group A record rate RR_g | felony 1.2, misdemeanors 2.0 | felony 6.0, misdemeanors 4.0 | Felony 6.0 is today's value |
+
+Results: `results/sensitivity_<world>.json` and a readable table appended to
+`results/sensitivity_runs.txt`.
 
 ### From the NJ population to UTMB's offer stage
 
@@ -1234,6 +1308,7 @@ are marked **[Change #n]** above. Log future changes here.
 | 21 | Value of a noisy choice (`solver.settle`) | V = τ ln Σ e^{Q/τ} (the logit's expected maximum, which counts noise as value) | V = Σ P(a) Q(a), the average of what the noisy choice gets | With the daily pile, the log-sum-exp bonus accumulated over free draws: at τ_screen = 3 the employer valued starting over above any hire and never hired (R2, λ = 3, π_r = 20). Treating noise as mistakes matches the spec's purpose for it (employers do not all act alike) and keeps planning equal to evaluation when beliefs and tastes are true. Consequence: an average of noisy choices is not convex in Q, so the employer's own value of asking can be slightly negative at some states (at most about 0.03 days in the fitted retail runs); ASK is forced (Change #10), so behavior is unchanged, but the employer-view value of asking mixes the cost of noise with the value of the answer. Found while building; Spurti agreed (Dec 1, 2026). |
 | 22 | What a model applicant is | — (Change #19 fitted CareerPlug's raw applicants per hire and interview rate) | A qualified application: applicant → interview fitted to Agan and Starr's 14.7%; qualified applicants per hire to 1 ÷ (14.7% × CareerPlug's interview → hire) | CareerPlug's raw numbers count unqualified applications; the model topped out near 54 applicants per hire and 4.5% interviewed even at λ = 40, d_x = d. The two sources together imply 82–88% of CareerPlug's applications are unqualified. Spurti agreed. |
 | 23 | Planning horizon, and what is reported | J = V_new(H) with V(t ≤ 0) = 0: the employer's world ends with the 365-day window | The employer plans for the long run: it maximizes surplus per day, g, with values relative to a fresh opening (worth 0) and each day costing g. Outputs count the first 365 days of a new opening under that long-run policy; the long-run surplus per year, 365 g, is reported beside them | With the world ending at day 365, health care stopped hiring 86 days before the end and rescinded every offer made there. Planning one more year did not fix it: first-year results kept moving as the plan lengthened (retail: 2.4 interviews per hire planning one year ahead, 4.6 planning six), because a good worker stays for years, so how picky the employer is depended on an unsourced horizon. Spurti decided (Dec 1, 2026): plan for the long run, report the first year. |
+| 24 | Box attention ω, τ_screen, and calibration worlds | τ_screen fitted to the +63% record effect; one calibration | ω, the chance a pre-offer record answer is acted on before the offer, takes the +63% (audit world) or Weiss's R0 → R2 offer change (hiring world, with κ fitted to Doleac and Hansen's −7% hires); τ_screen fixed at τ; sensitivity tests refit each world | A screen sloppy enough to give felony applicants Agan and Starr's callbacks was not picky enough for their 14.7% callback rate. Spurti agreed (Dec 1, 2026). |
 
 ---
 
