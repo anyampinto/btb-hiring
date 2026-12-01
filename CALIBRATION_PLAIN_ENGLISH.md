@@ -44,6 +44,19 @@ Before, the model's employer acted as if the job ended after one year. Near the 
 
 Now the employer plans as if the job goes on forever, which is how real employers think about a permanent position. Every day it asks, "is this choice worth what an average day of this job brings me?" We still report one year: the first 365 days of a new opening, with the employer following that long-term thinking the whole time. Beside it we also show what a typical year looks like once things settle. The two differ a bit, because the first year starts with an empty job and includes training the first hire, which pays off later.
 
+## Change 5 (Dec 1): screeners don't always act on the box
+
+Change 2's big screening randomness had a side effect: a screener random enough to call back felony applicants as often as Agan & Starr saw wasn't picky enough to call back only 14.7% of applicants. The model called back 16–34%.
+
+So screening is now careful again (the same small randomness as later decisions), and a new setting does the job instead: **how often the employer acts on a record answer it gets before the offer.** The rest of the time it skips past the answer, judges the applicant like anyone else, and only learns the record after the offer, as under the strict law. Under NJ's law the same goes for the question asked after the interview.
+
+**Two worlds.** The new setting and the bias setting can be matched to two different kinds of evidence:
+
+- **The audit world:** Agan & Starr's résumé experiment (the +63% and the 43% race gap), as before.
+- **The real hiring world:** Weiss's hospital (offers to people with records barely moved when the box came off) and Doleac & Hansen (Black men's hiring fell about 7%).
+
+One catch: the model can't make offers to people with records *fall* when the box goes, which is what Weiss's best guess says. So the real hiring world ends up with screeners never acting on the box, and then the law changes nothing at all. A third run uses the top of Weiss's uncertainty range instead, the most attention his data allow, which gives an upper bound on the law's cost in the real hiring world.
+
 ## How the calibration works
 
 Each sector (retail, food, health care) gets its own settings, but they're all fitted to the same published numbers. Each setting gets matched to the one number it affects most:
@@ -55,7 +68,7 @@ Why "qualified"? CareerPlug's raw numbers (153 applicants per hire, about 2% int
 - **How often people accept offers:** matched to Weiss finding that 54.2% of people with no record actually started work.
 - **How likely people with each kind of record are to apply:** matched to the share of offers that went to people with records (1.9%, 4.2% and 0.6%).
 - **How much the employer dislikes each kind of record:** matched to how much less often record holders started work than everyone else (83%, 86% and 74% as often).
-- **How random resume screening is:** matched to the +63% callback boost for having no felony.
+- **How often screeners act on the box:** matched to the +63% callback boost for having no felony (see Change 5).
 - **The group penalty:** matched to Agan & Starr's 7% race gap when employers could ask on the application.
 - **The bias:** matched to the 43% race gap after the law stopped them asking.
 - **The interview wait:** matched in whole days to each sector's JOLTS time to fill (30, 33 and 59 days).
