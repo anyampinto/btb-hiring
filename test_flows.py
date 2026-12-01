@@ -227,10 +227,14 @@ def test_simulation_agrees_with_flows(rewards, monkeypatch, regime):
 # --- No end-of-window rescissions (SPEC.md, Change #23) ------------------------------------------
 
 def test_no_end_of_window_rescissions_in_health_care():
-    """The old 365-day employer in health care rescinded every offer in its last weeks, since
-    no hire could pay back its ramp-up before the world ended. The long-run employer doesn't."""
+    """The old 365-day employer in health care stopped hiring in its last weeks, since no hire
+    could pay back its ramp-up before the world ended: it rescinded any offer that reached the
+    check, and mostly stopped offering. The long-run employer keeps hiring to the end of the
+    counted year, and does not rescind clean applicants."""
     health = reward.sector_rewards(reward.load_sector("Health care and social assistance"))
     plan, _ = solver.solve_employer(health, "R2")
     flow = flows.run(health, "R2", plan["policy"])
     none, clean = config.RECORD_LEVELS.index("none"), beliefs.CHECK_RESULTS.index("clean")
     assert flow["rescinds"][none, clean] < 0.01 * flow["hires"].sum()
+    reaching_the_check_late = flow["not_asked"]["offered"][1:87].sum()      # the last 86 days (R2 asks there)
+    assert reaching_the_check_late > 0.05
