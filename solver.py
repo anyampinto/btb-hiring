@@ -79,21 +79,22 @@ def make_view(kappa, planning):
 def settle(q, allowed, tau, policy=None):
     """Value and action probabilities for states with action values q[..., action].
 
-    Planning (policy is None): logit choice with scale tau, V = tau log sum exp(Q / tau);
-    tau = 0 is the plain maximum, with ties split evenly.
-    Evaluation (policy given): V = sum over actions of P(a) Q(a).
+    Planning (policy is None): logit choice with scale tau, P(a) = exp(Q / tau) / sum; tau = 0 is
+    the plain maximum, with ties split evenly. The value is what the noisy choice gets on
+    average, V = sum over actions of P(a) Q(a): the randomness is mistakes, not extra value
+    (SPEC.md, Change #21). (Log-sum-exp would count each draw's noise as a bonus, so with a
+    pile of free applications a noisy screener would keep drawing and never hire.)
+    Evaluation (policy given): V = sum over actions of P(a) Q(a), with the given P.
     """
-    if policy is not None:
-        return (policy * np.where(allowed, q, 0.0)).sum(-1), policy
-    q = np.where(allowed, q, -np.inf)
-    best = q.max(-1, keepdims=True)
-    if tau == 0:
-        probs = (q == best).astype(float)
-        probs /= probs.sum(-1, keepdims=True)
-        return best[..., 0], probs
-    weights = np.exp((q - best) / tau)
-    total = weights.sum(-1, keepdims=True)
-    return (best + tau * np.log(total))[..., 0], weights / total
+    if policy is None:
+        masked = np.where(allowed, q, -np.inf)
+        best = masked.max(-1, keepdims=True)
+        if tau == 0:
+            policy = (masked == best).astype(float)
+        else:
+            policy = np.exp((masked - best) / tau)
+        policy = policy / policy.sum(-1, keepdims=True)
+    return (policy * np.where(allowed, q, 0.0)).sum(-1), policy
 
 
 def settle_stage(q, ask_value, ask_allowed, tau, policy):

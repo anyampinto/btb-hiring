@@ -178,14 +178,26 @@ def test_benchmark_beats_employer(rewards, monkeypatch):
 
 # --- Moving tau and kappa ----------------------------------------------------------------
 
-def test_more_randomness_raises_planning_value_and_lowers_real_value(rewards):
-    plans, evals = [], []
-    for tau in [0.01, 0.1, 1.0]:
-        plan = solver.solve(rewards, "R1", truth(), tau, horizon=SHORT)
-        plans.append(plan["J"])
-        evals.append(solver.solve(rewards, "R1", truth(), None, policy=plan["policy"], horizon=SHORT)["J"])
-    assert plans[0] < plans[1] < plans[2]
-    assert evals[0] > evals[1] > evals[2]
+def test_randomness_is_mistakes_not_value(rewards):
+    """SPEC.md Change #21: a choice's value is the average of what its noisy choices get, so
+    with the true beliefs and no tastes, planning equals evaluation at any noise level, and
+    more noise lowers it."""
+    js = []
+    for tau, screen in [(0.01, 0.01), (0.1, 0.1), (0.1, 3.0)]:
+        plan = solver.solve(rewards, "R1", truth(), tau, horizon=SHORT, screen_tau=screen)
+        ev = solver.solve(rewards, "R1", truth(), None, policy=plan["policy"], horizon=SHORT)
+        assert plan["J"] == pytest.approx(ev["J"], rel=1e-9)
+        js.append(plan["J"])
+    assert js[0] > js[1] > js[2]
+
+
+def test_a_noisy_screener_with_a_busy_pile_still_hires(rewards, monkeypatch):
+    """The finding behind Change #21: with log-sum-exp values a noisy screener never hired."""
+    for level in ["minor_misd", "serious_misd", "felony"]:
+        monkeypatch.setitem(config.RECORD_PENALTY, level, 20.0)
+    rw = dict(rewards, applicants_per_day=3.0)
+    plan = solver.solve(rw, "R2", employer(), 0.1, screen_tau=3.0)
+    assert flows.run(rw, "R2", plan["policy"])["hires"].sum() > 0.5
 
 
 def interview_chance(rewards, regime, kappa, group):
@@ -202,9 +214,8 @@ def test_more_bias_means_fewer_group_b_interviews(rewards, monkeypatch):
     unbiased = interview_chance(rewards, "R1", 1.0, "B")
     biased = interview_chance(rewards, "R1", 2.0, "B")
     assert biased < unbiased
-    # Group A gains a little: the next applicant might be group B, whom the
-    # employer now thinks worse of, so rejecting anyone looks less attractive.
-    assert interview_chance(rewards, "R1", 2.0, "A") > interview_chance(rewards, "R1", 1.0, "A")
+    # (Group A's chance moves only slightly, in a direction the model does not pin down: a
+    # lower value of starting over makes both rejecting and interviewing look worse.)
 
 
 def test_group_penalty_means_fewer_group_b_interviews(rewards, monkeypatch):

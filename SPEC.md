@@ -382,7 +382,16 @@ ASK and it has not been asked, M_R(x) = {ASK}: the employer asks, so
 V(x, t) = Q(x, ASK, t) **[Change #10]**. Everywhere else M_R(x) holds the
 stage's other actions:
 
-$$V(x,t)=\tau \ln \sum_{a\in M_R(x)} e^{Q(x,a,t)/\tau}, \qquad P(a\mid x,t)=\frac{e^{Q(x,a,t)/\tau}}{\sum_{a'\in M_R(x)} e^{Q(x,a',t)/\tau}}, \qquad V(x,t\le 0)=0$$
+$$P(a\mid x,t)=\frac{e^{Q(x,a,t)/\tau}}{\sum_{a'\in M_R(x)} e^{Q(x,a',t)/\tau}}, \qquad V(x,t)=\sum_{a\in M_R(x)} P(a\mid x,t)\,Q(x,a,t), \qquad V(x,t\le 0)=0$$
+
+**The randomness is mistakes, not extra value. [Change #21]** A choice is
+worth what the noisy choice gets on average, Σ P(a) Q(a). The usual logit
+value, τ ln Σ e^{Q/τ}, counts each draw's noise as a bonus. With a pile of
+free applications that bonus piles up: a screener with τ_screen around 3
+valued starting over above hiring anyone, and hired no one (its own value
+rose from 232 to 448 days as τ_screen went from 0.1 to 3). With the
+average instead, planning and evaluation differ only in the employer's
+beliefs and tastes (κ, π_r, β_B), and more noise always costs.
 
 **Objective.** The value of the opening is the value of a fresh opening with
 the whole window left:
@@ -571,7 +580,7 @@ Q(ASK) − V_no-ask, where V_no-ask is the value of choosing among the stage's
 other actions without the answer. It is computed whether or not the regime
 allows ASK there; where the law bans it, it is what the ban costs at that
 state. Two versions: the employer's view (its planning run: its beliefs,
-tastes, and logit values) and the true value (the benchmark run: truth,
+tastes, and noisy choices) and the true value (the benchmark run: truth,
 strict best choices). Each is reported per stage as the average over the
 not-asked situations the employer actually reaches, weighted by the flows,
 in days of surplus. A stage the flows never reach not-asked (e.g. the
@@ -1151,6 +1160,7 @@ are marked **[Change #n]** above. Log future changes here.
 | 18 | Randomness of choices (`SCREEN_LOGIT_SCALE`) | One logit scale τ for every choice | τ_screen for the resume screen, calibrated; τ = 0.1 for later decisions | With τ = 0.1 a known felon is almost never called back (record effect in the thousands of percent vs. Agan and Starr's +63%); with one large τ, clean applicants' offers get rescinded at random (start-work rate 15% vs. 54.2%). Spurti agreed. |
 | 19 | Calibration targets and method | d_x to 4.7% interviews (Ashby), later Agan and Starr's 14.7% callbacks (Change #13); t_int and t_off to time to fill; τ tuned with the others | λ and d_x to CareerPlug's applicants per hire and applicant → interview by sector; τ_screen to the +63% record effect; t_int (whole days) to JOLTS time to fill, t_off fixed at 3; Agan and Starr's callback level a check. One-value-at-a-time bisection by sector ("How the calibration runs") | 14.7% was unreachable (the model's floor was 31% even at d_x = d), and is not comparable with an every-application count anyway. t_int and t_off are not separately identified. Spurti agreed to the τ and t_int choices. |
 | 20 | Truthful answers, h (`ADMIT_RATE`) | 0.8: a record holder admits it 80% of the time | 1.0: everyone answers ASK truthfully, in every run including the audit | Spurti decided not to model lying: it adds little and complicates every belief, and it matches Agan and Starr's experiment. With h = 0.8 the employer distrusted a group B "no", which made the audit's R0 gap 45% with β_B = 0. Consequence: wherever the employer has asked, the check adds nothing to its decision, so wrongful screen-outs are zero. |
+| 21 | Value of a noisy choice (`solver.settle`) | V = τ ln Σ e^{Q/τ} (the logit's expected maximum, which counts noise as value) | V = Σ P(a) Q(a), the average of what the noisy choice gets | With the daily pile, the log-sum-exp bonus accumulated over free draws: at τ_screen = 3 the employer valued starting over above any hire and never hired (R2, λ = 3, π_r = 20). Treating noise as mistakes matches the spec's purpose for it (employers do not all act alike) and keeps planning equal to evaluation when beliefs and tastes are true. Found while building; executor's ruling, reported to Spurti. |
 
 ---
 
