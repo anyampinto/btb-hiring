@@ -16,6 +16,7 @@ import contextlib
 import copy
 import datetime
 import hashlib
+import inspect
 import json
 import math
 import os
@@ -101,14 +102,28 @@ def bounds(name):
     return low, simulate.score_separation() if high == "d" else high
 
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+MODEL_FILES = [os.path.join(HERE, name) for name in
+               ["simulate.py", "beliefs.py", "reward.py", "solver.py", "flows.py"]]
+MODEL_FUNCTIONS = [outcomes.ratio, outcomes.audit, outcomes.regime_results, outcomes.funnel_targets]
+
+
 def inputs_fingerprint():
-    """Everything a fit depends on besides the fitted values: the rest of config (paths aside)
-    and the sector table. A fit made with other inputs is stale."""
+    """Everything a fit depends on besides the fitted values: the rest of config (paths aside),
+    the sector table, and the model code the measurement runs (MODEL_FILES, and the outcomes
+    functions in MODEL_FUNCTIONS; the report's formatting is left out). A fit made with other
+    inputs, or by a changed model, is stale."""
     settings = {k: getattr(config, k) for k in dir(config)
                 if k.isupper() and k not in ATTRIBUTES and not k.endswith("_PATH")}
     with open(config.SECTOR_OUTPUT_PATH) as f:
         sectors = f.read()
-    return hashlib.sha256((json.dumps(settings, sort_keys=True, default=str) + sectors).encode()).hexdigest()
+    code = []
+    for path in MODEL_FILES:
+        with open(path) as f:
+            code.append(f.read())
+    code += [inspect.getsource(function) for function in MODEL_FUNCTIONS]
+    text = json.dumps(settings, sort_keys=True, default=str) + sectors + "".join(code)
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 # --- Targets and measurements -----------------------------------------------------------------

@@ -2,11 +2,13 @@
 keep the fitting tests fast."""
 
 import math
+import os
 
 import pytest
 
 import calibration
 import config
+import outcomes
 
 SECTOR = "Retail trade"
 
@@ -111,3 +113,21 @@ def test_unreachable_target_is_reported_and_the_rest_still_fit(short_window):
     assert miss["unreachable"] and not miss["met"]
     assert fit["values"]["screen_logit_scale"] == calibration.bounds("screen_logit_scale")[1]
     assert fit["misses"]["race_gap_R0"]["met"]
+
+
+# --- Stale fits: the model code is an input too ---------------------------------------------
+
+def test_fingerprint_changes_when_the_model_code_changes(tmp_path, monkeypatch):
+    model = tmp_path / "model.py"
+    model.write_text("x = 1\n")
+    monkeypatch.setattr(calibration, "MODEL_FILES", [str(model)])
+    before = calibration.inputs_fingerprint()
+    model.write_text("x = 2\n")
+    assert calibration.inputs_fingerprint() != before
+
+
+def test_fingerprint_covers_the_code_the_measurement_runs():
+    names = {os.path.basename(path) for path in calibration.MODEL_FILES}
+    assert {"simulate.py", "beliefs.py", "reward.py", "solver.py", "flows.py"} <= names
+    assert outcomes.regime_results in calibration.MODEL_FUNCTIONS
+    assert outcomes.audit in calibration.MODEL_FUNCTIONS
