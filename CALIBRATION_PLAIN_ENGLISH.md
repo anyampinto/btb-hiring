@@ -8,7 +8,7 @@ Right now the model's employer is a guess. We made up its settings: how much it 
 
 ## Change 1: applications come in piles
 
-Before, one applicant showed up every two days. If the employer turned someone down, it sat with an empty job for two days waiting for the next one. So it said yes to almost everyone, interviewing about half its applicants. Real employers interview more like 2 out of 100.
+Before, one applicant showed up every two days. If the employer turned someone down, it sat with an empty job for two days waiting for the next one. So it said yes to almost everyone, interviewing about half its applicants. Real employers are pickier: in Agan & Starr's study, about 15 in 100 qualified applicants got a callback (see "Why qualified?" below for why we don't use CareerPlug's raw 2 in 100).
 
 Now, every day the job is open, a pile of applications is waiting. Each sector has its own average pile size. The employer reads them one by one: interview this person, or toss it and grab the next. Tossing costs nothing while there's still paper in the pile. Only when the pile runs out does it wait a day for tomorrow's. That's how real screening works, and it lets the employer be picky.
 
@@ -36,7 +36,7 @@ The usual math for random choices treats each bit of randomness as a little extr
 
 Before, the model assumed 20% of people with records lie when asked. That made the employer distrust a group B applicant's "no," which created a fake 45% race gap in the Agan & Starr audit. We decided not to model lying at all: everyone answers the record question truthfully, everywhere in the model. It's simpler, and it matches Agan & Starr's experiment.
 
-One consequence to know: once the employer has asked, it knows the record exactly, so the background check adds nothing to its decision. The check still costs money and days, but a false alarm never costs a clean applicant the job, so wrongful screen-outs come out as zero. Switching lying back on later is one number in the settings.
+One consequence to know: once the employer has asked, it knows the record exactly, so the background check adds nothing to its decision. The check still costs money and days, but a false alarm doesn't change the employer's mind about a clean applicant. So wrongful screen-outs are near zero, not exactly zero: a few clean applicants still lose offers to the employer's random slips, and, until the year-end fix, to health care's last weeks, when no one gets hired (first fit: 0.02, 0.16 and 3.8 per 1,000 openings in retail, food and health care). Switching lying back on later is one number in the settings.
 
 ## How the calibration works
 

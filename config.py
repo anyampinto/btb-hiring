@@ -273,7 +273,7 @@ CALIBRATION_BOUNDS = {                 # "d": the interview's score separation (
     "offer_accept_rate": (0.542, 1.0),
     "apply_rate": (1e-4, 1.0),
     "record_penalty": (0.0, 300.0),
-    "screen_logit_scale": (0.1, 20.0),  # from tau (LOGIT_SCALE) up
+    "screen_logit_scale": ("tau", 20.0),  # from tau (LOGIT_SCALE) up
     "group_b_penalty": (0.0, 100.0),
     "bias_kappa": (0.05, 50.0),
     "days_to_interview": (3, 14),

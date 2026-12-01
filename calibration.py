@@ -87,18 +87,26 @@ def current(sector):
 @contextlib.contextmanager
 def use(sector, values):
     """Set the given values in config for one sector, and restore config afterwards."""
-    saved = {attribute: copy.deepcopy(getattr(config, attribute)) for attribute in ATTRIBUTES}
+    originals = {attribute: getattr(config, attribute) for attribute in ATTRIBUTES}
+    saved = {attribute: copy.deepcopy(value) for attribute, value in originals.items()}
     try:
         for name, value in values.items():
             _set(SPEC[name], sector, value)
         yield
     finally:
         for attribute, value in saved.items():
+            original = originals[attribute]
+            if isinstance(original, dict):            # restore in place: the same dict object
+                original.clear()
+                original.update(value)
+                value = original
             setattr(config, attribute, value)
 
 
 def bounds(name):
+    """A value's bounds; "tau" stands for config.LOGIT_SCALE and "d" for the score separation."""
     low, high = config.CALIBRATION_BOUNDS[SPEC[name]["bound"]]
+    low = config.LOGIT_SCALE if low == "tau" else low
     return low, simulate.score_separation() if high == "d" else high
 
 
@@ -106,15 +114,34 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL_FILES = [os.path.join(HERE, name) for name in
                ["simulate.py", "beliefs.py", "reward.py", "solver.py", "flows.py"]]
 MODEL_FUNCTIONS = [outcomes.ratio, outcomes.audit, outcomes.regime_results, outcomes.funnel_targets]
+# Settings the fit never reads: report-only outputs, the benchmark (not run in lean
+# measurements), and the raw target tables, which enter through targets(sector) instead.
+FINGERPRINT_IGNORES = {"INTERVIEW_HOURS", "BENCHMARK_LOGIT_SCALE", "CALIBRATION_TARGETS", "CAREERPLUG",
+                       "QUALIFIED_CALLBACK_RATE"}
+
+
+def _unfitted_keys():
+    """The parts of fitted dicts that no value fits, e.g. APPLY_RATE["none"]."""
+    out = {}
+    for attribute in ATTRIBUTES:
+        value = getattr(config, attribute)
+        keys = {s["key"] for s in SPECS if s["attribute"] == attribute}
+        if isinstance(value, dict) and "sector" not in keys:
+            out[attribute] = {k: v for k, v in value.items() if k not in keys}
+    return out
 
 
 def inputs_fingerprint():
-    """Everything a fit depends on besides the fitted values: the rest of config (paths aside),
-    the sector table, and the model code the measurement runs (MODEL_FILES, and the outcomes
+    """Everything a fit depends on besides the fitted values: the rest of config (paths and
+    FINGERPRINT_IGNORES aside), the unfitted keys of fitted dicts, each sector's targets, the
+    sector table, and the model code the measurement runs (MODEL_FILES, and the outcomes
     functions in MODEL_FUNCTIONS; the report's formatting is left out). A fit made with other
     inputs, or by a changed model, is stale."""
     settings = {k: getattr(config, k) for k in dir(config)
-                if k.isupper() and k not in ATTRIBUTES and not k.endswith("_PATH")}
+                if k.isupper() and k not in ATTRIBUTES and k not in FINGERPRINT_IGNORES
+                and not k.endswith("_PATH")}
+    settings["unfitted keys"] = _unfitted_keys()
+    settings["targets"] = {name: targets(name) for name in pd.read_csv(config.SECTOR_OUTPUT_PATH)["sector"]}
     with open(config.SECTOR_OUTPUT_PATH) as f:
         sectors = f.read()
     code = []
@@ -156,7 +183,9 @@ _cache = {}
 
 
 def measure(sector, values, regime):
-    """The calibration numbers of one run, with these values (outcomes' lean path). Cached."""
+    """The calibration numbers of one run, with these values (outcomes' lean path). Cached;
+    the key holds every calibrated value, the ones not passed read from config."""
+    values = {**current(sector), **values}
     key = (sector, regime, inputs_fingerprint(), tuple(sorted((k, float(v)) for k, v in values.items())))
     if key not in _cache:
         with use(sector, values):
@@ -172,8 +201,11 @@ def bisect(f, target, low, high, tol, log=False, max_iter=40):
 
     A NaN measurement counts as overshooting: past the target, on the far side from the
     finite end. If the target lies outside [f(low), f(high)], the closer end is returned as
-    unreachable. Returns value, reached (f there), gap (reached - target), unreachable.
+    unreachable; so it is when an end is NaN and no finite value ever crosses the target.
+    Returns value, reached (f there), gap (reached - target), unreachable.
     """
+    if log and low <= 0:
+        raise ValueError(f"a log-scale search needs a positive lower bound, not {low}")
     to_x = math.log if log else (lambda v: v)
     to_v = math.exp if log else (lambda x: x)
     side = lambda fv, nan_side: nan_side if math.isnan(fv) else (1 if fv > target else -1)
@@ -191,7 +223,9 @@ def bisect(f, target, low, high, tol, log=False, max_iter=40):
         v, fv = min(ends, key=lambda e: abs(e[1] - target)) if ends else (low, f_low)
         return result(v, fv, unreachable=True)
     best = min(((low, f_low), (high, f_high)), key=lambda e: abs(e[1] - target) if not math.isnan(e[1]) else math.inf)
-    x_low, x_high = to_x(low) if not (log and low <= 0) else low, to_x(high)
+    has_nan_end = math.isnan(f_low) or math.isnan(f_high)
+    crossed = False                                         # a finite value past the target
+    x_low, x_high = to_x(low), to_x(high)
     for _ in range(max_iter):
         v = to_v((x_low + x_high) / 2)
         fv = f(v)
@@ -199,11 +233,12 @@ def bisect(f, target, low, high, tol, log=False, max_iter=40):
             best = (v, fv)
         if not math.isnan(fv) and abs(fv - target) <= tol:
             return result(v, fv)
+        crossed = crossed or (not math.isnan(fv) and side(fv, nan_side) != finite_side)
         if side(fv, nan_side) == s_low:
             x_low = to_x(v)
         else:
             x_high = to_x(v)
-    return result(*best)
+    return result(*best, unreachable=has_nan_end and not crossed)
 
 
 def _bracket(name, value, first_round):
@@ -259,10 +294,19 @@ def _fit_funnel(sector, values, goal, first_round):
     return {lam["name"]: (r["value"], r["unreachable"]), dx["name"]: inner[r["value"]]}
 
 
+def _best_round(history):
+    """The index of the round with the fewest targets neither met nor unreachable; ties go
+    to the later round."""
+    open_targets = [sum(not (m["met"] or m["unreachable"]) for m in h["misses"].values()) for h in history]
+    return max(range(len(history)), key=lambda i: (-open_targets[i], i))
+
+
 def fit(sector, start=None, targets=None, names=None, max_rounds=None, verbose=True):
     """Fit the named values (all of them by default) for one sector. targets overrides
     published targets (e.g. synthetic ones in tests). Returns values, reached, targets,
-    misses ({target: gap, met, unreachable}), and rounds."""
+    misses ({target: gap, met, unreachable}), rounds, and best_round. If the rounds run out
+    before every target is met or unreachable, the best round's values are kept
+    (_best_round), not the last round's."""
     names = list(names or SPEC)
     max_rounds = max_rounds or config.CALIBRATION_MAX_ROUNDS
     values = {**current(sector), **(start or {})}
@@ -270,6 +314,7 @@ def fit(sector, start=None, targets=None, names=None, max_rounds=None, verbose=T
     fitted = [SPEC[n]["target"] for n in names]
     unreachable = {}
     misses = {}
+    history = []
     for round_number in range(1, max_rounds + 1):
         first = round_number == 1
         if all(n in names for n in FUNNEL):
@@ -292,10 +337,14 @@ def fit(sector, start=None, targets=None, names=None, max_rounds=None, verbose=T
             missed = [t for t, m in misses.items() if not m["met"]]
             print(f"[{sector}] round {round_number}: {len(fitted) - len(missed)}/{len(fitted)} targets met"
                   + (f"; missing {', '.join(missed)}" if missed else ""), flush=True)
+        history.append({"values": dict(values), "misses": misses})
         if all(m["met"] or m["unreachable"] for m in misses.values()):
             break
+    best = _best_round(history)
+    values, misses = history[best]["values"], history[best]["misses"]
     return {"values": values, "reached": {t: m["reached"] for t, m in misses.items()},
-            "targets": {t: goal[t] for t in fitted}, "misses": misses, "rounds": round_number}
+            "targets": {t: goal[t] for t in fitted}, "misses": misses, "rounds": round_number,
+            "best_round": best + 1}
 
 
 # --- All sectors, the results file, and the log ------------------------------------------------
@@ -309,9 +358,12 @@ def format_run(record):
     lines = ["=" * 100, f"Calibration {record['date']}  (inputs {record['inputs'][:12]})",
              "Values fitted per sector (SPEC.md Section 4). Status: met, missed, or unreachable within the bounds.", ""]
     for name, res in record["sectors"].items():
-        lines.append(f"{name}: {res['rounds']} round(s)")
+        best = res.get("best_round", res["rounds"])
+        lines.append(f"{name}: {res['rounds']} round(s)" + (f"; kept round {best}, the best" if best != res["rounds"] else ""))
+        # "at bound": pinned at a bound with its target not met (a met value can sit on a bound)
         rows = [{"value": n, "fitted": v, "bounds": "{} to {}".format(*bounds(n)),
-                 "at bound": v in bounds(n)} for n, v in res["values"].items()]
+                 "at bound": v in bounds(n) and not res["misses"].get(SPEC[n]["target"], {"met": True})["met"]}
+                for n, v in res["values"].items()]
         lines.append(pd.DataFrame(rows).to_string(index=False, float_format=lambda f: f"{f:.4g}"))
         rows = [{"target": t, "goal": res["targets"][t], "reached": m["reached"], "gap": m["gap"],
                  "status": "met" if m["met"] else ("unreachable" if m["unreachable"] else "missed")}

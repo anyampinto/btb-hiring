@@ -131,3 +131,96 @@ def test_fingerprint_covers_the_code_the_measurement_runs():
     assert {"simulate.py", "beliefs.py", "reward.py", "solver.py", "flows.py"} <= names
     assert outcomes.regime_results in calibration.MODEL_FUNCTIONS
     assert outcomes.audit in calibration.MODEL_FUNCTIONS
+
+
+# --- Review fixes (final review of the calibration branch) ---------------------------------------
+
+def test_bisect_flags_unreachable_when_no_finite_value_crosses_the_target():
+    """A NaN end is assumed to lie past the target. If no finite value ever gets there,
+    the target is unreachable, not just missed."""
+    nan = float("nan")
+    r = calibration.bisect(lambda v: nan if v < 1 else 10 - v, 0.5, 0.0, 9.0, tol=1e-3)
+    assert r["unreachable"] and r["value"] == 9.0 and r["reached"] == 1.0
+    r = calibration.bisect(lambda v: nan if v > 5 else 2 + v, 0.5, 0.0, 9.0, tol=1e-3)
+    assert r["unreachable"] and r["value"] == 0.0 and r["reached"] == 2.0
+
+
+def test_bisect_on_a_log_scale_needs_a_positive_lower_bound():
+    with pytest.raises(ValueError):
+        calibration.bisect(lambda v: v, 0.5, 0.0, 2.0, tol=1e-6, log=True)
+
+
+def test_log_marks_at_bound_only_for_targets_not_met():
+    """Retail's offer_accept_rate sat on its lower bound with its target met (within
+    tolerance); the log called it 'at bound', which reads like an unreachable case."""
+    low = calibration.bounds("offer_accept_rate")[0]
+    miss = {"reached": 0.538, "gap": -0.004, "met": True, "unreachable": False}
+    record = {"date": "d", "inputs": "0" * 12, "sectors": {SECTOR: {
+        "rounds": 1, "values": {"offer_accept_rate": low},
+        "targets": {"start_rate_no_record": 0.542}, "misses": {"start_rate_no_record": miss}}}}
+    row = next(line for line in calibration.format_run(record).splitlines() if "offer_accept_rate" in line)
+    assert row.split()[-1] == "False"
+
+
+def test_measure_cache_sees_config_values_that_are_not_passed(short_window, monkeypatch):
+    first = calibration.measure(SECTOR, {}, "R0")["race_gap"]
+    monkeypatch.setattr(config, "GROUP_B_PENALTY", 10.0)
+    assert calibration.measure(SECTOR, {}, "R0")["race_gap"] != first
+
+
+def test_use_restores_the_original_dicts_in_place():
+    original, before = config.RECORD_PENALTY, dict(config.RECORD_PENALTY)
+    with calibration.use(SECTOR, {"record_penalty_felony": 40.0}):
+        pass
+    assert config.RECORD_PENALTY is original and original == before
+
+
+@pytest.mark.parametrize("attribute", ["APPLY_RATE", "RECORD_PENALTY"])
+def test_fingerprint_covers_the_unfitted_keys_of_fitted_values(monkeypatch, attribute):
+    before = calibration.inputs_fingerprint()
+    monkeypatch.setitem(getattr(config, attribute), "none", 0.5)
+    assert calibration.inputs_fingerprint() != before
+
+
+def test_fingerprint_ignores_settings_the_fit_never_reads(monkeypatch):
+    before = calibration.inputs_fingerprint()
+    monkeypatch.setattr(config, "INTERVIEW_HOURS", 2.0)
+    monkeypatch.setitem(config.CALIBRATION_TARGETS, "employer_belief_b", {"R1": 0.5})
+    monkeypatch.setitem(config.CALIBRATION_TARGETS, "days_to_fill", {"check": 50})
+    assert calibration.inputs_fingerprint() == before
+
+
+def test_fingerprint_covers_the_targets_the_fit_uses(monkeypatch):
+    before = calibration.inputs_fingerprint()
+    monkeypatch.setitem(config.CALIBRATION_TARGETS, "record_effect", {"R0": 0.5})
+    assert calibration.inputs_fingerprint() != before
+
+
+def test_screen_scale_lower_bound_follows_the_later_decisions(monkeypatch):
+    monkeypatch.setattr(config, "LOGIT_SCALE", 0.2)
+    assert calibration.bounds("screen_logit_scale")[0] == 0.2
+
+
+def test_best_round_has_the_fewest_misses_and_ties_go_to_the_later_round():
+    def round_(*met):
+        return {"values": {}, "misses": {f"t{i}": {"met": m, "unreachable": False, "gap": 0.0 if m else 1.0}
+                                         for i, m in enumerate(met)}}
+    assert calibration._best_round([round_(False, False, True), round_(True, False, True),
+                                    round_(False, True, False)]) == 1
+    assert calibration._best_round([round_(True, False), round_(False, True)]) == 1
+
+
+def test_funnel_search_meets_both_targets(monkeypatch):
+    """The joint lambda / d_x search, at a 120-day window with a noisy screen (tau_screen = 1).
+    The two targets barely separate lambda from d_x (more applications and clearer resumes
+    both make the screen pickier), so only the targets are checked, not the values."""
+    monkeypatch.setattr(config, "WINDOW_DAYS", 120)
+    base = {**calibration.current(SECTOR), "screen_logit_scale": 1.0}
+    truth = {"applicants_per_day": 3.0, "resume_separation": 0.4}
+    m = calibration.measure(SECTOR, {**base, **truth}, "R1")
+    synthetic = {"applicants_per_hire": m["applicants_per_hire"], "applicant_to_interview": m["applicant_to_interview"]}
+    fit = calibration.fit(SECTOR, targets=synthetic, names=list(calibration.FUNNEL),
+                          start={"screen_logit_scale": 1.0, "applicants_per_day": 1.0, "resume_separation": 0.2},
+                          max_rounds=3, verbose=False)
+    for target in synthetic:
+        assert fit["misses"][target]["met"], (target, fit["misses"][target])

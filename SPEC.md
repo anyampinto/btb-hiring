@@ -161,8 +161,13 @@ Asking at the offered stage is the only ASK the employer has under R2.
 Everyone answers truthfully (h = 1, Change #20), so a "yes" or "no" settles
 the record exactly. One consequence: wherever the employer has asked, the
 check adds nothing to its decision (it still costs c_chk and t_chk days), so
-a false alarm never costs a clean applicant the job, and wrongful
-screen-outs are zero. Dropping ASK at the offered stage would turn R2 into
+a false alarm does not change the employer's mind about a clean applicant.
+Wrongful screen-outs are therefore near zero, not exactly zero: what remains
+is the noise of the later decisions (τ), which now and then rescinds an
+offer to a clean applicant, flagged or not, plus, until the window fix,
+health care's last weeks, where no hire pays back and every offer is
+rescinded (first fit: 0.02, 0.16, and 3.8 per 1,000 openings in retail,
+food, and health care). Dropping ASK at the offered stage would turn R2 into
 "never ask, check only" and change the R2 results; R0 and R1 would not
 change, since the employer always asks earlier there.
 
@@ -1008,7 +1013,9 @@ Section 3. The R1 runs stand for "today": NJ's law.
 
 **The search.** Bisection, one value at a time, on its own target, holding
 the others at their current values; then the next value; and around again
-until every target is met or 10 rounds have passed. λ and d_x move the same
+until every target is met (or found unreachable) or 10 rounds have passed;
+if the rounds run out first, the round with the fewest open targets is kept
+(ties go to the later round), not simply the last. λ and d_x move the same
 two targets, so they are solved together: for each λ tried, d_x is bisected
 to hit applicant → interview, and λ is bisected to hit applicants per hire.
 t_int is whole days, so it takes the value from 3 to 14 that comes closest.
@@ -1024,7 +1031,9 @@ and contradicts Agan and Starr's backed-out priors.
 
 **A target that cannot be met** within the bounds leaves its value at the
 nearest bound and is reported as unreachable, with how far off it is. No
-target is traded against another.
+target is traded against another. The log's "at bound" marks a value pinned
+at a bound with its target not met; a met value can sit on a bound (retail's
+a = 0.542 does).
 
 **Speed.** Each step solves only the run its target needs (no benchmark or
 value of asking). With the pile, a solve takes about a second, and a sector
@@ -1176,8 +1185,8 @@ are marked **[Change #n]** above. Log future changes here.
 | 17 | Arrival of applicants (`APPLICANTS_PER_DAY`) | t_new = 2 days between applicants (fixed) | A daily pile of Poisson(λ) applications, λ by sector; the employer reads them one at a time at no time cost, and an empty pile costs a vacant day | With one applicant every 2 days a rejection costs two empty days, so the employer interviewed about half its applicants and could not approach real screening rates (1.7–2.7% in CareerPlug's data). A pile makes tossing an application free while it lasts. Settles the random-t_new action item. Spurti asked for it. |
 | 18 | Randomness of choices (`SCREEN_LOGIT_SCALE`) | One logit scale τ for every choice | τ_screen for the resume screen, calibrated; τ = 0.1 for later decisions | With τ = 0.1 a known felon is almost never called back (record effect in the thousands of percent vs. Agan and Starr's +63%); with one large τ, clean applicants' offers get rescinded at random (start-work rate 15% vs. 54.2%). Spurti agreed. |
 | 19 | Calibration targets and method | d_x to 4.7% interviews (Ashby), later Agan and Starr's 14.7% callbacks (Change #13); t_int and t_off to time to fill; τ tuned with the others | λ and d_x to CareerPlug's applicants per hire and applicant → interview by sector; τ_screen to the +63% record effect; t_int (whole days) to JOLTS time to fill, t_off fixed at 3; Agan and Starr's callback level a check. One-value-at-a-time bisection by sector ("How the calibration runs") | 14.7% was unreachable (the model's floor was 31% even at d_x = d), and is not comparable with an every-application count anyway. t_int and t_off are not separately identified. Spurti agreed to the τ and t_int choices. |
-| 20 | Truthful answers, h (`ADMIT_RATE`) | 0.8: a record holder admits it 80% of the time | 1.0: everyone answers ASK truthfully, in every run including the audit | Spurti decided not to model lying: it adds little and complicates every belief, and it matches Agan and Starr's experiment. With h = 0.8 the employer distrusted a group B "no", which made the audit's R0 gap 45% with β_B = 0. Consequence: wherever the employer has asked, the check adds nothing to its decision, so wrongful screen-outs are zero. |
-| 21 | Value of a noisy choice (`solver.settle`) | V = τ ln Σ e^{Q/τ} (the logit's expected maximum, which counts noise as value) | V = Σ P(a) Q(a), the average of what the noisy choice gets | With the daily pile, the log-sum-exp bonus accumulated over free draws: at τ_screen = 3 the employer valued starting over above any hire and never hired (R2, λ = 3, π_r = 20). Treating noise as mistakes matches the spec's purpose for it (employers do not all act alike) and keeps planning equal to evaluation when beliefs and tastes are true. Consequence: an average of noisy choices is not convex in Q, so the employer's own value of asking can be slightly negative at some states (at most about 0.03 days in the fitted retail runs); ASK is forced (Change #10), so behavior is unchanged, but the employer-view value of asking mixes the cost of noise with the value of the answer. Found while building; executor's ruling, reported to Spurti, awaiting her sign-off. |
+| 20 | Truthful answers, h (`ADMIT_RATE`) | 0.8: a record holder admits it 80% of the time | 1.0: everyone answers ASK truthfully, in every run including the audit | Spurti decided not to model lying: it adds little and complicates every belief, and it matches Agan and Starr's experiment. With h = 0.8 the employer distrusted a group B "no", which made the audit's R0 gap 45% with β_B = 0. Consequence: wherever the employer has asked, the check adds nothing to its decision, so wrongful screen-outs are near zero (what remains comes from the noise of later decisions; see Section 2). |
+| 21 | Value of a noisy choice (`solver.settle`) | V = τ ln Σ e^{Q/τ} (the logit's expected maximum, which counts noise as value) | V = Σ P(a) Q(a), the average of what the noisy choice gets | With the daily pile, the log-sum-exp bonus accumulated over free draws: at τ_screen = 3 the employer valued starting over above any hire and never hired (R2, λ = 3, π_r = 20). Treating noise as mistakes matches the spec's purpose for it (employers do not all act alike) and keeps planning equal to evaluation when beliefs and tastes are true. Consequence: an average of noisy choices is not convex in Q, so the employer's own value of asking can be slightly negative at some states (at most about 0.03 days in the fitted retail runs); ASK is forced (Change #10), so behavior is unchanged, but the employer-view value of asking mixes the cost of noise with the value of the answer. Found while building; Spurti agreed (Dec 1, 2026). |
 | 22 | What a model applicant is | — (Change #19 fitted CareerPlug's raw applicants per hire and interview rate) | A qualified application: applicant → interview fitted to Agan and Starr's 14.7%; qualified applicants per hire to 1 ÷ (14.7% × CareerPlug's interview → hire) | CareerPlug's raw numbers count unqualified applications; the model topped out near 54 applicants per hire and 4.5% interviewed even at λ = 40, d_x = d. The two sources together imply 82–88% of CareerPlug's applications are unqualified. Spurti agreed. |
 
 ---
