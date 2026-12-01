@@ -59,6 +59,30 @@ def test_interviewed_value_is_best_of_its_action_values(rewards, t):
     assert result["values"]["interviewed"][t][0, g, x, y] == pytest.approx(max(offer, reject, ask))
 
 
+def test_solver_returns_ask_and_no_ask_values(rewards):
+    """SPEC.md, "Outcomes and value of asking": Q(ASK) and V_no-ask at not-asked states."""
+    t, g, x, y = SHORT, 1, 2, 1
+    result = solver.solve(rewards, "R1", truth(), tau=0, horizon=SHORT)
+    view, off, new = truth(), result["values"]["offered"], result["new_opening"]
+    d = config.DAYS_TO_OFFER + config.DAYS_FOR_CHECK
+    accepted = -rewards["check_cost"] + view["check_forecast"][0, g] @ off[t - d][0, g, x, y]
+    offer = config.OFFER_ACCEPT_RATE * accepted + (1 - config.OFFER_ACCEPT_RATE) * new[t - config.DAYS_TO_OFFER]
+    assert result["no_ask_value"]["interviewed"][t][g, x, y] == pytest.approx(max(offer, new[t]))
+    ask = view["answer_forecast"][g] @ result["values"]["interviewed"][t][1:, g, x, y]
+    assert result["ask_value"]["interviewed"][t][g, x, y] == pytest.approx(ask)
+
+
+def test_asking_is_never_worth_less_under_the_truth(rewards):
+    result = solver.solve(rewards, "R2", truth(), tau=0, horizon=SHORT)
+    for stage in solver.STAGES:
+        assert np.all(result["ask_value"][stage][1:] >= result["no_ask_value"][stage][1:] - 1e-9)
+
+
+def test_forced_ask_value_equals_state_value(rewards):
+    result = solver.solve(rewards, "R0", employer(), tau=0.1, horizon=SHORT)
+    np.testing.assert_allclose(result["values"]["applied"][1:, 0], result["ask_value"]["applied"][1:])
+
+
 def test_new_opening_averages_applied_values(rewards):
     result = solver.solve(rewards, "R1", truth(), tau=0, horizon=SHORT)
     t = SHORT

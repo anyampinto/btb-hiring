@@ -111,7 +111,16 @@ def settle_stage(q, ask_value, ask_allowed, tau, policy):
         allowed[0] = False
         allowed[0, ..., ASK] = True
     unknown, unknown_policy = settle(q[0], allowed[0], tau, None if policy is None else policy[0])
-    return np.concatenate([unknown[None], known]), np.concatenate([unknown_policy[None], known_policy])
+
+    # For the value of asking (SPEC.md, "Outcomes and value of asking"): Q(ASK) and the
+    # value of choosing among the other actions without the answer. Planning runs only.
+    no_ask = np.zeros(q.shape[1:-1])
+    if policy is None:
+        without_ask = np.ones(q.shape[1:], dtype=bool)
+        without_ask[..., ASK] = False
+        no_ask = settle(q[0], without_ask, tau)[0]
+    return (np.concatenate([unknown[None], known]), np.concatenate([unknown_policy[None], known_policy]),
+            q[0, ..., ASK].copy(), no_ask)
 
 
 # --- The recursion -------------------------------------------------------------------------
@@ -121,7 +130,9 @@ def solve(rewards, regime, view, tau, policy=None, horizon=config.WINDOW_DAYS):
 
     rewards: reward.sector_rewards(sector). view: make_view(...).
     policy: None to plan (choose actions), or a planning run's policy to evaluate it.
-    Returns J = V_new(horizon), the values, and the policy at every t.
+    Returns J = V_new(horizon), the values, and the policy at every t. Planning runs also
+    return, for not-asked states, ask_value = Q(ASK) and no_ask_value = the value of
+    choosing among the other actions (zeros in evaluation runs).
     """
     n_u, n_g, n_x = len(ANSWER_STATES), len(GROUPS), len(beliefs.RESUME_GROUPS)
     n_y, n_z = len(beliefs.SCORES), len(beliefs.CHECK_RESULTS)
@@ -129,6 +140,8 @@ def solve(rewards, regime, view, tau, policy=None, horizon=config.WINDOW_DAYS):
               "offered": (n_u, n_g, n_x, n_y, n_z)}
     values = {stage: np.zeros((horizon + 1,) + shapes[stage]) for stage in STAGES}
     probs = {stage: np.zeros((horizon + 1,) + shapes[stage] + (len(ACTIONS[stage]),)) for stage in STAGES}
+    ask_value = {stage: np.zeros((horizon + 1,) + shapes[stage][1:]) for stage in STAGES}
+    no_ask_value = {stage: np.zeros((horizon + 1,) + shapes[stage][1:]) for stage in STAGES}
     new_opening = np.zeros(horizon + 1)
     employed = np.zeros((horizon + 1, len(reward.QUALITIES), len(config.RECORD_LEVELS), reward.TENURE_STATES))
 
@@ -151,7 +164,8 @@ def solve(rewards, regime, view, tau, policy=None, horizon=config.WINDOW_DAYS):
                           view["record_after_check"], employed[t][:, :, 0])
                 - view["hire_penalty"][:, :, None, None, :])
         q = np.stack([hire, np.full_like(hire, new_opening[t]), np.zeros_like(hire)], axis=-1)
-        values["offered"][t], probs["offered"][t] = settle_stage(
+        (values["offered"][t], probs["offered"][t],
+         ask_value["offered"][t], no_ask_value["offered"][t]) = settle_stage(
             q, lambda known: np.einsum("gzu,ugxyz->gxyz", view["answer_forecast_after_check"], known),
             ask["offered"], tau, policy_at("offered"))
 
@@ -162,7 +176,8 @@ def solve(rewards, regime, view, tau, policy=None, horizon=config.WINDOW_DAYS):
         declined = v * min(t_off, t) + new_opening[back(t - t_off)]
         offer = a * accepted + (1 - a) * declined
         q = np.stack([offer, np.full_like(offer, new_opening[t]), np.zeros_like(offer)], axis=-1)
-        values["interviewed"][t], probs["interviewed"][t] = settle_stage(
+        (values["interviewed"][t], probs["interviewed"][t],
+         ask_value["interviewed"][t], no_ask_value["interviewed"][t]) = settle_stage(
             q, lambda known: np.einsum("gu,ugxy->gxy", view["answer_forecast"], known),
             ask["interviewed"], tau, policy_at("interviewed"))
 
@@ -171,11 +186,13 @@ def solve(rewards, regime, view, tau, policy=None, horizon=config.WINDOW_DAYS):
                      + np.einsum("xy,ugxy->ugx", view["score_forecast"],
                                  values["interviewed"][back(t - t_int)]))
         q = np.stack([interview, np.full_like(interview, new_opening[t]), np.zeros_like(interview)], axis=-1)
-        values["applied"][t], probs["applied"][t] = settle_stage(
+        (values["applied"][t], probs["applied"][t],
+         ask_value["applied"][t], no_ask_value["applied"][t]) = settle_stage(
             q, lambda known: np.einsum("gu,ugx->gx", view["answer_forecast"], known),
             ask["applied"], tau, policy_at("applied"))
 
     return {"J": new_opening[horizon], "values": values, "policy": probs,
+            "ask_value": ask_value, "no_ask_value": no_ask_value,
             "new_opening": new_opening, "employed": employed}
 
 
