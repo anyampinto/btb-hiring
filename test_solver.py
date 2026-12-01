@@ -72,6 +72,17 @@ def test_regime_blocks_ask(rewards):
     assert np.all(result["policy"]["interviewed"][1:, 0, ..., solver.ASK] == 0)
 
 
+@pytest.mark.parametrize("regime", ["R0", "R1", "R2"])
+def test_employer_asks_wherever_the_law_allows(rewards, regime):
+    """SPEC.md Change #10: asking is free, so where the regime allows ASK and it
+    hasn't been asked, the employer asks (no coin flip); where it's banned, never."""
+    result = solver.solve(rewards, regime, employer(), tau=0.1, horizon=SHORT)
+    for stage in solver.STAGES:
+        p_ask = result["policy"][stage][1:, 0, ..., solver.ASK]     # t >= 1, not asked
+        expected = 1.0 if config.ASK_ALLOWED[regime][stage] else 0.0
+        np.testing.assert_allclose(p_ask, expected, err_msg=f"{regime} {stage}")
+
+
 def test_probabilities_sum_to_one(rewards):
     result = solver.solve(rewards, "R0", employer(), tau=0.1, horizon=SHORT)
     for stage in solver.STAGES:

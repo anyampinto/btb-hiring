@@ -48,3 +48,28 @@ regime  J_plan  J_eval  J_star  gap  delay_cost  delay_cost_dollars
     R1   93.11   92.78   92.80 0.01       -0.06               -2.66
     R2   92.88   92.79   92.80 0.01       -0.07               -2.87
 
+====================================================================================================
+Run 2026-11-30 18:01:05
+kappa 1.0 | tau 0.1 | beta_B 0.0 | pi_r none 0.0, minor_misd 0.0, serious_misd 0.0, felony 0.0
+Benchmark (kappa 1, no penalties, tau 0.0): re-solved and saved to results/benchmark_policy.npz (inputs changed or no file)
+Days of surplus over a 365-day window. J_plan = employer's own view; J_eval = real value of its policy; J* = benchmark;
+gap = J* - J_eval; delay cost = J_eval under R0 minus this regime (days, then dollars).
+
+Retail trade (s = $93.32 a day)
+regime  J_plan  J_eval  J_star  gap  delay_cost  delay_cost_dollars
+    R0  209.66  209.63  209.64 0.01        0.00                0.00
+    R1  209.65  209.62  209.64 0.01        0.01                0.66
+    R2  209.65  209.62  209.64 0.01        0.01                0.66
+
+Accommodation and food services (s = $46.71 a day)
+regime  J_plan  J_eval  J_star  gap  delay_cost  delay_cost_dollars
+    R0  166.15  166.12  166.13 0.02        0.00                0.00
+    R1  166.13  166.09  166.11 0.02        0.03                1.26
+    R2  166.13  166.09  166.10 0.02        0.03                1.28
+
+Health care and social assistance (s = $42.93 a day)
+regime  J_plan  J_eval  J_star  gap  delay_cost  delay_cost_dollars
+    R0   94.07   94.03   94.05 0.02        0.00                0.00
+    R1   94.06   94.02   94.05 0.03        0.00                0.05
+    R2   94.06   94.02   94.05 0.03        0.00                0.07
+

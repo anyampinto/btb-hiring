@@ -19,5 +19,5 @@ python3 solver.py          # solves every sector and regime; appends a results t
 - `solver.py`: backward induction over days left. Planning (the employer's view), evaluation (its policy scored with the truth), and the benchmark (unbiased, strict best choices; saved to `results/benchmark_policy.npz`, re-solved only when its inputs change). Each run appends to `results/solver_runs.txt`.
 - `test_beliefs.py`, `test_solver.py`: checks against simulated data, hand calculations, and expected directions as τ, κ, and β_B move.
 - `test_reward.py`: checks reward.py against the spec's ramp table and worked example.
-- `test_simulate.py`: tests for the resume signal and the check result.
+- `test_simulate.py`: tests for the resume signal, record rates by group, and the check result.
 - `SPEC.md`: the current spec (v4), including where it departs from the PDF ("Changes from the PDF") and open Action items.

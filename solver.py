@@ -98,12 +98,18 @@ def settle(q, allowed, tau, policy=None):
 
 def settle_stage(q, ask_value, ask_allowed, tau, policy):
     """Settle one stage at one t. States where ASK was already answered (u = yes, no)
-    come first, since ASK's value for not-asked states (ask_value) is built from them."""
+    come first, since ASK's value for not-asked states (ask_value) is built from them.
+
+    Where the regime allows ASK, a not-asked employer asks: the answer is free, so
+    it is never worth less than acting without it (SPEC.md, Change #10). The logit
+    choice applies only to the other actions."""
     allowed = np.ones(q.shape, dtype=bool)
     allowed[..., ASK] = False
     known, known_policy = settle(q[1:], allowed[1:], tau, None if policy is None else policy[1:])
     q[0, ..., ASK] = ask_value(known)
-    allowed[0, ..., ASK] = ask_allowed
+    if ask_allowed:
+        allowed[0] = False
+        allowed[0, ..., ASK] = True
     unknown, unknown_policy = settle(q[0], allowed[0], tau, None if policy is None else policy[0])
     return np.concatenate([unknown[None], known]), np.concatenate([unknown_policy[None], known_policy])
 

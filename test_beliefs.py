@@ -55,10 +55,11 @@ def test_kappa_leaves_group_a_alone():
 
 
 def test_spec_examples_of_odds_scaling():
-    """SPEC.md, Change #7: group B's 54% any-record rate becomes 64% at kappa = 1.5, 70% at 2."""
-    assert 1 - beliefs.record_prior("B", 1.0)[NONE] == pytest.approx(0.54, abs=0.005)
-    assert 1 - beliefs.record_prior("B", 1.5)[NONE] == pytest.approx(0.64, abs=0.005)
-    assert 1 - beliefs.record_prior("B", 2.0)[NONE] == pytest.approx(0.70, abs=0.005)
+    """SPEC.md, Change #7 (with Change #12's ratios): group B's 63% any-record
+    rate becomes 72% at kappa = 1.5, 77.5% at 2."""
+    assert 1 - beliefs.record_prior("B", 1.0)[NONE] == pytest.approx(0.633, abs=0.0005)
+    assert 1 - beliefs.record_prior("B", 1.5)[NONE] == pytest.approx(0.721, abs=0.0005)
+    assert 1 - beliefs.record_prior("B", 2.0)[NONE] == pytest.approx(0.775, abs=0.0005)
 
 
 # --- Record belief against the data (kappa = 1) -------------------------------------------

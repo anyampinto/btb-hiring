@@ -15,14 +15,30 @@ def run(n=N):
 
 # --- Resume signal x --------------------------------------------------------
 
-def test_resume_signal_splits_applicants_into_five_equal_groups(monkeypatch):
+def test_resume_signal_splits_applicants_into_equal_groups(monkeypatch):
     # A strong, lopsided signal: cut points that ignored the good/bad mixture
-    # (e.g. plain N(0,1) quintiles) would give visibly unequal groups.
+    # (e.g. plain N(0,1) quantiles) would give visibly unequal groups.
     monkeypatch.setattr(config, "RESUME_SEPARATION", 2.0)
     monkeypatch.setattr(config, "SHARE_GOOD_WORKERS", 0.3)
     shares = run()["resume_signal"].value_counts(normalize=True).sort_index()
-    assert list(shares.index) == [1, 2, 3, 4, 5]
-    assert np.allclose(shares.to_numpy(), 0.2, atol=0.005)
+    assert list(shares.index) == list(range(1, config.RESUME_GROUPS + 1))
+    assert np.allclose(shares.to_numpy(), 1 / config.RESUME_GROUPS, atol=0.005)
+
+
+# --- Record rates by group --------------------------------------------------
+
+def test_group_b_record_ratio_is_six_for_felonies_and_three_for_misdemeanors(monkeypatch):
+    """SPEC.md Change #12: felony ratio from Shannon et al. Table S9 (NJ Black
+    adults 23-29% vs. 7-8% overall); misdemeanors keep RR_g = 3."""
+    monkeypatch.setattr(config, "APPLY_RATE", {r: 1.0 for r in config.RECORD_LEVELS})
+    probs = simulate.record_probs_by_group()
+    pop = simulate.population_record_shares()
+    for level, ratio in [("minor_misd", 3.0), ("serious_misd", 3.0), ("felony", 6.0)]:
+        i = config.RECORD_LEVELS.index(level)
+        assert abs(probs["B"][i] / probs["A"][i] - ratio) < 1e-9
+        # The two groups still average to the NJ population share
+        average = (1 - config.SHARE_GROUP_B) * probs["A"][i] + config.SHARE_GROUP_B * probs["B"][i]
+        assert abs(average - pop[level]) < 1e-12
 
 
 def test_resume_signal_is_higher_for_good_workers():
