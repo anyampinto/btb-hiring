@@ -110,17 +110,28 @@ def run_base(world, sector, start):
 
 
 def start_values(world):
-    """Each sector's fitted values in the world's results file when it is current, else {}."""
+    """Each sector's fitted values in the world's results file. Exits if the file is missing or
+    stale: the base row and every refit start from it, so placeholders would make the whole run
+    meaningless."""
     path = calibration.path(world)
     if not os.path.exists(path):
-        print(f"Warning: no {path}; refits start from config", flush=True)
-        return {}
+        sys.exit(f"{path} is missing: run python3 calibration.py {world} first")
     with open(path) as f:
         record = json.load(f)
     if record["inputs"] != calibration.inputs_fingerprint(world):
-        print(f"Warning: {path} is stale; refits start from config", flush=True)
-        return {}
+        sys.exit(f"{path} is stale (fitted with other inputs): rerun python3 calibration.py {world}")
     return {name: res["values"] for name, res in record["sectors"].items()}
+
+
+def attempt(f, args):
+    """Run one task; a failure becomes an error row, so one bad case does not lose the run."""
+    try:
+        return f(*args)
+    except Exception as error:                                   # recorded, then reported in the table
+        world, sector = args[0], args[-2] if f is run_case else args[1]
+        setting, end = (args[1], args[2]) if f is run_case else ("base", "")
+        return {"world": world, "setting": setting, "end": end, "sector": sector,
+                "error": f"{type(error).__name__}: {error}"}
 
 
 def format_run(world, rows, when):
@@ -128,7 +139,8 @@ def format_run(world, rows, when):
              "Dollars per opening: first year, and per year in the long run (R0 minus the regime). "
              "Hires with a true record, and the change in group B hires vs. R0, in percent.", ""]
     for sector in dict.fromkeys(r["sector"] for r in rows):
-        table = [{"setting": r["setting"], "end": r["end"],
+        table = [{"setting": r["setting"], "end": r["end"], "error": r["error"]} if "error" in r else
+                 {"setting": r["setting"], "end": r["end"],
                   "1st yr R1 $": r["cost_first_year_R1"], "1st yr R2 $": r["cost_first_year_R2"],
                   "long run R1 $": r["cost_long_run_R1"], "long run R2 $": r["cost_long_run_R2"],
                   "record hires R0/R1/R2 %": "/".join(f"{100 * r[f'hires_with_record_{g}']:.1f}"
@@ -156,16 +168,17 @@ def main(worlds=WORLDS, results_path=RESULTS_PATH, log_path=LOG_PATH, workers=No
                   for setting, end, changes in CASES for name in names]
     rows = []
     if workers == 0:
-        rows = [f(*args) for f, args in tasks]
+        rows = [attempt(f, args) for f, args in tasks]
     else:
         with ProcessPoolExecutor(max_workers=workers or max(1, (os.cpu_count() or 2) - 1)) as pool:
-            futures = [pool.submit(f, *args) for f, args in tasks]
+            futures = [pool.submit(attempt, f, args) for f, args in tasks]
             for done, future in enumerate(as_completed(futures), 1):
                 row = future.result()
                 rows.append(row)
                 print(f"[{done}/{len(tasks)}] {row['world']} {row['sector']} {row['setting']} {row['end']}: "
-                      f"R2 costs ${row['cost_first_year_R2']:,.0f} first year, ${row['cost_long_run_R2']:,.0f} "
-                      f"a year long run", flush=True)
+                      + (row["error"] if "error" in row else
+                         f"R2 costs ${row['cost_first_year_R2']:,.0f} first year, "
+                         f"${row['cost_long_run_R2']:,.0f} a year long run"), flush=True)
     when = datetime.datetime.now()
     texts = []
     for world in worlds:

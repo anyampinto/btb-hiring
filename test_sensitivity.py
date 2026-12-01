@@ -66,14 +66,63 @@ def test_run_case_refits_inside_the_override(monkeypatch):
         assert key in row and row[key] == row[key], key                 # present and not NaN
 
 
+def current_fit(tmp_path, monkeypatch, world="audit"):
+    """A results file for the world, made with today's inputs."""
+    fit_path = tmp_path / f"calibration_{world}.json"
+    fit_path.write_text(json.dumps({"inputs": calibration.inputs_fingerprint(world),
+                                    "sectors": {SECTOR: {"values": calibration.current(SECTOR)}}}))
+    monkeypatch.setattr(calibration, "path", lambda w: str(fit_path))
+    return fit_path
+
+
 def test_main_writes_each_world_and_a_readable_table(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "WINDOW_DAYS", 20)
     monkeypatch.setattr(sensitivity, "CASES", [("check_cost", "low", {"CHECK_COST": 30})])
     monkeypatch.setattr(sensitivity, "sectors", lambda: [SECTOR])
     stub_fit(monkeypatch, [])
+    current_fit(tmp_path, monkeypatch)
     out, log = str(tmp_path / "sensitivity_{world}.json"), str(tmp_path / "runs.txt")
     sensitivity.main(["audit"], results_path=out, log_path=log, workers=0)
     rows = json.load(open(out.format(world="audit")))["rows"]
     assert [(r["setting"], r["end"]) for r in rows] == [("base", ""), ("check_cost", "low")]
     text = open(log).read()
     assert "audit world" in text and "check_cost" in text and SECTOR in text
+
+
+@pytest.mark.parametrize("problem", ["missing", "stale"])
+def test_main_refuses_to_start_without_a_current_world_fit(tmp_path, monkeypatch, problem):
+    """Final review: a stale or missing fit made the base row and every refit start from placeholders."""
+    monkeypatch.setattr(config, "WINDOW_DAYS", 20)
+    monkeypatch.setattr(sensitivity, "CASES", [])
+    monkeypatch.setattr(sensitivity, "sectors", lambda: [SECTOR])
+    stub_fit(monkeypatch, [])
+    fit_path = current_fit(tmp_path, monkeypatch)
+    if problem == "missing":
+        fit_path.unlink()
+    else:
+        fit_path.write_text(json.dumps({"inputs": "fitted-with-other-inputs", "sectors": {}}))
+    with pytest.raises(SystemExit, match=problem):
+        sensitivity.main(["audit"], results_path=str(tmp_path / "s_{world}.json"),
+                         log_path=str(tmp_path / "runs.txt"), workers=0)
+
+
+def test_one_failed_refit_is_recorded_and_the_rest_are_kept(tmp_path, monkeypatch):
+    """Final review: one task raising lost the whole run."""
+    monkeypatch.setattr(config, "WINDOW_DAYS", 20)
+    monkeypatch.setattr(sensitivity, "CASES", [("check_cost", "low", {"CHECK_COST": 30}),
+                                               ("check_cost", "high", {"CHECK_COST": 95})])
+    monkeypatch.setattr(sensitivity, "sectors", lambda: [SECTOR])
+    current_fit(tmp_path, monkeypatch)
+    stub_fit(monkeypatch, [])
+    working = calibration.fit
+    def fit(sector, **kwargs):
+        if config.CHECK_COST == 95:
+            raise RuntimeError("no long-run gain found")
+        return working(sector, **kwargs)
+    monkeypatch.setattr(calibration, "fit", fit)
+    out, log = str(tmp_path / "s_{world}.json"), str(tmp_path / "runs.txt")
+    sensitivity.main(["audit"], results_path=out, log_path=log, workers=0)
+    rows = {(r["setting"], r["end"]): r for r in json.load(open(out.format(world="audit")))["rows"]}
+    assert "no long-run gain found" in rows[("check_cost", "high")]["error"]
+    assert "error" not in rows[("check_cost", "low")] and "cost_first_year_R2" in rows[("check_cost", "low")]
+    assert "no long-run gain found" in open(log).read()

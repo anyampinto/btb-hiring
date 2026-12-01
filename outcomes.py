@@ -222,6 +222,9 @@ def sector_tables(name):
                  "vacant_days_per_hire": {"R1": sector["time_to_fill_days"]}}
     targets = {k: {**config.CALIBRATION_TARGETS.get(k, {}), **by_sector.get(k, {})}
                for k in set(config.CALIBRATION_TARGETS) | set(by_sector)}
+    targets["offer_change_any_record"] = {**targets["offer_change_any_record"],        # hiring_max fits the
+                                          "R0->R2 max": config.CALIBRATION_TARGETS[      # top of Weiss's interval
+                                              "offer_change_any_record_max"]["R0->R2"]}
     calibration["target"] = [", ".join(f"{show(v)} ({r})" for r, v in targets[row].items())
                              if row in targets else "" for row in calibration.index]
     import calibration as fitting                          # calibration.py imports this module

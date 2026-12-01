@@ -242,3 +242,11 @@ def test_each_world_reads_its_own_fit(tmp_path, monkeypatch):
     assert "hiring world" in text and "omega 0.25" in text.split("Retail trade")[1].split("Accommodation")[0]
     outcomes.main(log, fit, world="audit")
     assert "config placeholders" in open(log).read().split("Run ")[-1].split("Accommodation")[0]
+
+
+def test_the_offer_change_row_shows_both_worlds_targets(monkeypatch):
+    """Final review: the hiring_max log showed only the point estimate as the row's target."""
+    monkeypatch.setattr(config, "WINDOW_DAYS", 20)
+    table = outcomes.sector_tables(SECTOR)["calibration"]
+    target = table.loc["offer_change_any_record", "target"]
+    assert "-0.005" in target and "0.012" in target
