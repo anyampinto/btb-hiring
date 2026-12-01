@@ -73,3 +73,28 @@ regime  J_plan  J_eval  J_star  gap  delay_cost  delay_cost_dollars
     R1   94.06   94.02   94.05 0.03        0.00                0.05
     R2   94.06   94.02   94.05 0.03        0.00                0.07
 
+====================================================================================================
+Run 2026-12-01 12:07:18
+kappa 1.0 | tau 0.1 | beta_B 0.0 | pi_r none 0.0, minor_misd 0.0, serious_misd 0.0, felony 0.0
+Benchmark (kappa 1, no penalties, tau 0.0): re-solved and saved to results/benchmark_policy.npz (inputs changed or no file)
+Surplus per opening per year in the long run, 365 g, in days of surplus (SPEC.md, Change #23); the first-year numbers are in outcomes.py's log.
+plan = employer's own view; eval = real value of its policy; star = benchmark; gap = star - eval; delay cost = eval under R0 minus this regime (days, then dollars).
+
+Retail trade (s = $93.32 a day)
+regime   plan   eval   star  gap  delay_cost  delay_cost_dollars
+    R0 275.82 275.82 275.83 0.00        0.00                0.00
+    R1 275.80 275.80 275.80 0.01        0.03                2.36
+    R2 275.80 275.80 275.80 0.01        0.03                2.36
+
+Accommodation and food services (s = $46.71 a day)
+regime   plan   eval   star  gap  delay_cost  delay_cost_dollars
+    R0 238.32 238.32 238.33 0.01        0.00                0.00
+    R1 238.21 238.21 238.21 0.01        0.11                5.32
+    R2 238.17 238.17 238.18 0.01        0.15                6.98
+
+Health care and social assistance (s = $42.93 a day)
+regime   plan   eval   star  gap  delay_cost  delay_cost_dollars
+    R0 222.52 222.52 222.52 0.00        0.00                0.00
+    R1 222.35 222.35 222.36 0.01        0.17                7.35
+    R2 222.35 222.35 222.36 0.01        0.17                7.35
+
