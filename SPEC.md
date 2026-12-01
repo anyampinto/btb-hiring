@@ -433,11 +433,12 @@ results need calibrated π_r, β_B, κ, and τ.
 - **Cost of delaying ASK:** J under R0 minus J under R1 or R2, in days of
   surplus.
 - **Value of asking** at a state: how much the best expected value rises if
-  the ASK answer were known there. **Built after the solver**, together with the
-  outcome simulation (it is a report on the solved model, not part of it).
-- **Policy:** P(a | x, t), the chance of each action at each visible state. The
-  simulator runs fake applicants through it to produce the outputs in
-  Section 1.
+  the ASK answer were known there. Reported by `outcomes.py` (see "Outcomes
+  and value of asking" below); it is a report on the solved model, not part
+  of it.
+- **Policy:** P(a | x, t), the chance of each action at each visible state.
+  `outcomes.py` pushes probability through it to produce the outputs in
+  Section 1 and the calibration numbers in Section 4.
 
 **Run log.** Each run of `solver.py` appends to one running text file,
 `results/solver_runs.txt`: a header identifying the run (date and time, and
@@ -445,6 +446,117 @@ the κ, β_B, π_r, and τ used), then a table by sector and regime of J
 (planning), J^eval, the benchmark's J*, the gap J* − J^eval, and the cost of
 delaying ASK. Earlier runs are kept, so results can be
 compared without scrolling the terminal.
+
+### Outcomes and value of asking **[Change #16]**
+
+`outcomes.py` turns the employer's policy into what happens: the outputs in
+Section 1 and the calibration numbers in Section 4, for each sector and
+regime. It computes them exactly, by pushing probability forward through the
+policy, rather than by simulating applicants, so the numbers have no
+sampling noise and calibration can rerun them thousands of times. A
+simulation of fake applicants is kept in the tests as a cross-check.
+
+**The flow calculation.** Think of the opening as water in pipes. Start with
+probability 1 on an empty job with the whole window left, t = H, and move
+forward one day at a time (t = H, H − 1, …, 1). The policy is the employer's
+planning policy P(a | x, t), so κ, π_r, β_B, and τ shape it; everything else
+in the flows uses the truth (true record rates, κ = 1). Hidden record and
+quality travel with the flow, so each situation carries (r, q):
+
+| Situation at days left t | Carries | Where its probability goes |
+|---|---|---|
+| Empty job | — | After t_new vacant days, an applicant arrives at t − t_new, split by P(g) P(r ∣ g) P(q) P(x ∣ q) (true rates, after α_apply) |
+| Applied (u, g, x) | r, q | ASK: u = yes with chance h if r ≠ none, else no, same t. INTERVIEW: interviewed at t − t_int with y drawn from P(y ∣ q). REJECT: empty job at t |
+| Interviewed (u, g, x, y) | r, q | ASK as above. OFFER: with chance a, offered at t − t_off − t_chk with z drawn from P(z ∣ r); with chance 1 − a, empty job at t − t_off. REJECT: empty job at t |
+| Offered (u, g, x, y, z) | r, q | ASK as above. HIRE: employed at t with k = 1. RESCIND: empty job at t |
+| Employed (k) | r, q | Earns u(q, k) for day t. With chance λ̄_{r,q} the job is empty at t − 1 (split into quits and firings in proportion to their rates); otherwise employed at t − 1 with k⁺ |
+
+Probability that reaches t ≤ 0 has left the window. Within one t: the three
+hiring stages first, each settling not-asked states before answered ones
+(ASK takes 0 days); then the empty job (which collects that day's rejections
+and rescissions); then the employed (who include that day's hires). ASK,
+HIRE, REJECT, and RESCIND stay within the same t, and every other arrow
+points to a smaller t, so with this order one pass forward is enough.
+Counting the probability through each arrow gives every output. Days left t
+and days on the job k are as in the solver.
+
+**Vacant days** are counted as the solver charges v: the empty job's t_new
+wait, the t_int wait for an interview, and the wait after an offer (t_off +
+t_chk if accepted, t_off if declined), each capped at the days left.
+
+**Outputs, per opening** (one job over the H-day window; Section 1):
+
+| Output | Computed as |
+|---|---|
+| Cost of delaying ASK | From the solver: J^eval(R0) − J^eval(R1 or R2), in days and dollars |
+| Days to fill (first fill) | A second pass in which HIRE ends the flow: the expected days from the start of the window to the first hire, given a hire within the window, and the chance of no hire |
+| Vacant days per hire | Total vacant days ÷ hires: the JOLTS openings ÷ hires comparison |
+| Turnover | Quits, firings, and refills (hires after the first) per opening |
+| Ramp-up loss | Surplus lost while new hires ramp up: the sum over employed days with k ≤ K of (1 − ρ(k))·perf_q / (1 − ω), in days of surplus |
+| Hires with a record | Share of hires at each record level, by true record and by check result |
+| Group gap | Offers per arriving applicant, group A ÷ group B, among good-quality applicants |
+| Legal exposure | Rescissions, plus rejections at the applied or interviewed stage after a "yes" to ASK, per 1,000 openings |
+| Wrongful screen-outs | Rescissions of applicants with no record after the check flagged them (a false alarm), per 1,000 openings |
+| Interviewer time | Interview hours per hire: interviews × 1.05 hours ÷ hires (the 1.05 interviewer hours behind c_int) |
+
+**Calibration numbers** (Section 4), each shown next to its target:
+
+| Number | Computed as | Regime |
+|---|---|---|
+| Offer recipients with a record, by level | Share of accepted offers whose check reports each level. Acceptance happens before the check and does not depend on record, so this equals the share among all offer recipients | R2 |
+| Start-work rate, no record | a × P(HIRE ∣ check clean): accept, then not rescinded | R2 |
+| Start-work ratio, by level | P(HIRE ∣ check reports the level) ÷ P(HIRE ∣ check clean) | R2 |
+| Hires with a record | Share of hires whose check flagged a record | R2 |
+| Callback rate | Interviews ÷ arriving applicants | each |
+| Agan and Starr's race gap and record effect | The audit below | R0, R1 |
+| Time to fill | Days to fill (first fill), and vacant days per hire for the JOLTS values | each |
+| Change in group B hires | Group B hires per opening, R1 vs. R0, in percent (Doleac and Hansen check) | R0 → R1 |
+| Employer's belief that a group B applicant has a record | 1 − b_r(none) for group B at the applied stage, before any evidence | — |
+
+**The audit (Agan and Starr).** Fictitious applicants meet the same employer
+policy; only their callbacks count, so they do not enter the flows. Half are
+group A and half group B; within each group, half have a felony and half no
+record; quality is drawn from P(q) and the resume group from P(x ∣ q); they
+answer ASK truthfully (h = 1, as in the experiment). Each arrives at a day t
+drawn from the real applicants' arrival times in that regime's flows. Under R0 the
+employer asks on the application and then chooses; under R1 it chooses
+without asking. The callback chance is P(INTERVIEW) at the applied stage.
+Race gap = callbacks of group A ÷ callbacks of group B − 1, each pooled over
+felony and no record. Record effect = callbacks with no record ÷ callbacks
+with a felony − 1, under R0, pooled over groups (target +63%).
+
+**Value of asking.** At a not-asked state, the value of asking is
+Q(ASK) − V_no-ask, where V_no-ask is the value of choosing among the stage's
+other actions without the answer. It is computed whether or not the regime
+allows ASK there; where the law bans it, it is what the ban costs at that
+state. Two versions: the employer's view (its planning run: its beliefs,
+tastes, and logit values) and the true value (the benchmark run: truth,
+strict best choices). Each is reported per stage as the average over the
+not-asked situations the employer actually reaches, weighted by the flows,
+in days of surplus. A stage the flows never reach not-asked (e.g. the
+interviewed stage under R0, where the employer has already asked) shows "—".
+`solver.solve` returns Q(ASK) and V_no-ask at every not-asked state for this.
+
+**Checks that the flows are right** (`test_outcomes.py`):
+
+- **The books balance.** From the flows, add up each employed day's u(q, k),
+  v for each vacant day, minus c_int/s per interview and c_chk/s per accepted
+  offer. With π_r = β_B = 0 in the sum, this must equal the solver's J^eval
+  for every sector and regime. The solver works backward and the flows work
+  forward, so this is an independent check.
+- **Nothing leaks.** Probability is conserved: on every day it is in exactly
+  one situation, or has left the window.
+- **The simulation agrees.** About 20,000 simulated openings, with applicants
+  drawn by `simulate.simulate` and actions drawn from the policy, give
+  averages within sampling error of the flows.
+- **Directions.** Raising π_r raises rescissions of flagged applicants;
+  raising β_B lowers group B's callbacks; with κ > 1 and π_r > 0, the audit's
+  race gap is wider under R1 than R0.
+
+**Run log.** Each run of `outcomes.py` appends to
+`results/outcome_runs.txt`: a header (date and time, κ, β_B, π_r, τ), then
+for each sector a table of the outputs by regime and a table of the
+calibration numbers by regime next to their targets.
 
 ---
 
@@ -912,6 +1024,7 @@ are marked **[Change #n]** above. Log future changes here.
 | 13 | Calibration target for d_x | 4.7% of applications reach an interview (Ashby Q1 2026, tech-heavy) | Agan and Starr's 14.7% callback rate in NJ (11.7% overall as a sensitivity) | Same kind of jobs (entry-level retail and restaurant chains), same state, and the same "callback" definition as the race-gap targets that fit β_B and κ. Spurti agreed. |
 | 14 | Range of the false-alarm rate φ (`CHECK_FALSE_ALARM_RATE`) | 0.01–0.08 | 0.01–0.05 (value still 0.03) | Weiss et al. found 6.7% of offer recipients flagged in total. Flagged = δp + φ(1 − p), so at φ above about 0.067 false alarms alone would exceed the target and α_apply could not be calibrated. Spurti agreed. |
 | 15 | Calibration by sector | Not stated | Every Calibrated value (π_r, β_B, κ, α_apply, a, d_x, t_int, t_off) is fit separately in each sector against the same published targets | Lets each sector's tastes, in days of its own surplus, adjust to its economics so that behavior matches the targets. Assumes the published behavior holds in every sector. Spurti decided. |
+| 16 | How outcomes are produced (`outcomes.py`) | A simulator runs fake applicants through the policy | Probability is pushed forward through the policy exactly ("Outcomes and value of asking"); a simulation of fake applicants is kept in the tests as a cross-check | Calibration reruns the outcomes thousands of times; exact numbers have no sampling noise, so a search over parameters behaves. The simulation checks the flows against an independent code path. Spurti agreed. |
 
 ---
 
