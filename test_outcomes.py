@@ -1,0 +1,123 @@
+"""Tests for outcomes.py (SPEC.md, "Outcomes and value of asking"). A 60-day
+window keeps them fast."""
+
+import numpy as np
+import pytest
+
+import config
+import flows
+import outcomes
+import reward
+import solver
+
+SECTOR = "Retail trade"
+LEVELS = ["minor_misd", "serious_misd", "felony"]
+
+
+@pytest.fixture(autouse=True)
+def short_window(monkeypatch):
+    monkeypatch.setattr(config, "WINDOW_DAYS", 60)
+
+
+@pytest.fixture(scope="module")
+def rewards():
+    return reward.sector_rewards(reward.load_sector(SECTOR))
+
+
+def penalize_records(monkeypatch, days=20.0):
+    for level in LEVELS:
+        monkeypatch.setitem(config.RECORD_PENALTY, level, days)
+
+
+def pooled_b(audit):
+    f = config.AUDIT_FELONY_SHARE
+    return (1 - f) * audit["callback"][("B", "none")] + f * audit["callback"][("B", "felony")]
+
+
+# --- The audit -------------------------------------------------------------------------------
+
+def test_audit_callback_matches_policy_by_hand(rewards):
+    """R1: no ASK at application, so the callback is P(INTERVIEW | not asked)."""
+    results = outcomes.regime_results(rewards, "R1")
+    p = results["plan"]["policy"]["applied"]
+    w = results["flow"]["arrivals_by_t"] / results["flow"]["arrivals_by_t"].sum()
+    px = flows.truth_tables()["resume"]
+    by_hand = sum(w[t] * px @ p[t, 0, 1, :, 0] for t in range(len(w)))
+    assert results["audit"]["callback"][("B", "felony")] == pytest.approx(by_hand)
+
+
+def test_audit_under_r0_uses_the_truthful_answer(rewards):
+    """R0: the employer asks on the application; a clean applicant answers "no"."""
+    results = outcomes.regime_results(rewards, "R0")
+    p = results["plan"]["policy"]["applied"]
+    w = results["flow"]["arrivals_by_t"] / results["flow"]["arrivals_by_t"].sum()
+    px = flows.truth_tables()["resume"]
+    no = solver.ANSWER_STATES.index("no")
+    by_hand = sum(w[t] * px @ p[t, no, 0, :, 0] for t in range(len(w)))
+    assert results["audit"]["callback"][("A", "none")] == pytest.approx(by_hand)
+
+
+# --- Definitions -----------------------------------------------------------------------------
+
+def test_every_spec_row_is_reported(rewards):
+    results = outcomes.regime_results(rewards, "R2")
+    assert set(results["outputs"]) == {
+        "days_to_fill", "p_no_hire", "vacant_days_per_hire", "quits", "firings", "refills",
+        "ramp_loss", "hires_with_record_true", "hires_with_record_flagged", "group_gap_good",
+        "legal_exposure_per_1000", "wrongful_per_1000", "interview_hours_per_hire", "value_of_asking"}
+    assert set(results["calibration"]) == (
+        {f"offer_share_{l}" for l in LEVELS} | {f"start_ratio_{l}" for l in LEVELS}
+        | {"start_rate_no_record", "hires_with_record", "callback_rate", "race_gap", "record_effect",
+           "days_to_fill", "vacant_days_per_hire", "group_b_hires", "employer_belief_b"})
+
+
+def test_j_eval_comes_from_the_books(rewards):
+    results = outcomes.regime_results(rewards, "R1")
+    evaluation = solver.solve(rewards, "R1", solver.make_view(1.0, False), None,
+                              policy=results["plan"]["policy"], horizon=config.WINDOW_DAYS)
+    assert results["J_eval"] == pytest.approx(evaluation["J"], rel=1e-9)
+
+
+def test_without_penalties_nobody_is_rescinded_for_a_record(rewards):
+    out = outcomes.regime_results(rewards, "R2")["calibration"]
+    for level in LEVELS:
+        assert out[f"start_ratio_{level}"] == pytest.approx(1.0, abs=0.05)
+    assert out["start_rate_no_record"] == pytest.approx(config.OFFER_ACCEPT_RATE, abs=0.03)
+
+
+def test_value_of_asking_is_none_where_never_reached(rewards):
+    voi = outcomes.regime_results(rewards, "R0")["outputs"]["value_of_asking"]
+    assert voi["interviewed"]["employer"] is None and voi["interviewed"]["true"] is None
+    assert voi["applied"]["true"] >= -1e-9
+
+
+def test_no_hire_gives_nan_not_a_crash(rewards, monkeypatch):
+    monkeypatch.setattr(config, "GROUP_B_PENALTY", 1e6)
+    for level in config.RECORD_LEVELS:
+        monkeypatch.setitem(config.RECORD_PENALTY, level, 1e6)    # includes "none": nobody is worth hiring
+    out = outcomes.regime_results(rewards, "R0")["outputs"]
+    assert np.isnan(out["interview_hours_per_hire"]) and np.isnan(out["days_to_fill"])
+    assert out["p_no_hire"] == pytest.approx(1.0)
+
+
+# --- Directions ------------------------------------------------------------------------------
+
+def test_record_penalty_raises_rescissions_of_flagged(rewards, monkeypatch):
+    before = outcomes.regime_results(rewards, "R2")["flow"]["rescinds"][:, 1:].sum()
+    penalize_records(monkeypatch)
+    after = outcomes.regime_results(rewards, "R2")["flow"]["rescinds"][:, 1:].sum()
+    assert after > before
+
+
+def test_group_penalty_lowers_group_b_callbacks(rewards, monkeypatch):
+    before = pooled_b(outcomes.regime_results(rewards, "R1")["audit"])
+    monkeypatch.setattr(config, "GROUP_B_PENALTY", 10.0)
+    assert pooled_b(outcomes.regime_results(rewards, "R1")["audit"]) < before
+
+
+def test_bias_widens_the_gap_once_records_matter(rewards, monkeypatch):
+    penalize_records(monkeypatch)
+    monkeypatch.setattr(config, "BIAS_KAPPA", 2.0)
+    r0 = outcomes.regime_results(rewards, "R0")["audit"]["race_gap"]
+    r1 = outcomes.regime_results(rewards, "R1")["audit"]["race_gap"]
+    assert r1 > r0

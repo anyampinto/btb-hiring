@@ -205,3 +205,34 @@ ASK_ALLOWED = {
 BENCHMARK_LOGIT_SCALE = 0.0    # tau for the benchmark; 0 = plain maximum
 BENCHMARK_PATH = "results/benchmark_policy.npz"
 SOLVER_LOG_PATH = "results/solver_runs.txt"
+
+# --- Outcomes (outcomes.py) ---------------------------------------------------------
+# SPEC.md, "Outcomes and value of asking". Every run of outcomes.py appends to
+# OUTCOME_LOG_PATH.
+OUTCOME_LOG_PATH = "results/outcome_runs.txt"
+INTERVIEW_HOURS = 1.05         # interviewer hours per interview, behind INTERVIEW_COST
+
+# Agan & Starr's audit: fictitious applicants, half group B, half with a felony,
+# answering ASK truthfully. Only their callbacks count.
+AUDIT_GROUP_B_SHARE = 0.5
+AUDIT_FELONY_SHARE = 0.5
+
+# Calibration targets (SPEC.md, Section 4), by the regime they apply to ("any" =
+# every regime). Time to fill by sector (vacant days per hire) is each sector's
+# JOLTS value in data/sector_inputs.csv.
+CALIBRATION_TARGETS = {
+    "offer_share_minor_misd": {"R2": 0.019},      # Weiss et al. 2025, Table 1
+    "offer_share_serious_misd": {"R2": 0.042},
+    "offer_share_felony": {"R2": 0.006},
+    "start_rate_no_record": {"R2": 0.542},        # Weiss Table 1 (11,597 of 21,399)
+    "start_ratio_minor_misd": {"R2": 0.83},       # Weiss Table 7 / 0.542
+    "start_ratio_serious_misd": {"R2": 0.86},
+    "start_ratio_felony": {"R2": 0.74},
+    "hires_with_record": {"R2": 0.054},           # Weiss Table 1
+    "callback_rate": {"any": 0.147},              # Agan & Starr 2018, NJ
+    "race_gap": {"R0": 0.07, "R1": 0.43},         # Agan & Starr, box removers
+    "record_effect": {"R0": 0.63},                # Agan & Starr, +63%
+    "days_to_fill": {"any": 39},                  # SHRM 2026, first fill
+    "group_b_hires_change": {"R1": -0.051},       # Doleac & Hansen 2020 (Northeast -0.074)
+    "employer_belief_b": {"R1": 0.87},            # Agan & Starr's backed-out prior (a check)
+}

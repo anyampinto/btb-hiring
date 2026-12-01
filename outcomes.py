@@ -1,0 +1,128 @@
+"""What happens under the employer's policy (SPEC.md, "Outcomes and value of
+asking"): the Section 1 outputs, the Section 4 calibration numbers, Agan and
+Starr's audit, and the value of asking, for each sector and regime.
+
+    python3 outcomes.py      # appends tables to config.OUTCOME_LOG_PATH
+
+Everything comes from flows.py (exact; no sampling). Values are per opening
+(one job over config.WINDOW_DAYS days) and in days of surplus unless named
+otherwise.
+"""
+
+import numpy as np
+
+import beliefs
+import config
+import flows
+import solver
+
+LEVELS = [r for r in config.RECORD_LEVELS if r != "none"]
+NONE = config.RECORD_LEVELS.index("none")
+CLEAN = beliefs.CHECK_RESULTS.index("clean")
+GOOD = 0                                       # reward.QUALITIES = good, bad
+INTERVIEW = 0
+ANSWER = {"none": solver.ANSWER_STATES.index("no"), "felony": solver.ANSWER_STATES.index("yes")}
+
+
+def ratio(top, bottom):
+    """top / bottom, or NaN when bottom is 0 (e.g. per-hire values with no hire)."""
+    return top / bottom if bottom > 0 else float("nan")
+
+
+# --- Agan and Starr's audit ------------------------------------------------------------
+
+def audit(policy, arrivals_by_t):
+    """Callbacks of fictitious applicants who meet the employer's policy.
+
+    Each has a group and either a felony or no record, answers ASK truthfully, draws
+    quality from P(q) and a resume group from P(x | q), and arrives on a day drawn
+    from the real applicants' arrival times. Callback = P(INTERVIEW) at the applied
+    stage: directly, or after asking where the regime allows it.
+    """
+    p = policy["applied"]                                  # [t, u, g, x, action]
+    weights = arrivals_by_t / arrivals_by_t.sum() if arrivals_by_t.sum() > 0 else arrivals_by_t
+    px = flows.truth_tables()["resume"]
+    callback = {}
+    for g_i, g in enumerate(solver.GROUPS):
+        for record, u in ANSWER.items():
+            direct = p[:, 0, g_i, :, INTERVIEW]
+            after_asking = p[:, 0, g_i, :, solver.ASK] * p[:, u, g_i, :, INTERVIEW]
+            callback[(g, record)] = float(weights @ ((direct + after_asking) @ px))
+    f, b = config.AUDIT_FELONY_SHARE, config.AUDIT_GROUP_B_SHARE
+    by_group = {g: (1 - f) * callback[(g, "none")] + f * callback[(g, "felony")] for g in solver.GROUPS}
+    by_record = {r: (1 - b) * callback[("A", r)] + b * callback[("B", r)] for r in ANSWER}
+    return {"callback": callback,
+            "race_gap": ratio(by_group["A"], by_group["B"]) - 1,
+            "record_effect": ratio(by_record["none"], by_record["felony"]) - 1}
+
+
+# --- Value of asking ---------------------------------------------------------------------
+
+def value_of_asking(plan, benchmark, flow):
+    """Q(ASK) - V_no-ask, averaged over the not-asked situations the employer reaches
+    (weighted by the flows), per stage: the employer's view (planning run) and the
+    true value (benchmark). None where the flows never reach the stage not-asked."""
+    result = {}
+    for stage in solver.STAGES:
+        weight = flow["not_asked"][stage]
+        total = weight.sum()
+        result[stage] = {
+            name: (float((weight * (run["ask_value"][stage] - run["no_ask_value"][stage])).sum() / total)
+                   if total > 0 else None)
+            for name, run in [("employer", plan), ("true", benchmark)]}
+    return result
+
+
+# --- One sector and regime ---------------------------------------------------------------
+
+def regime_results(rewards, regime):
+    """Every output and calibration number for one sector (its rewards) and regime."""
+    horizon = config.WINDOW_DAYS
+    plan = solver.solve(rewards, regime, solver.make_view(config.BIAS_KAPPA, planning=True),
+                        config.LOGIT_SCALE, horizon=horizon)
+    benchmark = solver.solve(rewards, regime, solver.make_view(1.0, planning=False),
+                             config.BENCHMARK_LOGIT_SCALE, horizon=horizon)
+    flow = flows.run(rewards, regime, plan["policy"], horizon)
+    first = flows.run(rewards, regime, plan["policy"], horizon, first_fill=True)
+    the_audit = audit(plan["policy"], flow["arrivals_by_t"])
+
+    hires = flow["hires"].sum()
+    p_hire = first["hire_t"].sum()
+    days_to_fill = ratio(first["hire_t"] @ (horizon - np.arange(horizon + 1)), p_hire)
+    hires_by_check = flow["hires"].sum(axis=(0, 1))                     # [z]
+    keep = {z: ratio(hires_by_check[i], flow["checked"][i]) for i, z in enumerate(beliefs.CHECK_RESULTS)}
+    offers_good = flow["offers"][:, GOOD] / np.where(flow["arrivals"][:, GOOD] > 0, flow["arrivals"][:, GOOD], np.nan)
+
+    outputs = {
+        "days_to_fill": days_to_fill,
+        "p_no_hire": 1 - p_hire,
+        "vacant_days_per_hire": ratio(flow["vacant_days"], hires),
+        "quits": flow["quits"],
+        "firings": flow["fires"],
+        "refills": hires - p_hire,
+        "ramp_loss": flow["ramp_loss"],
+        "hires_with_record_true": {r: ratio(flow["hires"].sum(axis=(0, 2))[i], hires)
+                                   for i, r in enumerate(config.RECORD_LEVELS) if r != "none"},
+        "hires_with_record_flagged": ratio(hires - hires_by_check[CLEAN], hires),
+        "group_gap_good": ratio(offers_good[0], offers_good[1]),
+        "legal_exposure_per_1000": 1000 * (flow["rescinds"].sum() + flow["rejects_after_yes"]),
+        "wrongful_per_1000": 1000 * flow["rescinds"][NONE, CLEAN + 1:].sum(),
+        "interview_hours_per_hire": ratio(config.INTERVIEW_HOURS * flow["interviews"].sum(), hires),
+        "value_of_asking": value_of_asking(plan, benchmark, flow),
+    }
+    calibration = {
+        **{f"offer_share_{z}": ratio(flow["checked"][i], flow["checked"].sum())
+           for i, z in enumerate(beliefs.CHECK_RESULTS) if z != "clean"},
+        "start_rate_no_record": config.OFFER_ACCEPT_RATE * keep["clean"],
+        **{f"start_ratio_{z}": ratio(keep[z], keep["clean"]) for z in LEVELS},
+        "hires_with_record": outputs["hires_with_record_flagged"],
+        "callback_rate": ratio(flow["interviews"].sum(), flow["arrivals"].sum()),
+        "race_gap": the_audit["race_gap"],
+        "record_effect": the_audit["record_effect"],
+        "days_to_fill": days_to_fill,
+        "vacant_days_per_hire": outputs["vacant_days_per_hire"],
+        "group_b_hires": flow["hires"][solver.GROUPS.index("B")].sum(),
+        "employer_belief_b": 1 - beliefs.record_prior("B", config.BIAS_KAPPA)[NONE],
+    }
+    return {"J_eval": flows.books(flow, rewards), "outputs": outputs, "calibration": calibration,
+            "audit": the_audit, "plan": plan, "benchmark": benchmark, "flow": flow, "first_fill": first}
