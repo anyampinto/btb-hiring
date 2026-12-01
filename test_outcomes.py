@@ -169,3 +169,32 @@ def test_funnel_targets_are_for_qualified_applicants():
     assert t["interview_to_hire"] == 0.39
     assert t["applicants_per_hire"] == pytest.approx(17.44, abs=0.01)
     assert outcomes.funnel_targets("Accommodation and food services")["applicants_per_hire"] == pytest.approx(27.21, abs=0.01)
+
+
+# --- Using the calibration ---------------------------------------------------------------------
+
+def write_fit(path, inputs, values):
+    import json
+    with open(path, "w") as f:
+        json.dump({"date": "test", "inputs": inputs, "sectors": {SECTOR: {"values": values}}}, f)
+
+
+def test_current_calibration_is_used(tmp_path, monkeypatch):
+    import calibration
+    monkeypatch.setattr(config, "WINDOW_DAYS", 20)
+    fit, log = str(tmp_path / "calibration.json"), str(tmp_path / "outcomes.txt")
+    write_fit(fit, calibration.inputs_fingerprint(), {"bias_kappa": 2.5})
+    outcomes.main(log, fit)
+    retail = open(log).read().split("Retail trade")[1].split("Accommodation")[0]
+    assert "fitted" in retail and "kappa 2.5" in retail
+    assert config.BIAS_KAPPA == 1.0                        # restored afterwards
+
+
+def test_stale_calibration_is_not_used(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(config, "WINDOW_DAYS", 20)
+    fit, log = str(tmp_path / "calibration.json"), str(tmp_path / "outcomes.txt")
+    write_fit(fit, "fitted-with-other-inputs", {"bias_kappa": 2.5})
+    outcomes.main(log, fit)
+    assert "stale" in capsys.readouterr().out
+    retail = open(log).read().split("Retail trade")[1].split("Accommodation")[0]
+    assert "config placeholders" in retail and "kappa 1 |" in retail

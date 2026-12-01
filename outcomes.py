@@ -10,6 +10,7 @@ otherwise.
 """
 
 import datetime
+import json
 import os
 
 import numpy as np
@@ -206,21 +207,29 @@ def sector_tables(name):
                for k in set(config.CALIBRATION_TARGETS) | set(by_sector)}
     calibration["target"] = [", ".join(f"{show(v)} ({r})" for r, v in targets[row].items())
                              if row in targets else "" for row in calibration.index]
-    return {"sector": name, "s": rewards["s"], "outputs": outputs, "calibration": calibration}
+    import calibration as fitting                          # calibration.py imports this module
+    return {"sector": name, "s": rewards["s"], "outputs": outputs, "calibration": calibration,
+            "values": fitting.current(name)}
 
 
 def format_run(tables, when):
     lines = [
         "=" * 100,
         f"Run {when:%Y-%m-%d %H:%M:%S}",
-        f"kappa {config.BIAS_KAPPA} | tau {config.LOGIT_SCALE} | beta_B {config.GROUP_B_PENALTY} | "
-        "pi_r " + ", ".join(f"{r} {p}" for r, p in config.RECORD_PENALTY.items()),
+        f"tau (later decisions) {config.LOGIT_SCALE} | h {config.ADMIT_RATE}; each sector's other values are listed below",
         f"Per opening over a {config.WINDOW_DAYS}-day window, in days of surplus unless named. "
         "See SPEC.md, \"Outcomes and value of asking\".",
         "",
     ]
     for table in tables:
         lines.append(f"{table['sector']} (s = ${table['s']:.2f} a day)")
+        v = table["values"]
+        lines.append(f"Values: {table.get('source', 'config placeholders')}: kappa {v['bias_kappa']:.4g} | "
+                     f"beta_B {v['group_b_penalty']:.4g} | tau_screen {v['screen_logit_scale']:.4g} | "
+                     f"lambda {v['applicants_per_day']:.4g} | d_x {v['resume_separation']:.4g} | "
+                     f"t_int {v['days_to_interview']} | a {v['offer_accept_rate']:.4g} | pi_r "
+                     + ", ".join(f"{l} {v['record_penalty_' + l]:.4g}" for l in ("minor_misd", "serious_misd", "felony"))
+                     + " | alpha " + ", ".join(f"{l} {v['apply_rate_' + l]:.4g}" for l in ("minor_misd", "serious_misd", "felony")))
         lines.append("Outputs")
         lines.append(table["outputs"].to_string())
         lines.append("Calibration numbers (target, with the regime it applies to)")
@@ -229,9 +238,28 @@ def format_run(tables, when):
     return "\n".join(lines)
 
 
-def main(log_path=config.OUTCOME_LOG_PATH):
+def main(log_path=None, calibration_path=None):
+    """Every sector's tables, each run with its fitted values from calibration_path when that
+    fit is current (made with today's inputs), else with config's placeholders."""
+    import calibration as fitting                          # calibration.py imports this module
+    log_path = log_path or config.OUTCOME_LOG_PATH
+    calibration_path = calibration_path or config.CALIBRATION_PATH
+    fitted, source = {}, "config placeholders"
+    if os.path.exists(calibration_path):
+        with open(calibration_path) as f:
+            record = json.load(f)
+        if record["inputs"] == fitting.inputs_fingerprint():
+            fitted = {name: res["values"] for name, res in record["sectors"].items()}
+            source = f"fitted ({calibration_path}, {record['date']})"
+        else:
+            print(f"Warning: {calibration_path} is stale (fitted with other inputs); "
+                  "using config placeholders. Rerun calibration.py.")
     names = list(pd.read_csv(config.SECTOR_OUTPUT_PATH)["sector"])
-    text = format_run([sector_tables(name) for name in names], datetime.datetime.now())
+    tables = []
+    for name in names:
+        with fitting.use(name, fitted.get(name, {})):
+            tables.append({**sector_tables(name), "source": source if name in fitted else "config placeholders"})
+    text = format_run(tables, datetime.datetime.now())
     os.makedirs(os.path.dirname(log_path) or ".", exist_ok=True)
     with open(log_path, "a") as f:
         f.write(text + "\n")
