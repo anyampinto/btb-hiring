@@ -75,7 +75,7 @@ def simulate_openings(rewards, policy, n_openings, horizon, rng):
                 idx = {"applied": (u, a["g"], a["x"], left),
                        "interviewed": (u, a["g"], a["x"], a["y"]),
                        "offered": (u, a["g"], a["x"], a["y"], a["z"])}[stage]
-                action = choose(policy[stage][t][idx])
+                action = choose(solver.policy_at(policy, stage, t)[idx])
                 if action == solver.ASK:
                     u = a["u"]
                     continue
@@ -132,26 +132,26 @@ def simulate_openings(rewards, policy, n_openings, horizon, rng):
 @pytest.mark.parametrize("regime", ["R0", "R1", "R2"])
 def test_books_balance_matches_solver_evaluation(sector, regime):
     rewards = reward.sector_rewards(reward.load_sector(sector))
-    plan, evaluation = solver.solve_employer(rewards, regime)
+    plan, _ = solver.solve_employer(rewards, regime)
     flow = flows.run(rewards, regime, plan["policy"])
-    assert flows.books(flow, rewards) == pytest.approx(evaluation["J"], rel=1e-9)
+    assert flows.books(flow, rewards) == pytest.approx(solver.first_year(rewards, regime, plan["policy"]), rel=1e-9)
 
 
 @pytest.mark.parametrize("regime", ["R0", "R1", "R2"])
 def test_books_balance_when_vacant_days_count(rewards, regime):
     """With coverage (v != 0), vacant days enter the books, so their counting is checked too."""
     covered = dict(rewards, vacancy=0.3)
-    plan = solver.solve(covered, regime, solver.make_view(1.0, True), 0.1)
-    evaluation = solver.solve(covered, regime, solver.make_view(1.0, False), None, policy=plan["policy"])
-    assert flows.books(flows.run(covered, regime, plan["policy"]), covered) == pytest.approx(evaluation["J"], rel=1e-9)
+    plan = solver.solve_long_run(covered, regime, solver.make_view(1.0, True), 0.1)
+    assert flows.books(flows.run(covered, regime, plan["policy"]), covered) == pytest.approx(
+        solver.first_year(covered, regime, plan["policy"]), rel=1e-9)
 
 @pytest.mark.parametrize("lam", [0.2, 10.0, 40.0])
 def test_books_balance_for_any_pile_size(rewards, lam):
     """SPEC.md Change #17: from a pile that is usually empty to one of about 80 applications."""
     rw = dict(rewards, applicants_per_day=lam, vacancy=0.3)
-    plan = solver.solve(rw, "R1", solver.make_view(1.0, True), 0.1, horizon=60, screen_tau=1.0)
-    ev = solver.solve(rw, "R1", solver.make_view(1.0, False), None, policy=plan["policy"], horizon=60)
-    assert flows.books(flows.run(rw, "R1", plan["policy"], 60), rw) == pytest.approx(ev["J"], rel=1e-9)
+    plan = solver.solve_long_run(rw, "R1", solver.make_view(1.0, True), 0.1, screen_tau=1.0)
+    assert flows.books(flows.run(rw, "R1", plan["policy"], 60), rw) == pytest.approx(
+        solver.first_year(rw, "R1", plan["policy"], horizon=60), rel=1e-9)
 
 
 def test_books_balance_for_a_biased_penalized_employer(rewards, monkeypatch):
@@ -159,15 +159,15 @@ def test_books_balance_for_a_biased_penalized_employer(rewards, monkeypatch):
     monkeypatch.setattr(config, "GROUP_B_PENALTY", 5.0)
     for level in ["minor_misd", "serious_misd", "felony"]:
         monkeypatch.setitem(config.RECORD_PENALTY, level, 20.0)
-    plan, evaluation = solver.solve_employer(rewards, "R1")
+    plan, _ = solver.solve_employer(rewards, "R1")
     flow = flows.run(rewards, "R1", plan["policy"])
-    assert flows.books(flow, rewards) == pytest.approx(evaluation["J"], rel=1e-9)
+    assert flows.books(flow, rewards) == pytest.approx(solver.first_year(rewards, "R1", plan["policy"]), rel=1e-9)
 
 
 def test_books_balance_for_the_strict_benchmark(rewards):
     bench = solver.solve_benchmark(rewards, "R2")
     flow = flows.run(rewards, "R2", bench["policy"])
-    assert flows.books(flow, rewards) == pytest.approx(bench["J"], rel=1e-9)
+    assert flows.books(flow, rewards) == pytest.approx(solver.first_year(rewards, "R2", bench["policy"]), rel=1e-9)
 
 
 @pytest.mark.parametrize("horizon", [3, 8, 12])
@@ -201,7 +201,7 @@ def test_simulation_agrees_with_flows(rewards, monkeypatch, regime):
         monkeypatch.setitem(config.RECORD_PENALTY, level, 20.0)
     covered = dict(rewards, vacancy=0.3, applicants_per_day=3.0)
     horizon, n = 120, 20_000
-    plan = solver.solve(covered, regime, solver.make_view(1.0, True), config.LOGIT_SCALE, screen_tau=1.0)
+    plan = solver.solve_long_run(covered, regime, solver.make_view(1.0, True), config.LOGIT_SCALE, screen_tau=1.0)
     flow = flows.run(covered, regime, plan["policy"], horizon)
     first = flows.run(covered, regime, plan["policy"], horizon, first_fill=True)
     sim = simulate_openings(covered, plan["policy"], n, horizon, np.random.default_rng(7))
@@ -215,9 +215,22 @@ def test_simulation_agrees_with_flows(rewards, monkeypatch, regime):
              **{f"checked_{z}": flow["checked"][z] for z in range(len(flow["checked"]))},
              **{f"hires_by_check_{z}": hires_by_check[z] for z in range(len(hires_by_check))}}
     if regime == "R2":                       # asks after the offer, so the penalty shows up as rescissions
-        assert exact["rescinds"] > 0.01
+        assert exact["rescinds"] > 0.002     # about 90 of the 20,000 simulated openings
     else:                                    # asks on the application (truthful), so as rejections there
         assert exact["rejects_after_yes"] > 0.01
     for key, value in exact.items():
         se = max(sim[key]["se"], np.sqrt(abs(value) / n))               # Poisson floor for rare counts
         assert abs(sim[key]["mean"] - value) <= 4 * se, (key, sim[key], value)
+
+
+
+# --- No end-of-window rescissions (SPEC.md, Change #23) ------------------------------------------
+
+def test_no_end_of_window_rescissions_in_health_care():
+    """The old 365-day employer in health care rescinded every offer in its last weeks, since
+    no hire could pay back its ramp-up before the world ended. The long-run employer doesn't."""
+    health = reward.sector_rewards(reward.load_sector("Health care and social assistance"))
+    plan, _ = solver.solve_employer(health, "R2")
+    flow = flows.run(health, "R2", plan["policy"])
+    none, clean = config.RECORD_LEVELS.index("none"), beliefs.CHECK_RESULTS.index("clean")
+    assert flow["rescinds"][none, clean] < 0.01 * flow["hires"].sum()

@@ -81,11 +81,12 @@ def test_values_move_targets_in_their_directions(short_window, name, low, high):
 
 def test_recovery_from_synthetic_targets(monkeypatch):
     """Pick values, compute the targets they produce, fit from elsewhere, get the values back.
-    A 120-day window and a felony penalty of 15 days keep the start ratio on its responsive
-    stretch: with truthful answers, flagged felons who are really false alarms are always
-    hired, so the ratio has a floor (about 0.22) that a short window or a large penalty sits on."""
+    A felony penalty of 60 days keeps the start ratio on its responsive stretch. The long-run
+    employer (Change #23) hires flagged felons regardless below about 20 days, since a good
+    worker is worth far more; and with truthful answers flagged false alarms are always hired,
+    so above about 100 days the ratio sits on a floor (about 0.17)."""
     monkeypatch.setattr(config, "WINDOW_DAYS", 120)
-    truth = {"offer_accept_rate": 0.7, "record_penalty_felony": 15.0, "group_b_penalty": 2.0}
+    truth = {"offer_accept_rate": 0.7, "record_penalty_felony": 60.0, "group_b_penalty": 2.0}
     names = list(truth)
     base = calibration.current(SECTOR)
     synthetic = {calibration.SPEC[n]["target"]: calibration.measure(SECTOR, {**base, **truth},

@@ -39,21 +39,21 @@ def pooled_b(audit):
 def test_audit_callback_matches_policy_by_hand(rewards):
     """R1: no ASK at application, so the callback is P(INTERVIEW | not asked)."""
     results = outcomes.regime_results(rewards, "R1")
-    p = results["plan"]["policy"]["applied"]
-    w = results["flow"]["arrivals_by_tn"] / results["flow"]["arrivals_by_tn"].sum()
+    p = results["plan"]["policy"]["applied"]                             # long run: no t axis
+    w = results["flow"]["arrivals_by_tn"].sum(axis=0) / results["flow"]["arrivals_by_tn"].sum()
     px = flows.truth_tables()["resume"]
-    by_hand = sum(w[t, n] * px @ p[t, 0, 1, :, n, 0] for t in range(w.shape[0]) for n in range(w.shape[1]))
+    by_hand = sum(w[n] * px @ p[0, 1, :, n, 0] for n in range(len(w)))
     assert results["audit"]["callback"][("B", "felony")] == pytest.approx(by_hand)
 
 
 def test_audit_under_r0_uses_the_truthful_answer(rewards):
     """R0: the employer asks on the application; a clean applicant answers "no"."""
     results = outcomes.regime_results(rewards, "R0")
-    p = results["plan"]["policy"]["applied"]
-    w = results["flow"]["arrivals_by_tn"] / results["flow"]["arrivals_by_tn"].sum()
+    p = results["plan"]["policy"]["applied"]                             # long run: no t axis
+    w = results["flow"]["arrivals_by_tn"].sum(axis=0) / results["flow"]["arrivals_by_tn"].sum()
     px = flows.truth_tables()["resume"]
     no = solver.ANSWER_STATES.index("no")
-    by_hand = sum(w[t, n] * px @ p[t, no, 0, :, n, 0] for t in range(w.shape[0]) for n in range(w.shape[1]))
+    by_hand = sum(w[n] * px @ p[no, 0, :, n, 0] for n in range(len(w)))
     assert results["audit"]["callback"][("A", "none")] == pytest.approx(by_hand)
 
 
@@ -64,7 +64,8 @@ def test_every_spec_row_is_reported(rewards):
     assert set(results["outputs"]) == {
         "days_to_fill", "p_no_hire", "vacant_days_per_hire", "quits", "firings", "refills",
         "ramp_loss", "hires_with_record_true", "hires_with_record_flagged", "group_gap_good",
-        "legal_exposure_per_1000", "wrongful_per_1000", "interview_hours_per_hire", "value_of_asking"}
+        "legal_exposure_per_1000", "wrongful_per_1000", "interview_hours_per_hire", "value_of_asking",
+        "long_run_per_year"}                                            # Change #23
     assert set(results["calibration"]) == (
         {f"offer_share_{l}" for l in LEVELS} | {f"start_ratio_{l}" for l in LEVELS}
         | {"start_rate_no_record", "hires_with_record", "applicants_per_hire", "applicant_to_interview",
@@ -94,9 +95,16 @@ def test_lean_results_match_the_full_ones(rewards):
 
 def test_j_eval_comes_from_the_books(rewards):
     results = outcomes.regime_results(rewards, "R1")
-    evaluation = solver.solve(rewards, "R1", solver.make_view(1.0, False), None,
-                              policy=results["plan"]["policy"], horizon=config.WINDOW_DAYS)
-    assert results["J_eval"] == pytest.approx(evaluation["J"], rel=1e-9)
+    assert results["J_eval"] == pytest.approx(solver.first_year(rewards, "R1", results["plan"]["policy"]), rel=1e-9)
+
+
+def test_long_run_surplus_is_reported_beside_the_first_year(rewards):
+    """SPEC.md Change #23: 365 g of the employer's policy under the truth."""
+    results = outcomes.regime_results(rewards, "R1")
+    _, evaluation = solver.solve_employer(rewards, "R1")
+    assert results["outputs"]["long_run_per_year"] == pytest.approx(evaluation["per_year"], rel=1e-12)
+    tables = outcomes.sector_tables("Retail trade")["outputs"]
+    assert "long_run_per_year" in tables.index and "long_run_delay_cost_days" in tables.index
 
 
 def test_without_penalties_nobody_is_rescinded_for_a_record(rewards):

@@ -46,9 +46,11 @@ def audit(policy, arrivals_by_tn):
     Callback = P(INTERVIEW) at the applied stage: directly, or after asking where the
     regime allows it. Answers are truthful (h = 1, SPEC.md Change #20).
     """
-    p = policy["applied"]                                  # [t, u, g, x, n, action]
+    p = policy["applied"]                                  # [t, u, g, x, n, action], or no t (long run)
     total = arrivals_by_tn.sum()
     weights = arrivals_by_tn / total if total > 0 else arrivals_by_tn
+    if p.ndim == solver.STATIONARY_NDIM["applied"]:        # the same policy every day: weight by n only
+        p, weights = p[None], weights.sum(axis=0, keepdims=True)
     px = flows.truth_tables()["resume"]
     callback = {}
     for g_i, g in enumerate(solver.GROUPS):
@@ -72,12 +74,13 @@ def value_of_asking(plan, benchmark, flow):
     true value (benchmark). None where the flows never reach the stage not-asked."""
     result = {}
     for stage in solver.STAGES:
-        weight = flow["not_asked"][stage]
+        weight = flow["not_asked"][stage]                     # [t, ...]
         total = weight.sum()
-        result[stage] = {
-            name: (float((weight * (run["ask_value"][stage] - run["no_ask_value"][stage])).sum() / total)
-                   if total > 0 else None)
-            for name, run in [("employer", plan), ("true", benchmark)]}
+        result[stage] = {}
+        for name, run in [("employer", plan), ("true", benchmark)]:
+            gain = run["ask_value"][stage] - run["no_ask_value"][stage]
+            w = weight.sum(axis=0) if gain.ndim == weight.ndim - 1 else weight      # long run: no t
+            result[stage][name] = float((w * gain).sum() / total) if total > 0 else None
     return result
 
 
@@ -89,16 +92,16 @@ def regime_results(rewards, regime, lean=False):
     lean: skip the benchmark, the first-fill pass, and the value of asking (calibration's
     fast path); days to fill, P(no hire), refills, and value of asking are then NaN / None.
     """
-    horizon = config.WINDOW_DAYS
-    plan = solver.solve(rewards, regime, solver.make_view(config.BIAS_KAPPA, planning=True),
-                        config.LOGIT_SCALE, horizon=horizon, screen_tau=config.SCREEN_LOGIT_SCALE)
+    horizon = config.WINDOW_DAYS                     # outputs count the first year of a new opening
+    plan = solver.solve_long_run(rewards, regime, solver.make_view(config.BIAS_KAPPA, planning=True),
+                                 config.LOGIT_SCALE, screen_tau=config.SCREEN_LOGIT_SCALE)   # Change #23
     flow = flows.run(rewards, regime, plan["policy"], horizon)
     the_audit = audit(plan["policy"], flow["arrivals_by_tn"])
-    benchmark = first = None
+    benchmark = first = evaluation = None
     if not lean:
-        benchmark = solver.solve(rewards, regime, solver.make_view(1.0, planning=False),
-                                 config.BENCHMARK_LOGIT_SCALE, horizon=horizon,
-                                 screen_tau=config.BENCHMARK_LOGIT_SCALE)
+        evaluation = solver.solve_long_run(rewards, regime, solver.make_view(1.0, planning=False), None,
+                                           policy=plan["policy"])
+        benchmark = solver.solve_benchmark(rewards, regime)
         first = flows.run(rewards, regime, plan["policy"], horizon, first_fill=True)
 
     hires = flow["hires"].sum()
@@ -110,6 +113,7 @@ def regime_results(rewards, regime, lean=False):
     offers_good = flow["offers"][:, GOOD] / np.where(flow["arrivals"][:, GOOD] > 0, flow["arrivals"][:, GOOD], np.nan)
 
     outputs = {
+        "long_run_per_year": evaluation["per_year"] if evaluation is not None else float("nan"),
         "days_to_fill": days_to_fill,
         "p_no_hire": 1 - p_hire,
         "vacant_days_per_hire": ratio(flow["vacant_days"], hires),
@@ -181,9 +185,12 @@ def sector_tables(name):
     output_rows = {}
     for regime, res in by_regime.items():
         out = res["outputs"]
+        long_run = base["outputs"]["long_run_per_year"] - out["long_run_per_year"]
         rows = {"J_eval": res["J_eval"],
                 "delay_cost_days": base["J_eval"] - res["J_eval"],
-                "delay_cost_dollars": (base["J_eval"] - res["J_eval"]) * rewards["s"]}
+                "delay_cost_dollars": (base["J_eval"] - res["J_eval"]) * rewards["s"],
+                "long_run_delay_cost_days": long_run,
+                "long_run_delay_cost_dollars": long_run * rewards["s"]}
         for key, value in out.items():
             if key in ("hires_with_record_true", "hires_with_record_flagged"):
                 rows.update({f"{key}_{r}": v for r, v in value.items()})

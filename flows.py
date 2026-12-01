@@ -4,7 +4,8 @@ and value of asking", "The flow calculation").
 One opening over the window: start with probability 1 on an empty job with
 `horizon` days left and move forward one day at a time (t = horizon, ..., 1).
 The policy is the employer's planning policy, so kappa, pi_r, beta_B, and tau
-shape it; everything else uses the truth. Hidden record r and quality q travel
+shape it: a long-run policy, the same every day (SPEC.md, Change #23), or a days-left one.
+Everything else uses the truth. Hidden record r and quality q travel
 with the flow:
 
     applied      [t, u, g, x, n, r, q]    n = applications left in today's pile
@@ -112,7 +113,7 @@ def run(rewards, regime, policy, horizon=None, first_fill=False):
         # Offered (accepted, check done): HIRE, RESCIND, ASK
         out["checked"] += np.einsum("ugxyzrq->z", offered[t])
         out["not_asked"]["offered"][t] = offered[t, 0].sum(axis=(-2, -1))
-        hire, rescind = split(offered[t], policy["offered"][t], tab["answer"])
+        hire, rescind = split(offered[t], solver.policy_at(policy, "offered", t), tab["answer"])
         out["hires"] += np.einsum("ugxyzrq->grz", hire)
         if first_fill:
             out["hire_t"][t] += hire.sum()
@@ -123,7 +124,7 @@ def run(rewards, regime, policy, horizon=None, first_fill=False):
 
         # Interviewed: OFFER, REJECT, ASK
         out["not_asked"]["interviewed"][t] = interviewed[t, 0].sum(axis=(-2, -1))
-        offer, reject = split(interviewed[t], policy["interviewed"][t], tab["answer"])
+        offer, reject = split(interviewed[t], solver.policy_at(policy, "interviewed", t), tab["answer"])
         made = offer.sum()
         out["offers"] += offer.sum(axis=(0, 2, 3, 4))
         out["accepted"] += a * made
@@ -145,10 +146,11 @@ def run(rewards, regime, policy, horizon=None, first_fill=False):
             read_next(t, size - 1, empty[t] * pile_p[size])
 
         # Applied, from the most applications left down to none: INTERVIEW, REJECT, ASK
+        applied_policy = solver.policy_at(policy, "applied", t)
         for n in range(n_pile - 1, -1, -1):
             mass = applied[t][:, :, :, n]                       # [u, g, x, r, q], a view
             out["not_asked"]["applied"][t][..., n] = mass[0].sum(axis=(-2, -1))
-            interview, reject = split(mass, policy["applied"][t][..., n, :], tab["answer"])
+            interview, reject = split(mass, applied_policy[..., n, :], tab["answer"])
             out["interviews"] += interview.sum(axis=(0, 2, 3))
             out["vacant_days"] += interview.sum() * min(t_int, t)
             if t - t_int >= 1:
