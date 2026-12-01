@@ -1,0 +1,100 @@
+# Calibration, in plain English
+
+*A plain-language companion to SPEC.md: Changes #17–#20 and Section 4, "How the calibration runs." Written Nov 30, 2026.*
+
+## The big picture
+
+Right now the model's employer is a guess. We made up its settings: how much it dislikes hiring people with records, how biased it is, and so on. Calibration means turning those dials until the model's employer behaves like real employers did in the studies. Once it does, we can trust what it says about the laws.
+
+## Change 1: applications come in piles
+
+Before, one applicant showed up every two days. If the employer turned someone down, it sat with an empty job for two days waiting for the next one. So it said yes to almost everyone, interviewing about half its applicants. Real employers interview more like 2 out of 100.
+
+Now, every day the job is open, a pile of applications is waiting. Each sector has its own average pile size. The employer reads them one by one: interview this person, or toss it and grab the next. Tossing costs nothing while there's still paper in the pile. Only when the pile runs out does it wait a day for tomorrow's. That's how real screening works, and it lets the employer be picky.
+
+One simplification: applications that come in while the employer is busy interviewing someone don't pile up for later. When the job opens back up, there's just one day's worth waiting. So the pile size we fit is an "effective" size, a bit smaller than reality.
+
+## Change 2: two kinds of randomness
+
+Real decisions are a bit random. Two employers looking at the same applicant don't always agree. The model has a setting for how random choices are.
+
+The problem was that one setting can't fit everything:
+
+- **Kept small, it makes screening too strict.** A person with a felony almost never gets a callback, while in Agan & Starr's study they got callbacks fairly often (people without records got 63% more).
+- **Made big enough to fix that, it makes later decisions too random.** The employer starts pulling offers from clean applicants for no reason.
+
+So now there are two settings:
+
+- **A big one for skimming resumes,** which really is quick and noisy.
+- **A small one for offers and hiring,** which are careful decisions.
+
+## Change 3: everybody tells the truth
+
+Before, the model assumed 20% of people with records lie when asked. That made the employer distrust a group B applicant's "no," which created a fake 45% race gap in the Agan & Starr audit. We decided not to model lying at all: everyone answers the record question truthfully, everywhere in the model. It's simpler, and it matches Agan & Starr's experiment.
+
+One consequence to know: once the employer has asked, it knows the record exactly, so the background check adds nothing to its decision. The check still costs money and days, but a false alarm never costs a clean applicant the job, so wrongful screen-outs come out as zero. Switching lying back on later is one number in the settings.
+
+## How the calibration works
+
+Each sector (retail, food, health care) gets its own settings, but they're all fitted to the same published numbers. Each setting gets matched to the one number it affects most:
+
+- **How many applications come in per day:** matched to how many applicants it takes to make one hire. CareerPlug's 2024 data says 153 in retail, 166 in food and 139 in health care.
+- **How much a resume tells you:** matched to the share of applicants who get an interview. That's 1.7% in retail, 2.4% in food and 2.7% in health care. These two are fitted together because they push on the same numbers.
+- **How often people accept offers:** matched to Weiss finding that 54.2% of people with no record actually started work.
+- **How likely people with each kind of record are to apply:** matched to the share of offers that went to people with records (1.9%, 4.2% and 0.6%).
+- **How much the employer dislikes each kind of record:** matched to how much less often record holders started work than everyone else (83%, 86% and 74% as often).
+- **How random resume screening is:** matched to the +63% callback boost for having no felony.
+- **The group penalty:** matched to Agan & Starr's 7% race gap when employers could ask on the application.
+- **The bias:** matched to the 43% race gap after the law stopped them asking.
+- **The interview wait:** matched in whole days to each sector's JOLTS time to fill (30, 33 and 59 days).
+
+A few things stay fixed and don't get fitted:
+
+- the offer wait (3 days);
+- the randomness for later decisions;
+- how often people admit records outside the audit;
+- the false-alarm rate on background checks;
+- everything else that comes straight from data.
+
+## How it finds the values
+
+It's like tuning a guitar. Tighten one string until it's in tune, move to the next, then come back around. Tuning one string nudges the others a little, so you keep cycling until everything is in tune, or give up after 10 rounds.
+
+Each setting is searched by "too high? go lower; too low? go higher," halving the range each time. Each setting has sensible limits, so a record penalty can't go over 300 days. Close enough counts as hit, like being within 1% of the target.
+
+If a number can't be hit even at a setting's limit, the setting stays at the limit and the miss gets reported clearly. We never quietly trade one target off against another.
+
+One honest flag: the bias might come out below 1. That would mean employers underestimate group B's records, which contradicts Agan & Starr's finding that employers wildly overestimate them. If that happens, it gets reported instead of forced.
+
+## Speed and where results go
+
+- **Speed:** each sector takes about 20 minutes, and the three run at the same time.
+- **Results file:** everything gets saved in `results/calibration.json`, with the fitted values, what each target hit, any misses and the date. It also records the settings it was fitted with, so if someone changes the inputs later, it'll say the fit is out of date.
+- **Readable summary:** each run adds a summary to `results/calibration_runs.txt`.
+- **Outcome report:** it uses each sector's fitted values. The solver's own log keeps the old placeholder values, but the outcome report already shows the delay costs, so nothing is lost.
+
+## Checks afterward
+
+After fitting, we compare the model against numbers it wasn't fitted to:
+
+- **CareerPlug's interview-to-hire rate.**
+- **Agan & Starr's 14.7% callback rate.** We expect to miss this one, since their fake applicants were all strong candidates while CareerPlug counts every random application.
+- **The 5.4% of hires who have a record.**
+- **Doleac & Hansen's drop in group B employment** after the law (−5.1%, or −7.4% in the Northeast).
+- **The employer's belief about group B's records,** against Agan & Starr's 87%.
+- **SHRM's 39-day time to fill.**
+- **Weiss's tiny change in offers to record holders** when the box was removed.
+
+These are the real test. Hitting the targets we tuned to proves nothing on its own.
+
+## Tests
+
+- **A "can it find its way back" test.** Pick some settings, see what numbers they produce, hand those numbers to the calibration and check it finds the original settings.
+- **A test that impossible targets get reported.**
+- **Direction checks for every setting.** Turning up the record penalty has to lower the start ratio, and so on.
+
+## Caveats
+
+- **CareerPlug is one company's data:** small businesses, one year.
+- **Its restaurant numbers disagree with each other in two places in the report.** The summary table is used, because its numbers add up.
+- **The pile simplification** described above.
