@@ -40,34 +40,39 @@ def applicant_batches(rng, size=100_000):
 
 
 def simulate_openings(rewards, policy, n_openings, horizon, rng):
-    """Walk n_openings openings through the policy, one applicant at a time, using each
-    applicant's own potential observations. Returns the mean and standard error per
-    opening of everything flows.run counts that the outputs use: books (total surplus),
-    hires, interviews, rescinds, wrongful rescinds, rejections after a "yes", quits,
-    firings, whether and when the first hire happens, and checks and hires by check result."""
+    """Walk n_openings openings through the policy, one application at a time, using each
+    applicant's own potential observations. Each restart finds a fresh pile of
+    min(Poisson(lambda), N_max) applications, read in turn at no time cost; an empty pile is
+    a vacant day, then tomorrow's pile (SPEC.md, Change #17). Returns the mean and standard
+    error per opening of everything flows.run counts that the outputs use."""
     choose = lambda p: min(int(np.searchsorted(np.cumsum(p), rng.random())), len(p) - 1)
-    t_int, t_off, t_new = config.DAYS_TO_INTERVIEW, config.DAYS_TO_OFFER, config.DAYS_TO_NEXT_APPLICANT
+    t_int, t_off = config.DAYS_TO_INTERVIEW, config.DAYS_TO_OFFER
     d = t_off + config.DAYS_FOR_CHECK
     K = reward.TENURE_STATES - 1
+    n_max = len(reward.pile_probs(rewards["applicants_per_day"])) - 1
     yes, none, clean = solver.ANSWER_STATES.index("yes"), config.RECORD_LEVELS.index("none"), 0
     days = np.arange(horizon + 1)
     earned = np.array([np.concatenate([[0.0], np.cumsum(rewards["surplus"][q, np.minimum(days[1:] - 1, K)])])
                        for q in range(len(reward.QUALITIES))])        # earned[q, n]: first n days on the job
     people = applicant_batches(rng)
-    keys = ["books", "hires", "interviews", "rescinds", "wrongful", "rejects_after_yes", "quits", "fires",
-            "first_hire", "first_hire_days"] + [f"{k}_{z}" for k in ("checked", "hires_by_check")
-                                                for z in range(len(beliefs.CHECK_RESULTS))]
+    keys = ["books", "applications", "hires", "interviews", "rescinds", "wrongful", "rejects_after_yes",
+            "quits", "fires", "first_hire", "first_hire_days"] + [
+        f"{k}_{z}" for k in ("checked", "hires_by_check") for z in range(len(beliefs.CHECK_RESULTS))]
     totals = {k: np.zeros(n_openings) for k in keys}
     for i in range(n_openings):
         t, value, vacant = horizon, 0.0, 0.0
-        while True:                                                     # t = days left on an empty job
-            vacant += min(t_new, t)
-            t -= t_new
-            if t < 1:
-                break
-            a, u, stage = next(people), 0, "applied"
+        left = None                                     # None: the job needs a fresh pile today
+        while t >= 1:
+            if left is None:
+                left = min(rng.poisson(rewards["applicants_per_day"]), n_max) - 1
+            if left < 0:                                # empty pile: a vacant day
+                vacant += min(1, t)
+                t, left = t - 1, None
+                continue
+            a, u, stage, restart = next(people), 0, "applied", True
+            totals["applications"][i] += 1
             while True:
-                idx = {"applied": (u, a["g"], a["x"]),
+                idx = {"applied": (u, a["g"], a["x"], left),
                        "interviewed": (u, a["g"], a["x"], a["y"]),
                        "offered": (u, a["g"], a["x"], a["y"], a["z"])}[stage]
                 action = choose(policy[stage][t][idx])
@@ -80,6 +85,9 @@ def simulate_openings(rewards, policy, n_openings, horizon, rng):
                         totals["wrongful"][i] += a["r"] == none and a["z"] != clean
                     else:
                         totals["rejects_after_yes"][i] += u == yes
+                    if stage == "applied":                              # next application, same day
+                        left -= 1
+                        restart = False
                     break
                 if stage == "applied":                                  # INTERVIEW
                     totals["interviews"][i] += 1
@@ -112,8 +120,8 @@ def simulate_openings(rewards, policy, n_openings, horizon, rng):
                     break
                 if t < 1:
                     break
-            if t < 1:
-                break
+            if restart:
+                left = None
         totals["books"][i] = value + rewards["vacancy"] * vacant
     return {k: {"mean": v.mean(), "se": v.std(ddof=1) / np.sqrt(n_openings)} for k, v in totals.items()}
 
@@ -136,6 +144,15 @@ def test_books_balance_when_vacant_days_count(rewards, regime):
     plan = solver.solve(covered, regime, solver.make_view(1.0, True), 0.1)
     evaluation = solver.solve(covered, regime, solver.make_view(1.0, False), None, policy=plan["policy"])
     assert flows.books(flows.run(covered, regime, plan["policy"]), covered) == pytest.approx(evaluation["J"], rel=1e-9)
+
+@pytest.mark.parametrize("lam", [0.2, 10.0, 40.0])
+def test_books_balance_for_any_pile_size(rewards, lam):
+    """SPEC.md Change #17: from a pile that is usually empty to one of about 80 applications."""
+    rw = dict(rewards, applicants_per_day=lam, vacancy=0.3)
+    plan = solver.solve(rw, "R1", solver.make_view(1.0, True), 0.1, horizon=60, screen_tau=1.0)
+    ev = solver.solve(rw, "R1", solver.make_view(1.0, False), None, policy=plan["policy"], horizon=60)
+    assert flows.books(flows.run(rw, "R1", plan["policy"], 60), rw) == pytest.approx(ev["J"], rel=1e-9)
+
 
 def test_books_balance_for_a_biased_penalized_employer(rewards, monkeypatch):
     monkeypatch.setattr(config, "BIAS_KAPPA", 2.0)
@@ -182,14 +199,15 @@ def test_simulation_agrees_with_flows(rewards, monkeypatch, regime):
     after a "yes" happen; R2 asks after the offer."""
     for level in ["minor_misd", "serious_misd", "felony"]:
         monkeypatch.setitem(config.RECORD_PENALTY, level, 20.0)
-    covered = dict(rewards, vacancy=0.3)
+    covered = dict(rewards, vacancy=0.3, applicants_per_day=3.0)
     horizon, n = 120, 20_000
-    plan = solver.solve(covered, regime, solver.make_view(1.0, True), config.LOGIT_SCALE)
+    plan = solver.solve(covered, regime, solver.make_view(1.0, True), config.LOGIT_SCALE, screen_tau=1.0)
     flow = flows.run(covered, regime, plan["policy"], horizon)
     first = flows.run(covered, regime, plan["policy"], horizon, first_fill=True)
     sim = simulate_openings(covered, plan["policy"], n, horizon, np.random.default_rng(7))
     hires_by_check = flow["hires"].sum(axis=(0, 1))
-    exact = {"books": flows.books(flow, covered), "hires": flow["hires"].sum(),
+    exact = {"books": flows.books(flow, covered), "applications": flow["arrivals"].sum(),
+             "hires": flow["hires"].sum(),
              "interviews": flow["interviews"].sum(), "rescinds": flow["rescinds"].sum(),
              "wrongful": flow["rescinds"][0, 1:].sum(), "rejects_after_yes": flow["rejects_after_yes"],
              "quits": flow["quits"], "fires": flow["fires"], "first_hire": first["hire_t"].sum(),

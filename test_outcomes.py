@@ -40,9 +40,9 @@ def test_audit_callback_matches_policy_by_hand(rewards):
     """R1: no ASK at application, so the callback is P(INTERVIEW | not asked)."""
     results = outcomes.regime_results(rewards, "R1")
     p = results["plan"]["policy"]["applied"]
-    w = results["flow"]["arrivals_by_t"] / results["flow"]["arrivals_by_t"].sum()
+    w = results["flow"]["arrivals_by_tn"] / results["flow"]["arrivals_by_tn"].sum()
     px = flows.truth_tables()["resume"]
-    by_hand = sum(w[t] * px @ p[t, 0, 1, :, 0] for t in range(len(w)))
+    by_hand = sum(w[t, n] * px @ p[t, 0, 1, :, n, 0] for t in range(w.shape[0]) for n in range(w.shape[1]))
     assert results["audit"]["callback"][("B", "felony")] == pytest.approx(by_hand)
 
 
@@ -50,10 +50,10 @@ def test_audit_under_r0_uses_the_truthful_answer(rewards):
     """R0: the employer asks on the application; a clean applicant answers "no"."""
     results = outcomes.regime_results(rewards, "R0")
     p = results["plan"]["policy"]["applied"]
-    w = results["flow"]["arrivals_by_t"] / results["flow"]["arrivals_by_t"].sum()
+    w = results["flow"]["arrivals_by_tn"] / results["flow"]["arrivals_by_tn"].sum()
     px = flows.truth_tables()["resume"]
     no = solver.ANSWER_STATES.index("no")
-    by_hand = sum(w[t] * px @ p[t, no, 0, :, 0] for t in range(len(w)))
+    by_hand = sum(w[t, n] * px @ p[t, no, 0, :, n, 0] for t in range(w.shape[0]) for n in range(w.shape[1]))
     assert results["audit"]["callback"][("A", "none")] == pytest.approx(by_hand)
 
 
@@ -67,7 +67,8 @@ def test_every_spec_row_is_reported(rewards):
         "legal_exposure_per_1000", "wrongful_per_1000", "interview_hours_per_hire", "value_of_asking"}
     assert set(results["calibration"]) == (
         {f"offer_share_{l}" for l in LEVELS} | {f"start_ratio_{l}" for l in LEVELS}
-        | {"start_rate_no_record", "hires_with_record", "callback_rate", "race_gap", "record_effect",
+        | {"start_rate_no_record", "hires_with_record", "applicants_per_hire", "applicant_to_interview",
+           "interview_to_hire", "race_gap", "record_effect",
            "days_to_fill", "vacant_days_per_hire", "group_b_hires", "employer_belief_b"})
 
 
@@ -77,6 +78,19 @@ def test_hires_with_a_record_by_check_result_at_each_level(rewards):
     flagged = results["outputs"]["hires_with_record_flagged"]
     assert set(flagged) == set(LEVELS)
     assert sum(flagged.values()) == pytest.approx(results["calibration"]["hires_with_record"])
+
+def test_funnel_numbers_multiply_out(rewards):
+    """SPEC.md Change #19: applicants per hire = 1 / (applicant -> interview x interview -> hire)."""
+    c = outcomes.regime_results(rewards, "R1")["calibration"]
+    assert c["applicants_per_hire"] == pytest.approx(1 / (c["applicant_to_interview"] * c["interview_to_hire"]))
+
+
+def test_lean_results_match_the_full_ones(rewards):
+    full = outcomes.regime_results(rewards, "R2")["calibration"]
+    lean = outcomes.regime_results(rewards, "R2", lean=True)["calibration"]
+    for key in ["start_ratio_felony", "offer_share_felony", "applicants_per_hire", "race_gap"]:
+        assert lean[key] == pytest.approx(full[key])
+
 
 def test_j_eval_comes_from_the_books(rewards):
     results = outcomes.regime_results(rewards, "R1")

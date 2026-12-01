@@ -7,14 +7,15 @@ The policy is the employer's planning policy, so kappa, pi_r, beta_B, and tau
 shape it; everything else uses the truth. Hidden record r and quality q travel
 with the flow:
 
-    applied      [t, u, g, x, r, q]
+    applied      [t, u, g, x, n, r, q]    n = applications left in today's pile
     interviewed  [t, u, g, x, y, r, q]
     offered      [t, u, g, x, y, z, r, q]
     employed     [t, q, r, k]          k = 0, ..., K (index K = fully ramped)
     empty        [t]
 
-Within one t: applied, interviewed, offered (not-asked states split by ASK
-first), then the empty job, then the employed. Arrows that land at t <= 0 have
+Within one t: offered, interviewed (not-asked states split by ASK first), then
+the empty job opens today's pile, then the applied stage from the most
+applications left down to none, then the employed (SPEC.md, Change #17). Arrows that land at t <= 0 have
 left the window. Every count is an expectation per opening.
 """
 
@@ -60,15 +61,16 @@ def run(rewards, regime, policy, horizon=None, first_fill=False):
     """The flows of one opening. With first_fill, HIRE ends the flow (for days to fill).
 
     regime is not used by the arithmetic (the law already shaped the policy); it is
-    kept so callers name the run they push through.
+    kept so callers name the run they push through. horizon None: config.WINDOW_DAYS.
     """
     horizon = config.WINDOW_DAYS if horizon is None else horizon
     tab = truth_tables()
+    pile_p = reward.pile_probs(rewards["applicants_per_day"])        # P(N), N = 0, ..., N_max
     n_u, n_g, n_x = len(solver.ANSWER_STATES), len(solver.GROUPS), len(beliefs.RESUME_GROUPS)
-    n_y, n_z = len(beliefs.SCORES), len(beliefs.CHECK_RESULTS)
+    n_y, n_z, n_pile = len(beliefs.SCORES), len(beliefs.CHECK_RESULTS), len(pile_p) - 1
     n_r, n_q, n_k = len(config.RECORD_LEVELS), len(reward.QUALITIES), reward.TENURE_STATES
     H = horizon
-    applied = np.zeros((H + 1, n_u, n_g, n_x, n_r, n_q))
+    applied = np.zeros((H + 1, n_u, n_g, n_x, n_pile, n_r, n_q))
     interviewed = np.zeros((H + 1, n_u, n_g, n_x, n_y, n_r, n_q))
     offered = np.zeros((H + 1, n_u, n_g, n_x, n_y, n_z, n_r, n_q))
     employed = np.zeros((H + 1, n_q, n_r, n_k))
@@ -76,33 +78,48 @@ def run(rewards, regime, policy, horizon=None, first_fill=False):
     empty[H] = 1.0
 
     out = {
-        "arrivals_by_t": np.zeros(H + 1), "arrivals": np.zeros((n_g, n_q)),
+        "arrivals_by_tn": np.zeros((H + 1, n_pile)), "arrivals": np.zeros((n_g, n_q)),
         "interviews": np.zeros((n_g, n_q)), "offers": np.zeros((n_g, n_q)), "accepted": 0.0,
         "checked": np.zeros(n_z), "hires": np.zeros((n_g, n_r, n_z)), "rescinds": np.zeros((n_r, n_z)),
         "rejects_after_yes": 0.0, "quits": 0.0, "fires": 0.0, "surplus": 0.0, "ramp_loss": 0.0,
         "vacant_days": 0.0, "employed_days": 0.0, "hire_t": np.zeros(H + 1), "left_window": 0.0,
-        "not_asked": {"applied": np.zeros((H + 1, n_g, n_x)),
+        "not_asked": {"applied": np.zeros((H + 1, n_g, n_x, n_pile)),
                       "interviewed": np.zeros((H + 1, n_g, n_x, n_y)),
                       "offered": np.zeros((H + 1, n_g, n_x, n_y, n_z))},
     }
     a = config.OFFER_ACCEPT_RATE
-    t_int, t_off, t_new = config.DAYS_TO_INTERVIEW, config.DAYS_TO_OFFER, config.DAYS_TO_NEXT_APPLICANT
+    t_int, t_off = config.DAYS_TO_INTERVIEW, config.DAYS_TO_OFFER
     d = t_off + config.DAYS_FOR_CHECK
     surplus, sep, quit = rewards["surplus"], rewards["separation"], rewards["quit"]
     ramp_loss = surplus[:, -1:] - surplus                       # [q, k]: lost vs. fully ramped
+    arrival_gq = tab["arrival"].sum(axis=(1, 2))                # [g, q]
+
+    def wait_a_day(t, mass):
+        """No application left today: one vacant day, then a fresh pile tomorrow."""
+        out["vacant_days"] += mass * min(1, t)
+        if t - 1 >= 1:
+            empty[t - 1] += mass
+        else:
+            out["left_window"] += mass
+
+    def read_next(t, n, mass):
+        """The next application is read at t with n left in the pile."""
+        applied[t, 0, :, :, n] += mass * tab["arrival"]
+        out["arrivals_by_tn"][t, n] += mass
+        out["arrivals"] += mass * arrival_gq
 
     for t in range(H, 0, -1):
-        # Applied: INTERVIEW, REJECT, ASK
-        out["not_asked"]["applied"][t] = applied[t, 0].sum(axis=(-2, -1))
-        interview, reject = split(applied[t], policy["applied"][t], tab["answer"])
-        out["interviews"] += interview.sum(axis=(0, 2, 3))
-        out["vacant_days"] += interview.sum() * min(t_int, t)
-        if t - t_int >= 1:
-            interviewed[t - t_int] += np.einsum("ugxrq,yq->ugxyrq", interview, tab["score"])
+        # Offered (accepted, check done): HIRE, RESCIND, ASK
+        out["checked"] += np.einsum("ugxyzrq->z", offered[t])
+        out["not_asked"]["offered"][t] = offered[t, 0].sum(axis=(-2, -1))
+        hire, rescind = split(offered[t], policy["offered"][t], tab["answer"])
+        out["hires"] += np.einsum("ugxyzrq->grz", hire)
+        if first_fill:
+            out["hire_t"][t] += hire.sum()
         else:
-            out["left_window"] += interview.sum()
-        empty[t] += reject.sum()
-        out["rejects_after_yes"] += reject[YES].sum()
+            employed[t, :, :, 0] += np.einsum("ugxyzrq->qr", hire)
+        out["rescinds"] += np.einsum("ugxyzrq->rz", rescind)
+        empty[t] += rescind.sum()
 
         # Interviewed: OFFER, REJECT, ASK
         out["not_asked"]["interviewed"][t] = interviewed[t, 0].sum(axis=(-2, -1))
@@ -122,26 +139,27 @@ def run(rewards, regime, policy, horizon=None, first_fill=False):
         empty[t] += reject.sum()
         out["rejects_after_yes"] += reject[YES].sum()
 
-        # Offered (accepted, check done): HIRE, RESCIND, ASK
-        out["checked"] += np.einsum("ugxyzrq->z", offered[t])
-        out["not_asked"]["offered"][t] = offered[t, 0].sum(axis=(-2, -1))
-        hire, rescind = split(offered[t], policy["offered"][t], tab["answer"])
-        out["hires"] += np.einsum("ugxyzrq->grz", hire)
-        if first_fill:
-            out["hire_t"][t] += hire.sum()
-        else:
-            employed[t, :, :, 0] += np.einsum("ugxyzrq->qr", hire)
-        out["rescinds"] += np.einsum("ugxyzrq->rz", rescind)
-        empty[t] += rescind.sum()
+        # Empty job: today's fresh pile of N ~ Poisson(lambda) applications (SPEC.md, Change #17)
+        wait_a_day(t, empty[t] * pile_p[0])
+        for size in range(1, n_pile + 1):
+            read_next(t, size - 1, empty[t] * pile_p[size])
 
-        # Empty job: t_new vacant days, then the next applicant arrives
-        out["vacant_days"] += empty[t] * min(t_new, t)
-        if t - t_new >= 1:
-            applied[t - t_new, 0] += empty[t] * tab["arrival"]
-            out["arrivals_by_t"][t - t_new] += empty[t]
-            out["arrivals"] += empty[t] * tab["arrival"].sum(axis=(1, 2))
-        else:
-            out["left_window"] += empty[t]
+        # Applied, from the most applications left down to none: INTERVIEW, REJECT, ASK
+        for n in range(n_pile - 1, -1, -1):
+            mass = applied[t][:, :, :, n]                       # [u, g, x, r, q], a view
+            out["not_asked"]["applied"][t][..., n] = mass[0].sum(axis=(-2, -1))
+            interview, reject = split(mass, policy["applied"][t][..., n, :], tab["answer"])
+            out["interviews"] += interview.sum(axis=(0, 2, 3))
+            out["vacant_days"] += interview.sum() * min(t_int, t)
+            if t - t_int >= 1:
+                interviewed[t - t_int] += np.einsum("ugxrq,yq->ugxyrq", interview, tab["score"])
+            else:
+                out["left_window"] += interview.sum()
+            out["rejects_after_yes"] += reject[YES].sum()
+            if n >= 1:
+                read_next(t, n - 1, reject.sum())
+            else:
+                wait_a_day(t, reject.sum())
 
         # Employed (including today's hires): earn, then stay or leave
         m = employed[t]
