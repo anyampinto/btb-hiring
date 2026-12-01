@@ -48,7 +48,7 @@ def simulate_openings(rewards, policy, n_openings, horizon, rng):
     choose = lambda p: min(int(np.searchsorted(np.cumsum(p), rng.random())), len(p) - 1)
     t_int, t_off = config.DAYS_TO_INTERVIEW, config.DAYS_TO_OFFER
     d = t_off + config.DAYS_FOR_CHECK
-    K = reward.TENURE_STATES - 1
+    K = reward.tenure_states() - 1
     n_max = len(reward.pile_probs(rewards["applicants_per_day"])) - 1
     yes, none, clean = solver.ANSWER_STATES.index("yes"), config.RECORD_LEVELS.index("none"), 0
     days = np.arange(horizon + 1)

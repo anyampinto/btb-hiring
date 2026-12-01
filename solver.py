@@ -151,7 +151,7 @@ def solve(rewards, regime, view, tau, policy=None, horizon=None, screen_tau=None
     no_ask_value = {stage: np.zeros((horizon + 1,) + shapes[stage][1:]) for stage in STAGES}
     new_opening = np.zeros(horizon + 1)
     pile = np.zeros((horizon + 1, n_pile + 1))                        # W(t, n): n applications unread
-    employed = np.zeros((horizon + 1, len(reward.QUALITIES), len(config.RECORD_LEVELS), reward.TENURE_STATES))
+    employed = np.zeros((horizon + 1, len(reward.QUALITIES), len(config.RECORD_LEVELS), reward.tenure_states()))
 
     a, v = config.OFFER_ACCEPT_RATE, rewards["vacancy"]
     t_int, t_off = config.DAYS_TO_INTERVIEW, config.DAYS_TO_OFFER

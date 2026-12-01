@@ -166,9 +166,13 @@ RAMP_1 = 0.65                  # rho_1, days 1 to RAMP_1_LAST_DAY, range 0.53-0.
 RAMP_2 = 0.79                  # rho_2, days after that through RAMP_LAST_DAY, range 0.65-0.90
 RAMP_1_LAST_DAY = 14           # end of weeks 1-2
 RAMP_LAST_DAY = 84             # K, end of weeks 3-12, range 42-340
+RAMP_SHAPE = "step"            # "step": rho_2 through day K, then 1. "linear": a straight line from rho_2
+                               # (day RAMP_1_LAST_DAY + 1) to 1 (day K + 1), for the K = 340 sensitivity
 
 # Separations. Monthly rates come from data/sector_inputs.csv (JOLTS).
 DAYS_PER_SEPARATION_MONTH = 30           # daily chance = monthly rate / 30
+QUIT_RATE_MONTHLY = None                 # None: each sector's JOLTS quit rate; a number replaces every
+                                         # sector's (the sensitivity's 2.0% and 4.2%; SPEC.md, Change #24)
 QUIT_MULTIPLIER_RECORD = 0.84            # m_quit, any record, range 0.76-0.93
 FIRE_MULTIPLIER = {                      # m_fire,r, Lundquist et al. 2018
     "none": 1.0,

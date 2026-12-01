@@ -21,7 +21,12 @@ import pandas as pd
 import config
 
 QUALITIES = ["good", "bad"]
-TENURE_STATES = config.RAMP_LAST_DAY + 1   # days on the job k = 1, ..., K, then K + 1 = fully ramped
+
+
+def tenure_states():
+    """Days on the job k = 1, ..., K, then K + 1 = fully ramped (read from config at call time,
+    so the sensitivity runs can change K)."""
+    return config.RAMP_LAST_DAY + 1
 
 
 # --- Sector inputs ----------------------------------------------------------------
@@ -38,15 +43,16 @@ def load_sector(name, path=config.SECTOR_OUTPUT_PATH):
 def sector_rewards(sector):
     """Every reward term for one sector, ready for the solver."""
     s = surplus_per_day(sector["w_per_day"], sector["omega"])
+    quit_rate = sector["quit_rate_monthly"] if config.QUIT_RATE_MONTHLY is None else config.QUIT_RATE_MONTHLY
     return {
         "s": s,
         "vacancy": vacancy_value(sector["omega"]),
         "interview_cost": config.INTERVIEW_COST / s,
         "check_cost": config.CHECK_COST / s,
         "surplus": daily_surplus_table(sector["omega"], sector["perf_bad"]),
-        "separation": daily_separation_table(sector["quit_rate_monthly"], sector["fire_rate_monthly"],
+        "separation": daily_separation_table(quit_rate, sector["fire_rate_monthly"],
                                              bad_fire_multiplier(sector["sector"])),
-        "quit": daily_quit_table(sector["quit_rate_monthly"]),
+        "quit": daily_quit_table(quit_rate),
         "applicants_per_day": config.APPLICANTS_PER_DAY[sector["sector"]],
     }
 
@@ -68,6 +74,9 @@ def ramp(k):
     if k <= config.RAMP_1_LAST_DAY:
         return config.RAMP_1
     if k <= config.RAMP_LAST_DAY:
+        if config.RAMP_SHAPE == "linear":
+            k1 = config.RAMP_1_LAST_DAY
+            return config.RAMP_2 + (1 - config.RAMP_2) * (k - k1 - 1) / (config.RAMP_LAST_DAY - k1)
         return config.RAMP_2
     return 1.0
 
@@ -80,7 +89,7 @@ def daily_surplus(quality, k, omega, perf_bad):
 
 def daily_surplus_table(omega, perf_bad):
     """u as an array [quality, k - 1] for k = 1, ..., K + 1."""
-    return np.array([[daily_surplus(q, k, omega, perf_bad) for k in range(1, TENURE_STATES + 1)]
+    return np.array([[daily_surplus(q, k, omega, perf_bad) for k in range(1, tenure_states() + 1)]
                      for q in QUALITIES])
 
 
@@ -146,7 +155,7 @@ def employed_values(new_opening, surplus, separation):
 
     For checks with a known V_new; the solver interleaves the steps instead.
     """
-    values = np.zeros((len(new_opening), len(QUALITIES), len(config.RECORD_LEVELS), TENURE_STATES))
+    values = np.zeros((len(new_opening), len(QUALITIES), len(config.RECORD_LEVELS), tenure_states()))
     for t in range(1, len(new_opening)):
         values[t] = employed_value_step(values[t - 1], new_opening[t - 1], surplus, separation)
     return values
@@ -176,7 +185,7 @@ def ramp_loss_per_hire(omega):
 
 def main():
     """Print the spec's 'daily surplus by days on the job' table for each sector."""
-    first_ramp_day, second_ramp_day, ramped_day = 1, config.RAMP_1_LAST_DAY + 1, TENURE_STATES
+    first_ramp_day, second_ramp_day, ramped_day = 1, config.RAMP_1_LAST_DAY + 1, tenure_states()
     for name in pd.read_csv(config.SECTOR_OUTPUT_PATH)["sector"]:
         sector = load_sector(name)
         r = sector_rewards(sector)

@@ -82,7 +82,7 @@ def test_employed_value_matches_worked_example():
 
 def test_employed_value_adds_refill_value():
     """A constant V_new is worth its value times the chance of leaving."""
-    surplus = np.zeros((2, reward.TENURE_STATES))
+    surplus = np.zeros((2, reward.tenure_states()))
     separation = np.full((2, len(config.RECORD_LEVELS)), 0.01)
     values = reward.employed_values(np.full(101, 10.0), surplus, separation)
     assert values[100, 0, 0, 0] == pytest.approx(10 * (1 - 0.99**100))
@@ -110,3 +110,30 @@ def test_sector_rewards_include_daily_quit_chance():
     np.testing.assert_allclose(r["quit"][:, 0], q)
     np.testing.assert_allclose(r["quit"][:, 3], q * config.QUIT_MULTIPLIER_RECORD)
     assert np.all(r["quit"] <= r["separation"])
+
+
+# --- Sensitivity settings (SPEC.md, "Sensitivity tests", Change #24) ---------------------------
+
+def test_linear_ramp_rises_from_rho_2_to_one(monkeypatch):
+    """K = 340 with a straight line from rho_2 (day 15) to 1 (day K + 1)."""
+    monkeypatch.setattr(config, "RAMP_LAST_DAY", 340)
+    monkeypatch.setattr(config, "RAMP_SHAPE", "linear")
+    k1 = config.RAMP_1_LAST_DAY
+    assert reward.ramp(k1) == config.RAMP_1
+    assert reward.ramp(k1 + 1) == pytest.approx(config.RAMP_2)
+    assert reward.ramp(341) == 1.0
+    rises = np.diff([reward.ramp(k) for k in range(k1 + 1, 342)])
+    assert np.all(rises > 0)
+
+
+def test_tenure_states_follow_the_last_ramp_day(monkeypatch):
+    monkeypatch.setattr(config, "RAMP_LAST_DAY", 42)
+    assert reward.tenure_states() == 43
+    assert reward.daily_surplus_table(0.6, PERF_BAD).shape == (2, 43)
+
+
+def test_quit_override_sets_every_sector(monkeypatch):
+    monkeypatch.setattr(config, "QUIT_RATE_MONTHLY", 0.02)
+    for name in ["Retail trade", "Accommodation and food services"]:
+        r = reward.sector_rewards(reward.load_sector(name))
+        assert r["quit"][0, 0] == pytest.approx(0.02 / config.DAYS_PER_SEPARATION_MONTH)

@@ -69,7 +69,7 @@ def run(rewards, regime, policy, horizon=None, first_fill=False):
     pile_p = reward.pile_probs(rewards["applicants_per_day"])        # P(N), N = 0, ..., N_max
     n_u, n_g, n_x = len(solver.ANSWER_STATES), len(solver.GROUPS), len(beliefs.RESUME_GROUPS)
     n_y, n_z, n_pile = len(beliefs.SCORES), len(beliefs.CHECK_RESULTS), len(pile_p) - 1
-    n_r, n_q, n_k = len(config.RECORD_LEVELS), len(reward.QUALITIES), reward.TENURE_STATES
+    n_r, n_q, n_k = len(config.RECORD_LEVELS), len(reward.QUALITIES), reward.tenure_states()
     H = horizon
     applied = np.zeros((H + 1, n_u, n_g, n_x, n_pile, n_r, n_q))
     interviewed = np.zeros((H + 1, n_u, n_g, n_x, n_y, n_r, n_q))
