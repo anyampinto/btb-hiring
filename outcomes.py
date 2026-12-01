@@ -147,6 +147,16 @@ def regime_results(rewards, regime, lean=False):
             "audit": the_audit, "plan": plan, "benchmark": benchmark, "flow": flow, "first_fill": first}
 
 
+# --- Targets ------------------------------------------------------------------------------
+
+def funnel_targets(name):
+    """The hiring-funnel targets for one sector, for qualified applicants (SPEC.md, Change #22)."""
+    callback = config.QUALIFIED_CALLBACK_RATE
+    to_hire = config.CAREERPLUG[name]["interview_to_hire"]
+    return {"applicants_per_hire": 1 / (callback * to_hire), "applicant_to_interview": callback,
+            "interview_to_hire": to_hire}
+
+
 # --- All regimes for a sector, and the run log --------------------------------------------
 
 def show(value):
@@ -190,7 +200,7 @@ def sector_tables(name):
                             "group_b_hires_change": ratio(res["calibration"]["group_b_hires"], base_b) - 1,
                         }.items()} for regime, res in by_regime.items()}
     calibration = pd.DataFrame(calibration_rows)
-    by_sector = {**{k: {"R1": v} for k, v in config.CAREERPLUG[name].items()},
+    by_sector = {**{k: {"R1": v} for k, v in funnel_targets(name).items()},
                  "vacant_days_per_hire": {"R1": sector["time_to_fill_days"]}}
     targets = {k: {**config.CALIBRATION_TARGETS.get(k, {}), **by_sector.get(k, {})}
                for k in set(config.CALIBRATION_TARGETS) | set(by_sector)}

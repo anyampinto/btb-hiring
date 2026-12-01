@@ -788,7 +788,7 @@ year rather than everyone ever convicted.
 
 | Parameter | Symbol | Value | Range | Source | Status |
 |---|---|---|---|---|---|
-| Strength of the resume signal | d_x | Tuned by sector; **0.31 until calibrated** (half of d) **[Change #4]** | 0 to d | Matches each sector's applicant → interview rate (CareerPlug 2025: retail 1.7%, restaurant and food service 2.4%, health care 2.7%) **[Change #19]**. Fitting needs the solved policy | Calibrated |
+| Strength of the resume signal | d_x | Tuned by sector; **0.31 until calibrated** (half of d) **[Change #4]** | 0 to d | Matches Agan and Starr's callback rate, 14.7% in NJ: the model's applicants are qualified applications **[Change #22]**. Fitting needs the solved policy | Calibrated |
 | Number of resume groups | — | 20 **[Change #11]** | fixed | Equal-sized groups of applicants, 5% each, so rates move smoothly | Design |
 | Interview validity | ρ | 0.30 | 0.19–0.42 | Sackett et al. 2022: unstructured 0.19, structured 0.42 | Proxy |
 | Score separation, good vs. bad | d | 0.63 | 0.39–0.93 | From ρ with the formula below | Derived |
@@ -801,7 +801,7 @@ $$d = \frac{2\rho}{\sqrt{1 - \rho^2}}$$
 |---|---|---|---|---|---|
 | Days from application to interview | t_int | Tuned by sector, whole days; **7 until calibrated** | 3–14 | Matches each sector's JOLTS time to fill (vacant days per hire: 30, 33, 59 days) **[Change #19]**. SHRM's 39-day first fill is a check | Calibrated |
 | Days from interview to offer | t_off | 3 (fixed) **[Change #19]** | 1–7 | t_int and t_off both only add waiting time, so the time-to-fill targets cannot tell them apart; t_off stays at 3 and t_int is fitted | Assumption |
-| Applications per day while the job is open | λ | Tuned by sector; **0.5 until calibrated** (about the old one applicant every 2 days) **[Change #17]** | 0.2–40 | Matches each sector's applicants per hire (CareerPlug 2025, 2024 data, small businesses: retail 153, restaurant and food service 166, health care 139) **[Change #19]** | Calibrated |
+| Qualified applications per day while the job is open | λ | Tuned by sector; **0.5 until calibrated** (about the old one applicant every 2 days) **[Change #17]** | 0.2–40 | Matches each sector's qualified applicants per hire, 1 ÷ (14.7% × CareerPlug's interview → hire): retail 17.4, restaurant and food service 27.2, health care 26.2 **[Change #22]** | Calibrated |
 | Chance an offered applicant starts | a | **0.56 until calibrated** **[Change #5]** | 0.5–0.9 | Calibrated to UTMB's 54.2% start-work rate for offer recipients without a record (Weiss et al. 2025). Starting work requires accepting, so a ≥ 0.542; 0.56 sits just above. With daily withdrawal removed, a covers all drop-off after the offer. Ashby Q1 2026's 82% (tech-heavy vendor data) is the high-end sensitivity | Calibrated |
 
 **Random t_new: settled by the daily pile (Change #17).** The fixed 2-day
@@ -813,11 +813,22 @@ random: zero while the pile lasts, a vacant day when it is empty.
 tables give 2.4% applicant → interview and 25% interview → hire (166
 applicants per hire, consistent: 1 ÷ (0.024 × 0.25) ≈ 167); its restaurant
 page gives 2.6% and 41%. The spec uses the summary tables, whose three
-numbers agree with each other in every sector. CareerPlug counts every
-application, including quick job-board clicks, which is why its interview
-rates (2–3%) are far below Agan and Starr's callback rate (14.7% in NJ) for
-fictitious applicants who were all solid candidates; the latter is kept as a
-check, expected to miss.
+numbers agree with each other in every sector.
+
+**The model's applicants are qualified applications. [Change #22]**
+CareerPlug counts every application, including obviously unqualified ones
+(wrong place, no experience, unfinished forms), which is why its interview
+rates (1.7–2.7%) are far below Agan and Starr's callback rate (14.7% in NJ)
+for fictitious applicants who were all qualified. In the model every
+applicant is a real candidate (half of them good workers), and no employer
+reads 153 real candidates per hire: with CareerPlug's raw numbers as targets
+the model topped out near 54 applicants per hire and a 4.5% interview rate
+even at λ = 40 and d_x = d. So the model's applicants are the qualified
+ones: the interview rate is fitted to Agan and Starr's 14.7%, and applicants
+per hire to 1 ÷ (14.7% × CareerPlug's interview → hire), which is not
+affected by unqualified applications. The two sources then imply that about
+88% (retail), 84% (restaurant and food service), and 82% (health care) of
+CareerPlug's applications are unqualified.
 
 ### Hiring costs
 
@@ -891,10 +902,10 @@ these published numbers.
 | Start-work rate, offer recipients without a record | 54.2% (11,597 of 21,399) | R2 | baseline for the ratios below; also a **[Change #5]** | Weiss et al. 2025, Table 1 and Section 2 |
 | Start-work ratio, record ÷ no record | 0.83 minor misd., 0.86 serious misd., 0.74 felony (0.81 any record) | R2 | π_r | Weiss et al. 2025, Table 7: −9.16, −7.77, −14.15 points (−10.51 any record) ÷ the 54.2% baseline. 95% intervals: 0.76–0.91, 0.79–0.92, 0.58–0.90, so the felony target gets less weight. (The raw Table 1 ratios are 0.79, 0.82, 0.62, and 0.79 for any record; the regression ratios control for hiring manager and timing, which the model does not have) |
 | Race gap in callbacks | 7% under R0, rising to 43% under R1 | R0, R1 | β_B, then κ | Agan and Starr 2018: white callbacks ÷ Black callbacks − 1, at employers that had the box and removed it (balanced sample). See "Fitting β_B and κ" |
-| Applicants per hire **[Change #19]** | Retail 153, restaurant and food service 166, health care 139 | R1 | λ | CareerPlug 2025 Recruiting Metrics Report (2024 data, 60,000+ small businesses; its health care clients are largely home health) |
-| Applicant → interview **[Change #19]** | Retail 1.7%, restaurant and food service 2.4%, health care 2.7% | R1 | d_x | CareerPlug 2025 |
-| Interview → hire **[Change #19]** | Retail 39%, restaurant and food service 25%, health care 26% | R1 | check | CareerPlug 2025 (follows from the two above: 1 ÷ (applicants per hire × applicant → interview)) |
-| Callback rate | 14.7% in NJ (11.7% overall) | any | check, expected to miss **[Change #19]** | Agan and Starr 2018, Section III.A. Their fictitious applicants were all solid candidates; CareerPlug counts every application |
+| Qualified applicants per hire **[Change #22]** | Retail 17.4, restaurant and food service 27.2, health care 26.2 | R1 | λ | 1 ÷ (Agan and Starr's 14.7% × CareerPlug's interview → hire). CareerPlug 2025 Recruiting Metrics Report (2024 data, 60,000+ small businesses; health care clients largely home health) |
+| Applicant → interview **[Change #22]** | 14.7% in every sector (11.7% overall, NJ and NYC, as a sensitivity) | R1 | d_x | Agan and Starr 2018, Section III.A: callbacks for qualified fictitious applicants at entry-level retail and restaurant chains |
+| Interview → hire | Retail 39%, restaurant and food service 25%, health care 26% | R1 | matched by construction with the two rows above | CareerPlug 2025 (counted per interview, so unqualified applications do not affect it) |
+| CareerPlug's raw funnel **[Change #22]** | Applicants per hire 153, 166, 139; applicant → interview 1.7%, 2.4%, 2.7% | — | not fitted; gives the implied unqualified share, 1 − (CareerPlug's interview rate ÷ 14.7%): 88%, 84%, 82% | CareerPlug 2025 (counts every application, including unqualified ones) |
 | Time to fill, by sector **[Change #19]** | JOLTS openings ÷ hires: retail 30, accommodation and food 33, health care 59 days (Section 3), compared with vacant days per hire | R1 | t_int (whole days) | BLS JOLTS |
 | Time to fill, application to acceptance, first fill | 39 days overall | any | check | SHRM 2026 |
 | Callback advantage for no felony | +63% (5.2 points over 8.2%) | R0 | τ_screen **[Change #19]** | Agan and Starr 2018, box employers before the law |
@@ -974,8 +985,8 @@ most, and the direction it moves it:
 
 | Value | Target | Run | Raising the value |
 |---|---|---|---|
-| λ, applications per day | Applicants per hire | R1 | raises it |
-| d_x, resume strength | Applicant → interview | R1 | lowers it |
+| λ, qualified applications per day | Qualified applicants per hire | R1 | found numerically (solved together with d_x) |
+| d_x, resume strength | Applicant → interview (14.7%) | R1 | lowers it |
 | a, offer acceptance | Start-work rate, no record (54.2%) | R2 | raises it |
 | α_apply,r, one per level | Offer recipients with a record at that level | R2 | raises it |
 | π_r, one per level | Start-work ratio at that level | R2 | lowers it |
@@ -1020,8 +1031,7 @@ reported as stale). Each run also appends a readable table to
 fitted values when the file is current; `solver.py`'s run log keeps the
 `config.py` placeholders (the outcome log carries the delay costs).
 
-**Checks after fitting** (not used in the fit): interview → hire (CareerPlug),
-Agan and Starr's callback level (expected to miss), hires with a record
+**Checks after fitting** (not used in the fit): hires with a record
 (5.4%), Doleac and Hansen's change in group B hires (−5.1%, −7.4% in the
 Northeast), the employer's belief against Agan and Starr's 87%, SHRM's
 39-day first fill, and Weiss's −0.5-point change in offer recipients with a
@@ -1161,6 +1171,7 @@ are marked **[Change #n]** above. Log future changes here.
 | 19 | Calibration targets and method | d_x to 4.7% interviews (Ashby), later Agan and Starr's 14.7% callbacks (Change #13); t_int and t_off to time to fill; τ tuned with the others | λ and d_x to CareerPlug's applicants per hire and applicant → interview by sector; τ_screen to the +63% record effect; t_int (whole days) to JOLTS time to fill, t_off fixed at 3; Agan and Starr's callback level a check. One-value-at-a-time bisection by sector ("How the calibration runs") | 14.7% was unreachable (the model's floor was 31% even at d_x = d), and is not comparable with an every-application count anyway. t_int and t_off are not separately identified. Spurti agreed to the τ and t_int choices. |
 | 20 | Truthful answers, h (`ADMIT_RATE`) | 0.8: a record holder admits it 80% of the time | 1.0: everyone answers ASK truthfully, in every run including the audit | Spurti decided not to model lying: it adds little and complicates every belief, and it matches Agan and Starr's experiment. With h = 0.8 the employer distrusted a group B "no", which made the audit's R0 gap 45% with β_B = 0. Consequence: wherever the employer has asked, the check adds nothing to its decision, so wrongful screen-outs are zero. |
 | 21 | Value of a noisy choice (`solver.settle`) | V = τ ln Σ e^{Q/τ} (the logit's expected maximum, which counts noise as value) | V = Σ P(a) Q(a), the average of what the noisy choice gets | With the daily pile, the log-sum-exp bonus accumulated over free draws: at τ_screen = 3 the employer valued starting over above any hire and never hired (R2, λ = 3, π_r = 20). Treating noise as mistakes matches the spec's purpose for it (employers do not all act alike) and keeps planning equal to evaluation when beliefs and tastes are true. Found while building; executor's ruling, reported to Spurti. |
+| 22 | What a model applicant is | — (Change #19 fitted CareerPlug's raw applicants per hire and interview rate) | A qualified application: applicant → interview fitted to Agan and Starr's 14.7%; qualified applicants per hire to 1 ÷ (14.7% × CareerPlug's interview → hire) | CareerPlug's raw numbers count unqualified applications; the model topped out near 54 applicants per hire and 4.5% interviewed even at λ = 40, d_x = d. The two sources together imply 82–88% of CareerPlug's applications are unqualified. Spurti agreed. |
 
 ---
 

@@ -160,3 +160,12 @@ def test_outcome_log_appends(tmp_path, monkeypatch):
     text = open(log).read()
     assert text.count("Run ") == 2 and text.count("Retail trade") == 2 and "target" in text
     assert "delay_cost_days" in text and "value_of_asking_applied_true" in text
+
+
+def test_funnel_targets_are_for_qualified_applicants():
+    """SPEC.md Change #22: 14.7% interviewed; applicants per hire = 1 / (0.147 x CareerPlug's interview -> hire)."""
+    t = outcomes.funnel_targets("Retail trade")
+    assert t["applicant_to_interview"] == 0.147
+    assert t["interview_to_hire"] == 0.39
+    assert t["applicants_per_hire"] == pytest.approx(17.44, abs=0.01)
+    assert outcomes.funnel_targets("Accommodation and food services")["applicants_per_hire"] == pytest.approx(27.21, abs=0.01)

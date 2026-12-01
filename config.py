@@ -237,8 +237,8 @@ CALIBRATION_TARGETS = {
     "start_ratio_serious_misd": {"R2": 0.86},
     "start_ratio_felony": {"R2": 0.74},
     "hires_with_record": {"R2": 0.054},           # Weiss Table 1
-    "applicant_to_interview": {"check": 0.147},   # Agan & Starr 2018, NJ callbacks (expected to miss;
-                                                  # the fitted target is CareerPlug's, by sector)
+    "applicant_to_interview": {"R1": 0.147},      # Agan & Starr 2018, NJ callbacks for qualified
+                                                  # applicants (SPEC.md, Change #22)
     "race_gap": {"R0": 0.07, "R1": 0.43},         # Agan & Starr, box removers
     "record_effect": {"R0": 0.63},                # Agan & Starr, +63%
     "days_to_fill": {"check": 39},                # SHRM 2026, first fill
@@ -247,8 +247,11 @@ CALIBRATION_TARGETS = {
 }
 
 # CareerPlug 2025 Recruiting Metrics Report (2024 data, 60,000+ small businesses; summary
-# tables). Fitted by sector in the R1 run: lambda to applicants per hire, d_x to applicant ->
-# interview; interview -> hire is a check (SPEC.md, Change #19).
+# tables). Raw numbers count every application, unqualified ones included. The model's
+# applicants are qualified (SPEC.md, Change #22): its interview rate is fitted to
+# QUALIFIED_CALLBACK_RATE and its applicants per hire to 1 / (QUALIFIED_CALLBACK_RATE x
+# CareerPlug's interview -> hire), which unqualified applications do not affect.
+QUALIFIED_CALLBACK_RATE = 0.147  # Agan & Starr 2018, NJ
 CAREERPLUG = {
     "Retail trade": {"applicants_per_hire": 153, "applicant_to_interview": 0.017, "interview_to_hire": 0.39},
     "Accommodation and food services": {"applicants_per_hire": 166, "applicant_to_interview": 0.024,

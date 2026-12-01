@@ -28,6 +28,10 @@ So now there are two settings:
 - **A big one for skimming resumes,** which really is quick and noisy.
 - **A small one for offers and hiring,** which are careful decisions.
 
+## A fix found while building: randomness is mistakes, not a bonus
+
+The usual math for random choices treats each bit of randomness as a little extra value, as if the noise were a perk. With a pile of free applications, that adds up: a noisy screener figured it was always better to toss the next application and "draw again" than to hire anyone, and it hired no one at all. Now the randomness counts as mistakes: a choice is worth what it actually gets on average. The employer still varies the same way, but noise can only cost it, never pay it.
+
 ## Change 3: everybody tells the truth
 
 Before, the model assumed 20% of people with records lie when asked. That made the employer distrust a group B applicant's "no," which created a fake 45% race gap in the Agan & Starr audit. We decided not to model lying at all: everyone answers the record question truthfully, everywhere in the model. It's simpler, and it matches Agan & Starr's experiment.
@@ -38,8 +42,10 @@ One consequence to know: once the employer has asked, it knows the record exactl
 
 Each sector (retail, food, health care) gets its own settings, but they're all fitted to the same published numbers. Each setting gets matched to the one number it affects most:
 
-- **How many applications come in per day:** matched to how many applicants it takes to make one hire. CareerPlug's 2024 data says 153 in retail, 166 in food and 139 in health care.
-- **How much a resume tells you:** matched to the share of applicants who get an interview. That's 1.7% in retail, 2.4% in food and 2.7% in health care. These two are fitted together because they push on the same numbers.
+- **How many applications come in per day:** matched to how many *qualified* applicants it takes to make one hire: about 17 in retail, 27 in food and 26 in health care.
+- **How much a resume tells you:** matched to the share of qualified applicants who get an interview, Agan & Starr's 14.7%. These two are fitted together because they push on the same numbers.
+
+Why "qualified"? CareerPlug's raw numbers (153 applicants per hire, about 2% interviewed) count every click-to-apply, including people who are obviously unqualified. In our model every applicant is a real candidate, and no employer reads 153 real candidates to make one hire, so the model could never get there. Agan & Starr's 14.7% callback rate is for qualified applicants, and CareerPlug's interview-to-hire rate (39%, 25%, 26%) isn't affected by junk applications. Combining them gives the qualified numbers above, and says about 82–88% of CareerPlug's applications are unqualified.
 - **How often people accept offers:** matched to Weiss finding that 54.2% of people with no record actually started work.
 - **How likely people with each kind of record are to apply:** matched to the share of offers that went to people with records (1.9%, 4.2% and 0.6%).
 - **How much the employer dislikes each kind of record:** matched to how much less often record holders started work than everyone else (83%, 86% and 74% as often).
@@ -77,8 +83,6 @@ One honest flag: the bias might come out below 1. That would mean employers unde
 
 After fitting, we compare the model against numbers it wasn't fitted to:
 
-- **CareerPlug's interview-to-hire rate.**
-- **Agan & Starr's 14.7% callback rate.** We expect to miss this one, since their fake applicants were all strong candidates while CareerPlug counts every random application.
 - **The 5.4% of hires who have a record.**
 - **Doleac & Hansen's drop in group B employment** after the law (−5.1%, or −7.4% in the Northeast).
 - **The employer's belief about group B's records,** against Agan & Starr's 87%.
