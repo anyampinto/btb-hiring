@@ -4,9 +4,11 @@
 import numpy as np
 import pytest
 
+import beliefs
 import config
 import flows
 import reward
+import simulate
 import solver
 
 SECTOR = "Retail trade"
@@ -15,6 +17,86 @@ SECTOR = "Retail trade"
 @pytest.fixture(scope="module")
 def rewards():
     return reward.sector_rewards(reward.load_sector(SECTOR))
+
+
+# --- A Monte Carlo of openings, for the cross-check -------------------------------------------
+
+def applicant_batches(rng, size=100_000):
+    """Endless applicants from simulate.simulate, as integer indexes into the solver's axes."""
+    while True:
+        df = simulate.simulate(size, rng)
+        cols = {
+            "g": df["group"].map({g: i for i, g in enumerate(solver.GROUPS)}).to_numpy(),
+            "r": df["record"].map({r: i for i, r in enumerate(config.RECORD_LEVELS)}).to_numpy(),
+            "q": df["quality"].map({q: i for i, q in enumerate(reward.QUALITIES)}).to_numpy(),
+            "x": df["resume_signal"].to_numpy() - 1,
+            "y": df["interview_score"].map({y: i for i, y in enumerate(beliefs.SCORES)}).to_numpy(),
+            "u": df["ask_answer"].map({u: i for i, u in enumerate(solver.ANSWER_STATES)}).to_numpy(),
+            "z": df["check_result"].map({z: i for i, z in enumerate(beliefs.CHECK_RESULTS)}).to_numpy(),
+            "acc": df["offer_accepted"].to_numpy(),
+        }
+        for i in range(size):
+            yield {k: v[i] for k, v in cols.items()}
+
+
+def simulate_openings(rewards, policy, n_openings, horizon, rng):
+    """Walk n_openings openings through the policy, one applicant at a time, using each
+    applicant's own potential observations. Returns the mean and standard error per
+    opening of books (total surplus), hires, interviews, and rescinds."""
+    choose = lambda p: min(int(np.searchsorted(np.cumsum(p), rng.random())), len(p) - 1)
+    t_int, t_off, t_new = config.DAYS_TO_INTERVIEW, config.DAYS_TO_OFFER, config.DAYS_TO_NEXT_APPLICANT
+    d = t_off + config.DAYS_FOR_CHECK
+    K = reward.TENURE_STATES - 1
+    days = np.arange(horizon + 1)
+    earned = np.array([np.concatenate([[0.0], np.cumsum(rewards["surplus"][q, np.minimum(days[1:] - 1, K)])])
+                       for q in range(len(reward.QUALITIES))])        # earned[q, n]: first n days on the job
+    people = applicant_batches(rng)
+    totals = {k: np.zeros(n_openings) for k in ["books", "hires", "interviews", "rescinds"]}
+    for i in range(n_openings):
+        t, value, vacant = horizon, 0.0, 0.0
+        while True:                                                     # t = days left on an empty job
+            vacant += min(t_new, t)
+            t -= t_new
+            if t < 1:
+                break
+            a, u, stage = next(people), 0, "applied"
+            while True:
+                idx = {"applied": (u, a["g"], a["x"]),
+                       "interviewed": (u, a["g"], a["x"], a["y"]),
+                       "offered": (u, a["g"], a["x"], a["y"], a["z"])}[stage]
+                action = choose(policy[stage][t][idx])
+                if action == solver.ASK:
+                    u = a["u"]
+                    continue
+                if action == 1:                                         # REJECT or RESCIND
+                    totals["rescinds"][i] += stage == "offered"
+                    break
+                if stage == "applied":                                  # INTERVIEW
+                    totals["interviews"][i] += 1
+                    value -= rewards["interview_cost"]
+                    vacant += min(t_int, t)
+                    t, stage = t - t_int, "interviewed"
+                elif stage == "interviewed":                            # OFFER
+                    if a["acc"]:
+                        value -= rewards["check_cost"]
+                        vacant += min(d, t)
+                        t, stage = t - d, "offered"
+                    else:
+                        vacant += min(t_off, t)
+                        t -= t_off
+                        break
+                else:                                                   # HIRE: a spell of L days
+                    totals["hires"][i] += 1
+                    spell = rng.geometric(rewards["separation"][a["q"], a["r"]])
+                    value += earned[a["q"], min(spell, t)]
+                    t -= spell
+                    break
+                if t < 1:
+                    break
+            if t < 1:
+                break
+        totals["books"][i] = value + rewards["vacancy"] * vacant
+    return {k: {"mean": v.mean(), "se": v.std(ddof=1) / np.sqrt(n_openings)} for k, v in totals.items()}
 
 
 # --- The books balance: flows forward == solver's evaluation backward ----------------------
@@ -62,3 +144,21 @@ def test_probability_is_conserved(rewards, first_fill):
     flow = flows.run(rewards, "R2", plan["policy"], first_fill=first_fill)
     hired = flow["hire_t"].sum() if first_fill else 0.0
     assert flow["left_window"] + hired == pytest.approx(1.0, abs=1e-12)
+
+
+# --- The simulation agrees (an independent code path) ----------------------------------------
+
+def test_simulation_agrees_with_flows(rewards, monkeypatch):
+    """With a record penalty, so rescissions (and ASK at the offered stage) actually happen."""
+    for level in ["minor_misd", "serious_misd", "felony"]:
+        monkeypatch.setitem(config.RECORD_PENALTY, level, 20.0)
+    horizon, n = 120, 20_000
+    plan, _ = solver.solve_employer(rewards, "R2")
+    flow = flows.run(rewards, "R2", plan["policy"], horizon)
+    sim = simulate_openings(rewards, plan["policy"], n, horizon, np.random.default_rng(7))
+    exact = {"books": flows.books(flow, rewards), "hires": flow["hires"].sum(),
+             "interviews": flow["interviews"].sum(), "rescinds": flow["rescinds"].sum()}
+    assert exact["rescinds"] > 0.01                                    # the penalty bites
+    for key, value in exact.items():
+        se = max(sim[key]["se"], np.sqrt(abs(value) / n))               # Poisson floor for rare counts
+        assert abs(sim[key]["mean"] - value) < 4 * se, (key, sim[key], value)
