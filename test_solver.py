@@ -173,7 +173,7 @@ def test_benchmark_beats_employer(rewards, monkeypatch):
     monkeypatch.setattr(config, "GROUP_B_PENALTY", 5.0)
     for regime in solver.REGIMES:
         _, evaluation = solver.solve_employer(rewards, regime)
-        assert solver.solve_benchmark(rewards, regime)["J"] >= evaluation["J"] - 1e-9
+        assert solver.solve_benchmark(rewards, regime)["g"] >= evaluation["g"] - 1e-12
 
 
 # --- Moving tau and kappa ----------------------------------------------------------------
@@ -257,6 +257,7 @@ def test_run_log_appends(tmp_path, monkeypatch):
     text = open(log).read()
     assert text.count("Run ") == 2
     assert text.count(SECTOR) == 2
+    assert "per year in the long run" in text
 
 
 # --- The long-run solver (SPEC.md, Change #23) -------------------------------------------------
@@ -327,3 +328,35 @@ def test_policy_at_reads_both_kinds_of_policy(rewards):
     for stage in solver.STAGES:
         assert solver.policy_at(lr["policy"], stage, 3) is lr["policy"][stage]
         assert np.array_equal(solver.policy_at(days["policy"], stage, 3), days["policy"][stage][3])
+
+
+
+# --- Planning, evaluation, and the benchmark plan for the long run (Change #23) ---------------------
+
+def test_solve_employer_plans_for_the_long_run(rewards):
+    plan, evaluation = solver.solve_employer(rewards, "R1")
+    assert plan["policy"]["applied"].ndim == solver.STATIONARY_NDIM["applied"]
+    assert evaluation["g"] == pytest.approx(plan["g"], abs=1e-9)       # placeholders: no bias, no tastes
+
+
+def test_earlier_asking_never_hurts_the_benchmark(rewards):
+    g = {r: solver.solve_benchmark(rewards, r)["g"] for r in solver.REGIMES}
+    assert g["R0"] >= g["R1"] - 1e-12 and g["R1"] >= g["R2"] - 1e-12
+
+
+def test_first_year_values_a_fixed_policy_over_the_window(rewards, monkeypatch):
+    monkeypatch.setattr(config, "WINDOW_DAYS", 30)
+    plan, _ = solver.solve_employer(rewards, "R1")
+    direct = solver.solve(rewards, "R1", truth(), None, policy=plan["policy"], horizon=30)["J"]
+    assert solver.first_year(rewards, "R1", plan["policy"]) == pytest.approx(direct, rel=1e-12)
+
+
+def test_benchmark_file_is_stale_when_the_solver_code_changes(tmp_path, monkeypatch):
+    code = tmp_path / "code.py"
+    code.write_text("x = 1\n")
+    monkeypatch.setattr(solver, "BENCHMARK_CODE_FILES", [str(code)])
+    path = str(tmp_path / "benchmark.npz")
+    solver.load_or_solve_benchmark([SECTOR], path)
+    assert "loaded" in solver.load_or_solve_benchmark([SECTOR], path)[1]
+    code.write_text("x = 2\n")
+    assert "re-solved" in solver.load_or_solve_benchmark([SECTOR], path)[1]

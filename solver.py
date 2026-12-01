@@ -319,47 +319,62 @@ def solve_long_run(rewards, regime, view, tau, policy=None, screen_tau=None):
 
 
 def solve_employer(rewards, regime):
-    """The planning run with config's kappa, penalties, and tau, then its evaluation."""
-    plan = solve(rewards, regime, make_view(config.BIAS_KAPPA, planning=True), config.LOGIT_SCALE,
-                 screen_tau=config.SCREEN_LOGIT_SCALE)
-    evaluation = solve(rewards, regime, make_view(1.0, planning=False), tau=None, policy=plan["policy"])
+    """The employer's long-run planning run (config's kappa, penalties, and tau), then its
+    long-run evaluation under the truth (SPEC.md, Change #23)."""
+    plan = solve_long_run(rewards, regime, make_view(config.BIAS_KAPPA, planning=True), config.LOGIT_SCALE,
+                          screen_tau=config.SCREEN_LOGIT_SCALE)
+    evaluation = solve_long_run(rewards, regime, make_view(1.0, planning=False), tau=None, policy=plan["policy"])
     return plan, evaluation
 
 
 def solve_benchmark(rewards, regime):
-    return solve(rewards, regime, make_view(1.0, planning=False), config.BENCHMARK_LOGIT_SCALE,
-                 screen_tau=config.BENCHMARK_LOGIT_SCALE)
+    return solve_long_run(rewards, regime, make_view(1.0, planning=False), config.BENCHMARK_LOGIT_SCALE,
+                          screen_tau=config.BENCHMARK_LOGIT_SCALE)
+
+
+def first_year(rewards, regime, policy, horizon=None):
+    """The true value of a fixed policy over the first H days of a new opening (the days-left
+    recursion with the policy held fixed; H = config.WINDOW_DAYS by default)."""
+    horizon = config.WINDOW_DAYS if horizon is None else horizon
+    return solve(rewards, regime, make_view(1.0, planning=False), None, policy=policy, horizon=horizon)["J"]
 
 
 # --- The saved benchmark ----------------------------------------------------------------
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+BENCHMARK_CODE_FILES = [os.path.join(HERE, name) for name in ["solver.py", "reward.py", "beliefs.py", "simulate.py"]]
+
+
 def benchmark_inputs():
     """Every input the benchmark depends on: config (minus the employer's kappa,
-    penalties, and tau) and the sector table. Stored with the benchmark."""
+    penalties, and tau), the sector table, and the code that solves it. Stored with the benchmark."""
     settings = {k: getattr(config, k) for k in dir(config) if k.isupper() and k not in EMPLOYER_INPUTS}
     with open(config.SECTOR_OUTPUT_PATH) as f:
         sectors = f.read()
-    return json.dumps(settings, sort_keys=True, default=str) + sectors
+    code = []
+    for path in BENCHMARK_CODE_FILES:
+        with open(path) as f:
+            code.append(f.read())
+    return json.dumps(settings, sort_keys=True, default=str) + sectors + "".join(code)
 
 
 def load_or_solve_benchmark(sectors, path=config.BENCHMARK_PATH):
-    """J* for each sector and regime, from path if its inputs still match, else
-    re-solved and saved. The saved policy is the best action at every state and t
-    (the index into ACTIONS[stage]). Returns ({(sector, regime): J*}, status)."""
+    """g* for each sector and regime, from path if its inputs still match, else re-solved
+    and saved. The saved policy is the best action at every state, the same every day
+    (the index into ACTIONS[stage]). Returns ({(sector, regime): g*}, status)."""
     inputs = benchmark_inputs()
     if os.path.exists(path):
         saved = np.load(path)
         if str(saved["inputs"]) == inputs:
-            return {(s, r): float(saved[f"J_{i}_{r}"]) for i, s in enumerate(sectors) for r in REGIMES}, \
+            return {(s, r): float(saved[f"g_{i}_{r}"]) for i, s in enumerate(sectors) for r in REGIMES}, \
                 f"loaded from {path}"
-
     arrays, best = {"inputs": np.array(inputs), "sectors": np.array(sectors)}, {}
     for i, sector in enumerate(sectors):
         rewards = reward.sector_rewards(reward.load_sector(sector))
         for regime in REGIMES:
             result = solve_benchmark(rewards, regime)
-            best[(sector, regime)] = result["J"]
-            arrays[f"J_{i}_{regime}"] = np.array(result["J"])
+            best[(sector, regime)] = result["g"]
+            arrays[f"g_{i}_{regime}"] = np.array(result["g"])
             for stage in STAGES:
                 arrays[f"policy_{i}_{regime}_{stage}"] = result["policy"][stage].argmax(-1).astype(np.int8)
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -370,18 +385,19 @@ def load_or_solve_benchmark(sectors, path=config.BENCHMARK_PATH):
 # --- One run: every sector and regime, appended to the log -------------------------------
 
 def results_table(sectors, benchmark):
+    """Long-run surplus per opening per year, 365 g: planning, evaluation, and benchmark."""
     rows = []
     for sector in sectors:
         rewards = reward.sector_rewards(reward.load_sector(sector))
         for regime in REGIMES:
             plan, evaluation = solve_employer(rewards, regime)
             rows.append({"sector": sector, "regime": regime, "s": rewards["s"],
-                         "J_plan": plan["J"], "J_eval": evaluation["J"],
-                         "J_star": benchmark[(sector, regime)]})
+                         "plan": plan["per_year"], "eval": evaluation["per_year"],
+                         "star": 365 * benchmark[(sector, regime)]})
     table = pd.DataFrame(rows)
-    table["gap"] = table["J_star"] - table["J_eval"]
-    r0 = table[table["regime"] == REGIMES[0]].set_index("sector")["J_eval"]
-    table["delay_cost"] = table["sector"].map(r0) - table["J_eval"]
+    table["gap"] = table["star"] - table["eval"]
+    r0 = table[table["regime"] == REGIMES[0]].set_index("sector")["eval"]
+    table["delay_cost"] = table["sector"].map(r0) - table["eval"]
     table["delay_cost_dollars"] = table["delay_cost"] * table["s"]
     return table
 
@@ -393,14 +409,15 @@ def format_run(table, benchmark_status, when):
         f"kappa {config.BIAS_KAPPA} | tau {config.LOGIT_SCALE} | beta_B {config.GROUP_B_PENALTY} | "
         "pi_r " + ", ".join(f"{r} {p}" for r, p in config.RECORD_PENALTY.items()),
         f"Benchmark (kappa 1, no penalties, tau {config.BENCHMARK_LOGIT_SCALE}): {benchmark_status}",
-        f"Days of surplus over a {config.WINDOW_DAYS}-day window. J_plan = employer's own view; "
-        "J_eval = real value of its policy; J* = benchmark;",
-        "gap = J* - J_eval; delay cost = J_eval under R0 minus this regime (days, then dollars).",
+        "Surplus per opening per year in the long run, 365 g, in days of surplus (SPEC.md, Change #23); "
+        "the first-year numbers are in outcomes.py's log.",
+        "plan = employer's own view; eval = real value of its policy; star = benchmark; gap = star - eval; "
+        "delay cost = eval under R0 minus this regime (days, then dollars).",
         "",
     ]
     for sector, rows in table.groupby("sector", sort=False):
         lines.append(f"{sector} (s = ${rows['s'].iloc[0]:.2f} a day)")
-        shown = rows[["regime", "J_plan", "J_eval", "J_star", "gap", "delay_cost", "delay_cost_dollars"]]
+        shown = rows[["regime", "plan", "eval", "star", "gap", "delay_cost", "delay_cost_dollars"]]
         lines.append(shown.to_string(index=False, float_format=lambda f: f"{f:,.2f}"))
         lines.append("")
     return "\n".join(lines)
