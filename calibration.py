@@ -10,6 +10,12 @@ pass. lambda and d_x move the same two targets, so they are solved together: for
 lambda tried, d_x is bisected to hit the interview rate, and lambda to hit applicants per
 hire. A target that cannot be met within its value's bounds leaves the value at the nearest
 bound and is reported as unreachable; no target is traded against another.
+
+Two worlds (SPEC.md, Change #24): `audit` fits omega and kappa to Agan and Starr's audit
+numbers; `hiring` fits them to Weiss's R0 -> R2 offer change and Doleac and Hansen's R0 -> R1
+change in group B hires, and `hiring_max` to the top of Weiss's interval instead.
+
+    python3 calibration.py hiring     # one world; the default is audit
 """
 
 import contextlib
@@ -20,6 +26,7 @@ import inspect
 import json
 import math
 import os
+import sys
 from concurrent.futures import ProcessPoolExecutor
 
 import pandas as pd
@@ -36,7 +43,8 @@ FUNNEL = ("applicants_per_day", "resume_separation")        # solved together
 def _spec(name, attribute, target, regime, direction, key=None, measure=None, log=False,
           integer=False, bound=None):
     return {"name": name, "attribute": attribute, "key": key, "target": target, "measure": measure or target,
-            "regime": regime, "direction": direction, "log": log, "integer": integer, "bound": bound or name}
+            "regime": regime, "direction": direction, "log": log, "integer": integer, "bound": bound or name,
+            "change": None}
 
 
 # The spec's pairing table: value -> (config attribute, its target, the run that measures it,
@@ -49,13 +57,39 @@ SPECS = [
             bound="apply_rate") for level in LEVELS],
     *[_spec(f"record_penalty_{level}", "RECORD_PENALTY", f"start_ratio_{level}", "R2", -1, key=level,
             bound="record_penalty") for level in LEVELS],
-    _spec("screen_logit_scale", "SCREEN_LOGIT_SCALE", "record_effect", "R0", -1, log=True),
+    _spec("box_attention", "BOX_ATTENTION", "record_effect", "R0", +1),                    # Change #24
     _spec("group_b_penalty", "GROUP_B_PENALTY", "race_gap_R0", "R0", +1, measure="race_gap"),
     _spec("bias_kappa", "BIAS_KAPPA", "race_gap_R1", "R1", +1, measure="race_gap", log=True),
     _spec("days_to_interview", "DAYS_TO_INTERVIEW", "vacant_days_per_hire", "R1", +1, integer=True),
 ]
 SPEC = {s["name"]: s for s in SPECS}
 ATTRIBUTES = sorted({s["attribute"] for s in SPECS})
+
+# The worlds (SPEC.md, Change #24): the same values, two of them paired with other targets. A
+# target over two regimes is the change from the first to the second: a difference, or a ratio - 1.
+WORLDS = ("audit", "hiring", "hiring_max")
+_WEISS = {"target": "offer_change_any_record", "measure": "offer_share_any_record", "regime": ("R0", "R2"),
+          "change": "difference", "direction": +1}
+_DOLEAC_HANSEN = {"target": "group_b_hires_change", "measure": "group_b_hires", "regime": ("R0", "R1"),
+                  "change": "ratio", "direction": -1}
+WORLD_SPECS = {
+    "audit": {},
+    "hiring": {"box_attention": _WEISS, "bias_kappa": _DOLEAC_HANSEN},
+    "hiring_max": {"box_attention": {**_WEISS, "target": "offer_change_any_record_max"},
+                   "bias_kappa": _DOLEAC_HANSEN},
+}
+FLAT = 1e-9          # a target that moves less than this across a value's bounds is flat
+
+
+def spec(name, world="audit"):
+    """One value's pairing in a world."""
+    return {**SPEC[name], **WORLD_SPECS[world].get(name, {})}
+
+
+def path(world="audit"):
+    """The world's results file."""
+    return {"audit": config.CALIBRATION_PATH, "hiring": config.CALIBRATION_HIRING_PATH,
+            "hiring_max": config.CALIBRATION_HIRING_MAX_PATH}[world]
 
 
 # --- Values in config ---------------------------------------------------------------------
@@ -104,9 +138,8 @@ def use(sector, values):
 
 
 def bounds(name):
-    """A value's bounds; "tau" stands for config.LOGIT_SCALE and "d" for the score separation."""
+    """A value's bounds; "d" stands for the score separation."""
     low, high = config.CALIBRATION_BOUNDS[SPEC[name]["bound"]]
-    low = config.LOGIT_SCALE if low == "tau" else low
     return low, simulate.score_separation() if high == "d" else high
 
 
@@ -131,17 +164,19 @@ def _unfitted_keys():
     return out
 
 
-def inputs_fingerprint():
+def inputs_fingerprint(world="audit"):
     """Everything a fit depends on besides the fitted values: the rest of config (paths and
     FINGERPRINT_IGNORES aside), the unfitted keys of fitted dicts, each sector's targets, the
     sector table, and the model code the measurement runs (MODEL_FILES, and the outcomes
     functions in MODEL_FUNCTIONS; the report's formatting is left out). A fit made with other
-    inputs, or by a changed model, is stale."""
+    inputs, or by a changed model, or for another world, is stale."""
     settings = {k: getattr(config, k) for k in dir(config)
                 if k.isupper() and k not in ATTRIBUTES and k not in FINGERPRINT_IGNORES
                 and not k.endswith("_PATH")}
     settings["unfitted keys"] = _unfitted_keys()
     settings["targets"] = {name: targets(name) for name in pd.read_csv(config.SECTOR_OUTPUT_PATH)["sector"]}
+    if world != "audit":                     # the audit world's pairings are SPECS themselves
+        settings["world"] = {"name": world, "specs": WORLD_SPECS[world]}
     with open(config.SECTOR_OUTPUT_PATH) as f:
         sectors = f.read()
     code = []
@@ -164,7 +199,10 @@ def targets(sector):
             "start_rate_no_record": t["start_rate_no_record"]["R2"],
             "record_effect": t["record_effect"]["R0"],
             "race_gap_R0": t["race_gap"]["R0"], "race_gap_R1": t["race_gap"]["R1"],
-            "vacant_days_per_hire": reward.load_sector(sector)["time_to_fill_days"]}
+            "vacant_days_per_hire": reward.load_sector(sector)["time_to_fill_days"],
+            "offer_change_any_record": t["offer_change_any_record"]["R0->R2"],
+            "offer_change_any_record_max": t["offer_change_any_record_max"]["R0->R2"],
+            "group_b_hires_change": t["group_b_hires_change"]["R1"]}
     for level in LEVELS:
         goal[f"offer_share_{level}"] = t[f"offer_share_{level}"]["R2"]
         goal[f"start_ratio_{level}"] = t[f"start_ratio_{level}"]["R2"]
@@ -175,7 +213,8 @@ _sector_targets = targets           # fit() takes a `targets` argument
 
 
 def tolerance(target, goal):
-    base = next((p for p in ("offer_share", "start_ratio", "race_gap") if target.startswith(p)), target)
+    base = next((p for p in ("offer_share", "offer_change", "start_ratio", "race_gap") if target.startswith(p)),
+                target)
     return max(config.CALIBRATION_TOLERANCE[base], config.CALIBRATION_RELATIVE_TOLERANCE * abs(goal))
 
 
@@ -194,6 +233,14 @@ def measure(sector, values, regime):
     return _cache[key]
 
 
+def reached(sector, values, s):
+    """The number a pairing s measures: one run's, or the change between two regimes' runs."""
+    if isinstance(s["regime"], tuple):
+        before, after = (measure(sector, values, r)[s["measure"]] for r in s["regime"])
+        return after - before if s["change"] == "difference" else outcomes.ratio(after, before) - 1
+    return measure(sector, values, s["regime"])[s["measure"]]
+
+
 # --- Search -------------------------------------------------------------------------------------
 
 def bisect(f, target, low, high, tol, log=False, max_iter=40):
@@ -201,20 +248,23 @@ def bisect(f, target, low, high, tol, log=False, max_iter=40):
 
     A NaN measurement counts as overshooting: past the target, on the far side from the
     finite end. If the target lies outside [f(low), f(high)], the closer end is returned as
-    unreachable; so it is when an end is NaN and no finite value ever crosses the target.
-    Returns value, reached (f there), gap (reached - target), unreachable.
+    unreachable; so it is when an end is NaN and no finite value ever crosses the target. A flat
+    f (the ends within FLAT of each other) is unreachable and flagged flat: the caller keeps its value.
+    Returns value, reached (f there), gap (reached - target), unreachable, flat.
     """
     if log and low <= 0:
         raise ValueError(f"a log-scale search needs a positive lower bound, not {low}")
     to_x = math.log if log else (lambda v: v)
     to_v = math.exp if log else (lambda x: x)
     side = lambda fv, nan_side: nan_side if math.isnan(fv) else (1 if fv > target else -1)
-    result = lambda v, fv, unreachable=False: {"value": v, "reached": fv, "gap": fv - target,
-                                               "unreachable": unreachable}
+    result = lambda v, fv, unreachable=False, flat=False: {"value": v, "reached": fv, "gap": fv - target,
+                                                           "unreachable": unreachable, "flat": flat}
     f_low, f_high = f(low), f(high)
     for v, fv in ((low, f_low), (high, f_high)):
         if not math.isnan(fv) and abs(fv - target) <= tol:
             return result(v, fv)
+    if not (math.isnan(f_low) or math.isnan(f_high)) and abs(f_high - f_low) <= FLAT:
+        return result(low, f_low, unreachable=True, flat=True)
     finite_side = side(f_low, 0) if not math.isnan(f_low) else side(f_high, 0)
     nan_side = -finite_side if (math.isnan(f_low) or math.isnan(f_high)) else 1
     s_low, s_high = side(f_low, nan_side), side(f_high, nan_side)
@@ -252,21 +302,23 @@ def _bracket(name, value, first_round):
     return max(low, value - width), min(high, value + width)
 
 
-def _fit_one(sector, name, values, goal, first_round):
-    spec = SPEC[name]
-    f = lambda v: measure(sector, {**values, name: v}, spec["regime"])[spec["measure"]]
-    target = goal[spec["target"]]
-    if spec["integer"]:
+def _fit_one(sector, name, values, goal, first_round, world="audit"):
+    spec_ = spec(name, world)
+    f = lambda v: reached(sector, {**values, name: v}, spec_)
+    target = goal[spec_["target"]]
+    if spec_["integer"]:
         low, high = bounds(name)
         results = {v: f(v) for v in range(int(low), int(high) + 1)}
         finite = {v: r for v, r in results.items() if not math.isnan(r)}
         v = min(finite, key=lambda k: abs(finite[k] - target)) if finite else values[name]
         unreachable = bool(finite) and not (min(finite.values()) <= target <= max(finite.values()))
         return v, unreachable
-    tol = tolerance(spec["target"], target)
-    r = bisect(f, target, *_bracket(name, values[name], first_round), tol, log=spec["log"])
+    tol = tolerance(spec_["target"], target)
+    r = bisect(f, target, *_bracket(name, values[name], first_round), tol, log=spec_["log"])
     if r["unreachable"] and not first_round:                 # the narrow bracket missed: widen
-        r = bisect(f, target, *bounds(name), tol, log=spec["log"])
+        r = bisect(f, target, *bounds(name), tol, log=spec_["log"])
+    if r["flat"]:                                            # nothing in the bounds moves it
+        return values[name], True
     return r["value"], r["unreachable"]
 
 
@@ -301,7 +353,7 @@ def _best_round(history):
     return max(range(len(history)), key=lambda i: (-open_targets[i], i))
 
 
-def fit(sector, start=None, targets=None, names=None, max_rounds=None, verbose=True):
+def fit(sector, start=None, targets=None, names=None, max_rounds=None, verbose=True, world="audit"):
     """Fit the named values (all of them by default) for one sector. targets overrides
     published targets (e.g. synthetic ones in tests). Returns values, reached, targets,
     misses ({target: gap, met, unreachable}), rounds, and best_round. If the rounds run out
@@ -311,7 +363,8 @@ def fit(sector, start=None, targets=None, names=None, max_rounds=None, verbose=T
     max_rounds = max_rounds or config.CALIBRATION_MAX_ROUNDS
     values = {**current(sector), **(start or {})}
     goal = {**_sector_targets(sector), **(targets or {})}
-    fitted = [SPEC[n]["target"] for n in names]
+    pairing = {spec(n, world)["target"]: spec(n, world) for n in names}
+    fitted = list(pairing)
     unreachable = {}
     misses = {}
     history = []
@@ -323,15 +376,14 @@ def fit(sector, start=None, targets=None, names=None, max_rounds=None, verbose=T
         for n in names:
             if n in FUNNEL and all(m in names for m in FUNNEL):
                 continue
-            values[n], unreachable[SPEC[n]["target"]] = _fit_one(sector, n, values, goal, first)
+            values[n], unreachable[spec(n, world)["target"]] = _fit_one(sector, n, values, goal, first, world)
         misses = {}
         for target in fitted:
-            spec = next(s for s in SPECS if s["target"] == target)
-            reached = measure(sector, values, spec["regime"])[spec["measure"]]
-            gap = reached - goal[target]
+            got = reached(sector, values, pairing[target])
+            gap = got - goal[target]
             met = (not math.isnan(gap)) and (abs(gap) <= tolerance(target, goal[target]) or
-                                             (spec["integer"] and not unreachable[target]))
-            misses[target] = {"reached": reached, "gap": gap, "met": bool(met),
+                                             (pairing[target]["integer"] and not unreachable[target]))
+            misses[target] = {"reached": got, "gap": gap, "met": bool(met),
                               "unreachable": bool(unreachable[target]) and not met}
         if verbose:
             missed = [t for t, m in misses.items() if not m["met"]]
@@ -349,20 +401,22 @@ def fit(sector, start=None, targets=None, names=None, max_rounds=None, verbose=T
 
 # --- All sectors, the results file, and the log ------------------------------------------------
 
-def fit_sector(name):
+def fit_sector(name, world="audit"):
     """One sector's fit (a top-level function, so sectors can run in parallel processes)."""
-    return name, fit(name)
+    return name, fit(name, world=world)
 
 
 def format_run(record):
-    lines = ["=" * 100, f"Calibration {record['date']}  (inputs {record['inputs'][:12]})",
+    lines = ["=" * 100, f"Calibration {record['date']}, {record.get('world', 'audit')} world  "
+             f"(inputs {record['inputs'][:12]})",
              "Values fitted per sector (SPEC.md Section 4). Status: met, missed, or unreachable within the bounds.", ""]
     for name, res in record["sectors"].items():
         best = res.get("best_round", res["rounds"])
         lines.append(f"{name}: {res['rounds']} round(s)" + (f"; kept round {best}, the best" if best != res["rounds"] else ""))
         # "at bound": pinned at a bound with its target not met (a met value can sit on a bound)
         rows = [{"value": n, "fitted": v, "bounds": "{} to {}".format(*bounds(n)),
-                 "at bound": v in bounds(n) and not res["misses"].get(SPEC[n]["target"], {"met": True})["met"]}
+                 "at bound": v in bounds(n) and not res["misses"].get(
+                     spec(n, record.get("world", "audit"))["target"], {"met": True})["met"]}
                 for n, v in res["values"].items()]
         lines.append(pd.DataFrame(rows).to_string(index=False, float_format=lambda f: f"{f:.4g}"))
         rows = [{"target": t, "goal": res["targets"][t], "reached": m["reached"], "gap": m["gap"],
@@ -373,22 +427,22 @@ def format_run(record):
     return "\n".join(lines)
 
 
-def main(path=None, log_path=None):
-    path, log_path = path or config.CALIBRATION_PATH, log_path or config.CALIBRATION_LOG_PATH
+def main(world="audit", results_path=None, log_path=None):
+    results_path, log_path = results_path or path(world), log_path or config.CALIBRATION_LOG_PATH
     names = list(pd.read_csv(config.SECTOR_OUTPUT_PATH)["sector"])
     with ProcessPoolExecutor(max_workers=len(names)) as pool:
-        sectors = dict(pool.map(fit_sector, names))
-    record = {"date": f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S}", "inputs": inputs_fingerprint(),
-              "window_days": config.WINDOW_DAYS, "sectors": sectors}
-    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    with open(path, "w") as f:
+        sectors = dict(pool.map(fit_sector, names, [world] * len(names)))
+    record = {"date": f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S}", "world": world,
+              "inputs": inputs_fingerprint(world), "window_days": config.WINDOW_DAYS, "sectors": sectors}
+    os.makedirs(os.path.dirname(results_path) or ".", exist_ok=True)
+    with open(results_path, "w") as f:
         json.dump(record, f, indent=2, default=float)
     text = format_run(record)
     with open(log_path, "a") as f:
         f.write(text + "\n")
     print(text)
-    print(f"Wrote {path}; appended to {log_path}")
+    print(f"Wrote {results_path}; appended to {log_path}")
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1] if len(sys.argv) > 1 else "audit")

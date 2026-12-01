@@ -2,7 +2,8 @@
 asking"): the Section 1 outputs, the Section 4 calibration numbers, Agan and
 Starr's audit, and the value of asking, for each sector and regime.
 
-    python3 outcomes.py      # appends tables to config.OUTCOME_LOG_PATH
+    python3 outcomes.py          # appends tables to config.OUTCOME_LOG_PATH (the audit world's fit)
+    python3 outcomes.py hiring   # with another world's fit (SPEC.md, Change #24)
 
 Everything comes from flows.py (exact; no sampling). Values are per opening
 (one job over config.WINDOW_DAYS days) and in days of surplus unless named
@@ -12,6 +13,7 @@ otherwise.
 import datetime
 import json
 import os
+import sys
 
 import numpy as np
 import pandas as pd
@@ -227,11 +229,12 @@ def sector_tables(name):
             "values": fitting.current(name)}
 
 
-def format_run(tables, when):
+def format_run(tables, when, world="audit"):
     lines = [
         "=" * 100,
-        f"Run {when:%Y-%m-%d %H:%M:%S}",
-        f"tau (later decisions) {config.LOGIT_SCALE} | h {config.ADMIT_RATE}; each sector's other values are listed below",
+        f"Run {when:%Y-%m-%d %H:%M:%S}, {world} world",
+        f"tau (later decisions) {config.LOGIT_SCALE} | tau_screen {config.SCREEN_LOGIT_SCALE} | h {config.ADMIT_RATE}; "
+        "each sector's other values are listed below",
         f"Per opening over a {config.WINDOW_DAYS}-day window, in days of surplus unless named. "
         "See SPEC.md, \"Outcomes and value of asking\".",
         "",
@@ -240,7 +243,7 @@ def format_run(tables, when):
         lines.append(f"{table['sector']} (s = ${table['s']:.2f} a day)")
         v = table["values"]
         lines.append(f"Values: {table.get('source', 'config placeholders')}: kappa {v['bias_kappa']:.4g} | "
-                     f"beta_B {v['group_b_penalty']:.4g} | tau_screen {v['screen_logit_scale']:.4g} | "
+                     f"beta_B {v['group_b_penalty']:.4g} | omega {v['box_attention']:.4g} | "
                      f"lambda {v['applicants_per_day']:.4g} | d_x {v['resume_separation']:.4g} | "
                      f"t_int {v['days_to_interview']} | a {v['offer_accept_rate']:.4g} | pi_r "
                      + ", ".join(f"{l} {v['record_penalty_' + l]:.4g}" for l in ("minor_misd", "serious_misd", "felony"))
@@ -253,17 +256,18 @@ def format_run(tables, when):
     return "\n".join(lines)
 
 
-def main(log_path=None, calibration_path=None):
-    """Every sector's tables, each run with its fitted values from calibration_path when that
-    fit is current (made with today's inputs), else with config's placeholders."""
+def main(log_path=None, calibration_path=None, world="audit"):
+    """Every sector's tables, each run with its fitted values from calibration_path (the world's
+    results file by default) when that fit is current (made with today's inputs, for this world),
+    else with config's placeholders."""
     import calibration as fitting                          # calibration.py imports this module
     log_path = log_path or config.OUTCOME_LOG_PATH
-    calibration_path = calibration_path or config.CALIBRATION_PATH
+    calibration_path = calibration_path or fitting.path(world)
     fitted, source = {}, "config placeholders"
     if os.path.exists(calibration_path):
         with open(calibration_path) as f:
             record = json.load(f)
-        if record["inputs"] == fitting.inputs_fingerprint():
+        if record["inputs"] == fitting.inputs_fingerprint(world):
             fitted = {name: res["values"] for name, res in record["sectors"].items()}
             source = f"fitted ({calibration_path}, {record['date']})"
         else:
@@ -274,7 +278,7 @@ def main(log_path=None, calibration_path=None):
     for name in names:
         with fitting.use(name, fitted.get(name, {})):
             tables.append({**sector_tables(name), "source": source if name in fitted else "config placeholders"})
-    text = format_run(tables, datetime.datetime.now())
+    text = format_run(tables, datetime.datetime.now(), world)
     os.makedirs(os.path.dirname(log_path) or ".", exist_ok=True)
     with open(log_path, "a") as f:
         f.write(text + "\n")
@@ -283,4 +287,4 @@ def main(log_path=None, calibration_path=None):
 
 
 if __name__ == "__main__":
-    main()
+    main(world=sys.argv[1] if len(sys.argv) > 1 else "audit")

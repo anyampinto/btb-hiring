@@ -229,3 +229,16 @@ def test_stale_calibration_is_not_used(tmp_path, monkeypatch, capsys):
     assert "stale" in capsys.readouterr().out
     retail = open(log).read().split("Retail trade")[1].split("Accommodation")[0]
     assert "config placeholders" in retail and "kappa 1 |" in retail
+
+
+def test_each_world_reads_its_own_fit(tmp_path, monkeypatch):
+    """SPEC.md Change #24: a hiring-world fit is current only for the hiring world."""
+    import calibration
+    monkeypatch.setattr(config, "WINDOW_DAYS", 20)
+    fit, log = str(tmp_path / "calibration_hiring.json"), str(tmp_path / "outcomes.txt")
+    write_fit(fit, calibration.inputs_fingerprint("hiring"), {"box_attention": 0.25})
+    outcomes.main(log, fit, world="hiring")
+    text = open(log).read()
+    assert "hiring world" in text and "omega 0.25" in text.split("Retail trade")[1].split("Accommodation")[0]
+    outcomes.main(log, fit, world="audit")
+    assert "config placeholders" in open(log).read().split("Run ")[-1].split("Accommodation")[0]

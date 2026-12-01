@@ -249,7 +249,10 @@ CALIBRATION_TARGETS = {
     "race_gap": {"R0": 0.07, "R1": 0.43},         # Agan & Starr, box removers
     "record_effect": {"R0": 0.63},                # Agan & Starr, +63%
     "days_to_fill": {"check": 39},                # SHRM 2026, first fill
-    "group_b_hires_change": {"R1": -0.051},       # Doleac & Hansen 2020 (Northeast -0.074)
+    "group_b_hires_change": {"R1": -0.07},        # Doleac & Hansen 2020: -5.1% employment, which their fn. 35
+                                                  # turns into 7% fewer hires (Northeast -7.4%, about -10%)
+    "offer_change_any_record": {"R0->R2": -0.0053},      # Weiss Table 3, col. 1 (SE 0.0089): R2 minus R0
+    "offer_change_any_record_max": {"R0->R2": 0.0121},   # the top of its 95% interval (hiring_max world)
     "employer_belief_b": {"R1": 0.87},            # Agan & Starr's backed-out prior (a check)
 }
 
@@ -271,7 +274,9 @@ CAREERPLUG = {
 # SPEC.md, Section 4, "How the calibration runs". Each sector is fitted separately; the
 # result goes to CALIBRATION_PATH (with the inputs it was fitted with) and a readable table
 # is appended to CALIBRATION_LOG_PATH.
-CALIBRATION_PATH = "results/calibration.json"
+CALIBRATION_PATH = "results/calibration.json"                        # the audit world (SPEC.md, Change #24)
+CALIBRATION_HIRING_PATH = "results/calibration_hiring.json"          # the real hiring world
+CALIBRATION_HIRING_MAX_PATH = "results/calibration_hiring_max.json"  # ... at the top of Weiss's interval
 CALIBRATION_LOG_PATH = "results/calibration_runs.txt"
 CALIBRATION_MAX_ROUNDS = 10
 CALIBRATION_BOUNDS = {                 # "d": the interview's score separation (d_x must stay below it)
@@ -280,7 +285,7 @@ CALIBRATION_BOUNDS = {                 # "d": the interview's score separation (
     "offer_accept_rate": (0.542, 1.0),
     "apply_rate": (1e-4, 1.0),
     "record_penalty": (0.0, 300.0),
-    "screen_logit_scale": ("tau", 20.0),  # from tau (LOGIT_SCALE) up
+    "box_attention": (0.0, 1.0),
     "group_b_penalty": (0.0, 100.0),
     "bias_kappa": (0.05, 50.0),
     "days_to_interview": (3, 14),
@@ -296,4 +301,6 @@ CALIBRATION_TOLERANCE = {
     "applicants_per_hire": 1.0,
     "applicant_to_interview": 0.0005,
     "vacant_days_per_hire": 0.5,       # t_int is whole days: met at its closest day
+    "offer_change": 0.0002,            # Weiss's R0 -> R2 change, 0.02 points
+    "group_b_hires_change": 0.002,     # Doleac and Hansen's R0 -> R1 change, 0.2 points
 }
