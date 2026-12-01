@@ -9,7 +9,8 @@ python3 -m pytest          # all tests
 python3 pull_sector_inputs.py   # writes data/sector_inputs.csv (spec's sector table)
 python3 reward.py          # prints each sector's daily surplus by days on the job (needs data/sector_inputs.csv)
 python3 solver.py          # solves every sector and regime; appends a results table to results/solver_runs.txt
-python3 outcomes.py        # what happens under each policy; appends outputs and calibration numbers to results/outcome_runs.txt
+python3 calibration.py     # fits every sector's calibrated values (in parallel); writes results/calibration.json, appends results/calibration_runs.txt
+python3 outcomes.py        # what happens under each policy (each sector with its fitted values when the fit is current); appends outputs and calibration numbers to results/outcome_runs.txt
 ```
 
 - `config.py`: every number, with its source.
@@ -18,9 +19,12 @@ python3 outcomes.py        # what happens under each policy; appends outputs and
 - `reward.py`: the spec's reward in days of surplus: surplus unit s, vacancy value, ramp-up u(q, k), daily separation chance, hiring costs, employer penalties (planning only), and one-day steps for V_E and V_new used by the solver.
 - `beliefs.py`: the employer's beliefs about record (with bias κ on group B's odds) and quality, and forecasts of the next ASK answer, check result, and interview score.
 - `solver.py`: backward induction over days left. Planning (the employer's view), evaluation (its policy scored with the truth), and the benchmark (unbiased, strict best choices; saved to `results/benchmark_policy.npz`, re-solved only when its inputs change). Each run appends to `results/solver_runs.txt`.
-- `flows.py`: pushes probability forward through the employer's policy, day by day, carrying hidden record and quality; counts interviews, offers, hires, rescissions, separations, vacant days, and surplus exactly (no sampling).
+- `flows.py`: pushes probability forward through the employer's policy, day by day (including the daily pile of applications), carrying hidden record and quality; counts interviews, offers, hires, rescissions, separations, vacant days, and surplus exactly (no sampling).
 - `outcomes.py`: turns the flows into the spec's Section 1 outputs and Section 4 calibration numbers (with targets), runs Agan and Starr's audit, and reports the value of asking. Each run appends to `results/outcome_runs.txt`.
+- `calibration.py`: fits each sector's calibrated values (λ, d_x, a, α_apply, π_r, τ_screen, β_B, κ, t_int) to the published targets, one value at a time by bisection, in rounds; reports any target that can't be reached within its bounds (SPEC.md Section 4, "How the calibration runs").
+- `CALIBRATION_PLAIN_ENGLISH.md`: the calibration design in plain language.
 - `test_flows.py`: the flows' books equal the solver's J_eval for every sector and regime; probability is conserved; a Monte Carlo of openings agrees.
+- `test_calibration.py`: bisection, unreachable targets reported, each value moving its target the right way, and recovering known values from their own targets.
 - `test_outcomes.py`: audit and definitions against hand calculations, expected directions as π_r, β_B, and κ move, and the run log.
 - `test_beliefs.py`, `test_solver.py`: checks against simulated data, hand calculations, and expected directions as τ, κ, and β_B move.
 - `test_reward.py`: checks reward.py against the spec's ramp table and worked example.
