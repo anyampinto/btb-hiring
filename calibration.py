@@ -6,7 +6,8 @@ runs"; Changes #15, #19, #22).
 
 Each value is paired with the one target it moves most (SPECS). Bisection fits one value at
 a time, holding the others, in rounds, until every target is met or CALIBRATION_MAX_ROUNDS
-pass. lambda and d_x move the same two targets, so they are solved together: for each
+pass; after the first round each value moves CALIBRATION_DAMPING of the way to its new fit, since
+coupled values otherwise swing between two answers (Change #24). lambda and d_x move the same two targets, so they are solved together: for each
 lambda tried, d_x is bisected to hit the interview rate, and lambda to hit applicants per
 hire. A target that cannot be met within its value's bounds leaves the value at the nearest
 bound and is reported as unreachable; no target is traded against another.
@@ -322,6 +323,17 @@ def _fit_one(sector, name, values, goal, first_round, world="audit"):
     return r["value"], r["unreachable"]
 
 
+def _damp(name, old, new, first_round, unreachable):
+    """Move CALIBRATION_DAMPING of the way from old to new after the first round. Whole-day values,
+    and a value sent to its bound by an unreachable target, take the full step."""
+    s = SPEC[name]
+    if first_round or s["integer"] or unreachable or old == new:
+        return new
+    if s["log"]:
+        return math.exp(math.log(old) + config.CALIBRATION_DAMPING * (math.log(new) - math.log(old)))
+    return old + config.CALIBRATION_DAMPING * (new - old)
+
+
 def _fit_funnel(sector, values, goal, first_round):
     """lambda and d_x together: for each lambda, d_x hits the interview rate; lambda hits
     applicants per hire."""
@@ -372,11 +384,12 @@ def fit(sector, start=None, targets=None, names=None, max_rounds=None, verbose=T
         first = round_number == 1
         if all(n in names for n in FUNNEL):
             for n, (v, flag) in _fit_funnel(sector, values, goal, first).items():
-                values[n], unreachable[SPEC[n]["target"]] = v, flag
+                values[n], unreachable[SPEC[n]["target"]] = _damp(n, values[n], v, first, flag), flag
         for n in names:
             if n in FUNNEL and all(m in names for m in FUNNEL):
                 continue
-            values[n], unreachable[spec(n, world)["target"]] = _fit_one(sector, n, values, goal, first, world)
+            v, flag = _fit_one(sector, n, values, goal, first, world)
+            values[n], unreachable[spec(n, world)["target"]] = _damp(n, values[n], v, first, flag), flag
         misses = {}
         for target in fitted:
             got = reached(sector, values, pairing[target])

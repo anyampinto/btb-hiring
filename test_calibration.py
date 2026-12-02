@@ -196,6 +196,23 @@ def test_fingerprint_covers_the_targets_the_fit_uses(monkeypatch):
     assert calibration.inputs_fingerprint() != before
 
 
+def test_coupled_values_that_swing_still_settle(monkeypatch):
+    """The sensitivity refits (food, Dec 1 2026) swung between two answers: kappa 1.2 <-> 2.4,
+    omega 0.39 <-> 0.58, each round hitting its own target and undoing the other's. A two-value
+    model with the same swing (record effect = omega + a, start rate = a - omega): one value at
+    a time, the values trade places every round and never settle (SPEC.md, "The search")."""
+    def reached(sector, values, s):
+        omega, a = values["box_attention"], values["offer_accept_rate"]
+        return {"record_effect": omega + a, "start_rate_no_record": a - omega}[s["target"]]
+    monkeypatch.setattr(calibration, "reached", reached)
+    fit = calibration.fit(SECTOR, targets={"record_effect": 1.3, "start_rate_no_record": 0.3},
+                          names=["box_attention", "offer_accept_rate"],
+                          start={"box_attention": 0.2, "offer_accept_rate": 0.65}, verbose=False)
+    assert all(m["met"] for m in fit["misses"].values()), fit["misses"]
+    assert fit["values"]["box_attention"] == pytest.approx(0.5, abs=0.01)
+    assert fit["values"]["offer_accept_rate"] == pytest.approx(0.8, abs=0.01)
+
+
 def test_best_round_has_the_fewest_misses_and_ties_go_to_the_later_round():
     def round_(*met):
         return {"values": {}, "misses": {f"t{i}": {"met": m, "unreachable": False, "gap": 0.0 if m else 1.0}
