@@ -314,7 +314,7 @@ def _fit_one(sector, name, values, goal, first_round, world="audit"):
         v = min(finite, key=lambda k: abs(finite[k] - target)) if finite else values[name]
         unreachable = bool(finite) and not (min(finite.values()) <= target <= max(finite.values()))
         return v, unreachable
-    tol = tolerance(spec_["target"], target)
+    tol = config.CALIBRATION_AIM * tolerance(spec_["target"], target)
     r = bisect(f, target, *_bracket(name, values[name], first_round), tol, log=spec_["log"])
     if r["unreachable"] and not first_round:                 # the narrow bracket missed: widen
         r = bisect(f, target, *bounds(name), tol, log=spec_["log"])
@@ -343,15 +343,15 @@ def _fit_funnel(sector, values, goal, first_round):
     def per_hire(lam_value):
         g = lambda d: measure(sector, {**values, lam["name"]: lam_value, dx["name"]: d}, "R1")[dx["measure"]]
         target = goal[dx["target"]]
-        r = bisect(g, target, *_bracket(dx["name"], values[dx["name"]], first_round),
-                   tolerance(dx["target"], target), log=dx["log"])
+        tol = config.CALIBRATION_AIM * tolerance(dx["target"], target)
+        r = bisect(g, target, *_bracket(dx["name"], values[dx["name"]], first_round), tol, log=dx["log"])
         if r["unreachable"] and not first_round:
-            r = bisect(g, target, *bounds(dx["name"]), tolerance(dx["target"], target), log=dx["log"])
+            r = bisect(g, target, *bounds(dx["name"]), tol, log=dx["log"])
         inner[lam_value] = (r["value"], r["unreachable"])
         return measure(sector, {**values, lam["name"]: lam_value, dx["name"]: r["value"]}, "R1")[lam["measure"]]
 
     target = goal[lam["target"]]
-    tol = tolerance(lam["target"], target)
+    tol = config.CALIBRATION_AIM * tolerance(lam["target"], target)
     r = bisect(per_hire, target, *_bracket(lam["name"], values[lam["name"]], first_round), tol, log=True)
     if r["unreachable"] and not first_round:
         r = bisect(per_hire, target, *bounds(lam["name"]), tol, log=True)

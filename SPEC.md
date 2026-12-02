@@ -1067,7 +1067,10 @@ the penalties are coupled, and full steps swung between two answers in the
 sensitivity refits (food: κ 1.2 ↔ 2.4, ω 0.39 ↔ 0.58), each round meeting its
 own target and undoing the others'. t_int, and a value sent to its bound by an
 unreachable target, take the full step. A point where every target is met is
-the same either way; only the path to it changes. λ and d_x move the same
+the same either way; only the path to it changes. Each bisection aims within
+a quarter of its target's tolerance (a target is still met within the whole
+tolerance), so the slack coupled values leave each other does not push a
+neighbour's target out **[Change #24]**. λ and d_x move the same
 two targets, so they are solved together: for each λ tried, d_x is bisected
 to hit applicant → interview, and λ is bisected to hit applicants per hire.
 t_int is whole days, so it takes the value from 3 to 14 that comes closest.

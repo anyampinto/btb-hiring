@@ -282,6 +282,9 @@ CALIBRATION_MAX_ROUNDS = 10
 CALIBRATION_DAMPING = 0.5             # after round 1, each value moves this share of the way to its own
                                       # fit (on a log scale for log values); coupled values (omega, kappa,
                                       # the penalties) otherwise swing between two answers (SPEC.md, "The search")
+CALIBRATION_AIM = 0.25                # bisection aims within this share of a target's tolerance, so the
+                                      # slack coupled values leave each other stays inside it (a target is
+                                      # still met within its full tolerance)
 CALIBRATION_BOUNDS = {                 # "d": the interview's score separation (d_x must stay below it)
     "applicants_per_day": (0.2, 40.0),
     "resume_separation": (0.0, "d"),

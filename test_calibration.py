@@ -213,6 +213,17 @@ def test_coupled_values_that_swing_still_settle(monkeypatch):
     assert fit["values"]["offer_accept_rate"] == pytest.approx(0.8, abs=0.01)
 
 
+def test_each_value_aims_well_inside_its_tolerance(monkeypatch):
+    """Bisection stopped anywhere inside a target's tolerance, and coupled values then pushed
+    each other's targets just past it: the damped food refit ended 1.2 and 1.7 tolerances off
+    (start ratio, felony; race gap, R1). Each value now aims within CALIBRATION_AIM of it."""
+    monkeypatch.setattr(calibration, "reached", lambda sector, values, s: values["box_attention"])
+    goal = {"record_effect": 0.537}
+    v, unreachable = calibration._fit_one(SECTOR, "box_attention", calibration.current(SECTOR), goal, True)
+    tol = calibration.tolerance("record_effect", 0.537)
+    assert not unreachable and abs(v - 0.537) <= config.CALIBRATION_AIM * tol
+
+
 def test_best_round_has_the_fewest_misses_and_ties_go_to_the_later_round():
     def round_(*met):
         return {"values": {}, "misses": {f"t{i}": {"met": m, "unreachable": False, "gap": 0.0 if m else 1.0}
