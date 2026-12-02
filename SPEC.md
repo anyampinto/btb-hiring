@@ -1058,7 +1058,7 @@ Section 3. The R1 runs stand for "today": NJ's law.
 
 **The search.** Bisection, one value at a time, on its own target, holding
 the others at their current values; then the next value; and around again
-until every target is met (or found unreachable) or 10 rounds have passed;
+until every target is met (or found unreachable) or 15 rounds have passed (10 before damping);
 if the rounds run out first, the round with the fewest open targets is kept
 (ties go to the later round), not simply the last. After the first round,
 each value moves only half of the way (on a log scale for the values searched

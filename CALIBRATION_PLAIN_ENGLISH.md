@@ -83,7 +83,9 @@ A few things stay fixed and don't get fitted:
 
 ## How it finds the values
 
-It's like tuning a guitar. Tighten one string until it's in tune, move to the next, then come back around. Tuning one string nudges the others a little, so you keep cycling until everything is in tune, or give up after 10 rounds.
+It's like tuning a guitar. Tighten one string until it's in tune, move to the next, then come back around. Tuning one string nudges the others a little, so you keep cycling until everything is in tune, or give up after 15 rounds.
+
+Some strings pull on each other hard: box attention, the race bias and the record penalties. Turned all the way each time, they kept knocking each other out of tune, and the fit flipped between two settings forever. So after the first round, each knob now turns only halfway toward where it wants to go, and each one is tuned a bit finer than "in tune" needs, so the small slack left on one doesn't push its neighbour out. The fit lands in the same place when it settles; it just gets there without swinging.
 
 Each setting is searched by "too high? go lower; too low? go higher," halving the range each time. Each setting has sensible limits, so a record penalty can't go over 300 days. Close enough counts as hit, like being within 1% of the target.
 
