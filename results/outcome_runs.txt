@@ -615,3 +615,522 @@ group_b_hires             0.129   0.109   0.079
 employer_belief_b         0.771   0.771   0.771              0.870 (R1)
 group_b_hires_change      0.000  -0.160  -0.392             -0.051 (R1)
 
+====================================================================================================
+Run 2026-12-01 16:44:21, audit world
+tau (later decisions) 0.1 | tau_screen 0.1 | h 1.0; each sector's other values are listed below
+Per opening over a 365-day window, in days of surplus unless named. See SPEC.md, "Outcomes and value of asking".
+
+Retail trade (s = $93.32 a day)
+Values: fitted (results/calibration.json, 2026-12-01 16:41:43): kappa 1.987 | beta_B 0 | omega 0.4359 | lambda 0.5828 | d_x 0.629 | t_int 4 | a 0.5477 | pi_r minor_misd 42.47, serious_misd 42.36, felony 60.04 | alpha minor_misd 0.2962, serious_misd 0.2955, felony 0.0546
+Outputs
+                                            R0      R1      R2
+J_eval                                   218.9   220.3   220.1
+delay_cost_days                          0.000   -1.38   -1.18
+delay_cost_dollars                       0.000  -128.9  -110.3
+long_run_delay_cost_days                 0.000  -0.075  -0.099
+long_run_delay_cost_dollars              0.000   -7.00   -9.26
+long_run_per_year                        294.1   294.2   294.2
+days_to_fill                             52.46   50.71   51.01
+p_no_hire                                0.000   0.000   0.000
+vacant_days_per_hire                     52.98   51.18   51.50
+quits                                    0.252   0.253   0.253
+firings                                  0.104   0.105   0.105
+refills                                  0.296   0.300   0.300
+ramp_loss                                44.54   44.66   44.64
+hires_with_record_true_minor_misd        0.007   0.010   0.011
+hires_with_record_true_serious_misd      0.016   0.023   0.026
+hires_with_record_true_felony            0.002   0.003   0.003
+hires_with_record_flagged_minor_misd     0.013   0.015   0.016
+hires_with_record_flagged_serious_misd   0.029   0.034   0.036
+hires_with_record_flagged_felony         0.004   0.004   0.004
+group_gap_good                            1.34    1.40    1.56
+legal_exposure_per_1000                  691.9   116.1   27.63
+wrongful_per_1000                        0.000   0.000   0.000
+interview_hours_per_hire                  4.11    3.97    3.97
+value_of_asking_applied_employer         0.018   0.018   0.025
+value_of_asking_applied_true             0.000   0.000   0.000
+value_of_asking_interviewed_employer         —   0.033   0.031
+value_of_asking_interviewed_true             —   0.000   0.000
+value_of_asking_offered_employer         0.106   0.134   0.141
+value_of_asking_offered_true            -0.000   0.000   0.000
+Calibration numbers (target, with the regime it applies to)
+                             R0      R1      R2                               target
+offer_share_minor_misd    0.015   0.017   0.019                           0.019 (R2)
+offer_share_serious_misd  0.034   0.038   0.042                           0.042 (R2)
+offer_share_felony        0.005   0.005   0.006                           0.006 (R2)
+offer_share_any_record    0.054   0.060   0.067                                     
+start_rate_no_record      0.545   0.544   0.542                           0.542 (R2)
+start_ratio_minor_misd    0.841   0.868   0.831                           0.830 (R2)
+start_ratio_serious_misd  0.845   0.887   0.858                           0.860 (R2)
+start_ratio_felony        0.786   0.774   0.736                           0.740 (R2)
+hires_with_record         0.046   0.053   0.057                           0.054 (R2)
+applicants_per_hire       17.50   16.72   16.86                           17.44 (R1)
+applicant_to_interview    0.224   0.226   0.224                           0.147 (R1)
+interview_to_hire         0.256   0.264   0.264                           0.390 (R1)
+race_gap                  0.349   0.430   0.586               0.070 (R0), 0.430 (R1)
+record_effect             0.628   0.000   0.000                           0.630 (R0)
+days_to_fill              52.46   50.71   51.01                        39.00 (check)
+vacant_days_per_hire      52.98   51.18   51.50                           29.84 (R1)
+group_b_hires             0.123   0.118   0.107                                     
+employer_belief_b         0.395   0.395   0.395                           0.870 (R1)
+group_b_hires_change      0.000  -0.041  -0.137                          -0.070 (R1)
+offer_change_any_record   0.000   0.006   0.013  -0.005 (R0->R2), 0.012 (R0->R2 max)
+
+Accommodation and food services (s = $46.71 a day)
+Values: fitted (results/calibration.json, 2026-12-01 16:41:43): kappa 2.155 | beta_B 0 | omega 0.5203 | lambda 1.405 | d_x 0.511 | t_int 3 | a 0.542 | pi_r minor_misd 35.02, serious_misd 19.53, felony 52.68 | alpha minor_misd 0.2818, serious_misd 0.2768, felony 0.05081
+Outputs
+                                             R0      R1      R2
+J_eval                                    192.9   192.9   192.9
+delay_cost_days                           0.000  -0.036   0.017
+delay_cost_dollars                        0.000   -1.67   0.771
+long_run_delay_cost_days                  0.000  -0.124  -0.096
+long_run_delay_cost_dollars               0.000   -5.80   -4.47
+long_run_per_year                         264.9   265.1   265.0
+days_to_fill                              38.01   38.13   38.16
+p_no_hire                                 0.000   0.000   0.000
+vacant_days_per_hire                      38.37   38.49   38.52
+quits                                     0.431   0.430   0.430
+firings                                   0.113   0.114   0.114
+refills                                   0.482   0.481   0.480
+ramp_loss                                 64.35   64.31   64.31
+hires_with_record_true_minor_misd         0.009   0.013   0.013
+hires_with_record_true_serious_misd       0.019   0.028   0.029
+hires_with_record_true_felony             0.002   0.003   0.003
+hires_with_record_flagged_minor_misd      0.014   0.016   0.016
+hires_with_record_flagged_serious_misd    0.030   0.036   0.036
+hires_with_record_flagged_felony          0.004   0.004   0.005
+group_gap_good                             1.24    1.33    1.29
+legal_exposure_per_1000                 1,344.2   128.2   25.47
+wrongful_per_1000                         0.000   0.000   0.000
+interview_hours_per_hire                   4.13    4.12    4.12
+value_of_asking_applied_employer          0.006   0.006   0.010
+value_of_asking_applied_true              0.002   0.002   0.002
+value_of_asking_interviewed_employer          —   0.025   0.025
+value_of_asking_interviewed_true              —  -0.000  -0.000
+value_of_asking_offered_employer          0.109   0.108   0.108
+value_of_asking_offered_true              0.000   0.000   0.000
+Calibration numbers (target, with the regime it applies to)
+                             R0      R1      R2                               target
+offer_share_minor_misd    0.015   0.018   0.019                           0.019 (R2)
+offer_share_serious_misd  0.033   0.039   0.042                           0.042 (R2)
+offer_share_felony        0.005   0.006   0.006                           0.006 (R2)
+offer_share_any_record    0.053   0.062   0.067                                     
+start_rate_no_record      0.540   0.540   0.539                           0.542 (R2)
+start_ratio_minor_misd    0.905   0.915   0.838                           0.830 (R2)
+start_ratio_serious_misd  0.909   0.922   0.859                           0.860 (R2)
+start_ratio_felony        0.792   0.781   0.742                           0.740 (R2)
+hires_with_record         0.048   0.056   0.057                           0.054 (R2)
+applicants_per_hire       26.72   26.92   26.84                           27.21 (R1)
+applicant_to_interview    0.147   0.146   0.146                           0.147 (R1)
+interview_to_hire         0.254   0.255   0.255                           0.250 (R1)
+race_gap                  0.210   0.428   0.418               0.070 (R0), 0.430 (R1)
+record_effect             0.638   0.000   0.000                           0.630 (R0)
+days_to_fill              38.01   38.13   38.16                        39.00 (check)
+vacant_days_per_hire      38.37   38.49   38.52                           32.97 (R1)
+group_b_hires             0.152   0.142   0.142                                     
+employer_belief_b         0.400   0.400   0.400                           0.870 (R1)
+group_b_hires_change      0.000  -0.067  -0.065                          -0.070 (R1)
+offer_change_any_record   0.000   0.009   0.014  -0.005 (R0->R2), 0.012 (R0->R2 max)
+
+Health care and social assistance (s = $42.93 a day)
+Values: fitted (results/calibration.json, 2026-12-01 16:41:43): kappa 4.332 | beta_B 3.975 | omega 0.8986 | lambda 0.366 | d_x 0.62 | t_int 3 | a 0.542 | pi_r minor_misd 63.14, serious_misd 62.97, felony 103 | alpha minor_misd 0.3116, serious_misd 0.3108, felony 0.06043
+Outputs
+                                             R0      R1      R2
+J_eval                                    110.0   109.1   108.0
+delay_cost_days                           0.000   0.854    1.94
+delay_cost_dollars                        0.000   36.65   83.16
+long_run_delay_cost_days                  0.000   0.106   0.192
+long_run_delay_cost_dollars               0.000    4.56    8.23
+long_run_per_year                         249.5   249.4   249.3
+days_to_fill                              85.21   86.51   88.13
+p_no_hire                                 0.012   0.013   0.015
+vacant_days_per_hire                      90.18   91.93   94.14
+quits                                     0.174   0.173   0.172
+firings                                   0.066   0.066   0.065
+refills                                   0.168   0.166   0.163
+ramp_loss                                 91.84   91.53   91.14
+hires_with_record_true_minor_misd         0.010   0.011   0.011
+hires_with_record_true_serious_misd       0.022   0.024   0.027
+hires_with_record_true_felony             0.003   0.003   0.003
+hires_with_record_flagged_minor_misd      0.014   0.015   0.015
+hires_with_record_flagged_serious_misd    0.032   0.033   0.036
+hires_with_record_flagged_felony          0.004   0.004   0.005
+group_gap_good                             1.20    1.40    1.91
+legal_exposure_per_1000                 1,902.1   193.7   23.17
+wrongful_per_1000                         0.000   0.000   0.000
+interview_hours_per_hire                   4.08    4.11    4.18
+value_of_asking_applied_employer          0.015   0.016   0.025
+value_of_asking_applied_true              0.004   0.004   0.004
+value_of_asking_interviewed_employer          —   0.072   0.068
+value_of_asking_interviewed_true              —  -0.000  -0.000
+value_of_asking_offered_employer          0.295   0.314   0.301
+value_of_asking_offered_true             -0.000  -0.000  -0.000
+Calibration numbers (target, with the regime it applies to)
+                             R0      R1      R2                               target
+offer_share_minor_misd    0.015   0.015   0.019                           0.019 (R2)
+offer_share_serious_misd  0.033   0.034   0.042                           0.042 (R2)
+offer_share_felony        0.005   0.005   0.006                           0.006 (R2)
+offer_share_any_record    0.053   0.055   0.067                                     
+start_rate_no_record      0.542   0.542   0.538                           0.542 (R2)
+start_ratio_minor_misd    0.975   0.974   0.811                           0.830 (R2)
+start_ratio_serious_misd  0.975   0.974   0.844                           0.860 (R2)
+start_ratio_felony        0.866   0.847   0.744                           0.740 (R2)
+hires_with_record         0.051   0.053   0.056                           0.054 (R2)
+applicants_per_hire       25.97   26.58   27.26                           26.16 (R1)
+applicant_to_interview    0.150   0.147   0.146                           0.147 (R1)
+interview_to_hire         0.257   0.255   0.251                           0.260 (R1)
+race_gap                  0.067   0.428   0.529               0.070 (R0), 0.430 (R1)
+record_effect             0.574   0.000   0.000                           0.630 (R0)
+days_to_fill              85.21   86.51   88.13                        39.00 (check)
+vacant_days_per_hire      90.18   91.93   94.14                           59.02 (R1)
+group_b_hires             0.125   0.107   0.080                                     
+employer_belief_b         0.602   0.602   0.602                           0.870 (R1)
+group_b_hires_change      0.000  -0.137  -0.358                          -0.070 (R1)
+offer_change_any_record   0.000   0.002   0.014  -0.005 (R0->R2), 0.012 (R0->R2 max)
+
+====================================================================================================
+Run 2026-12-01 16:44:30, hiring world
+tau (later decisions) 0.1 | tau_screen 0.1 | h 1.0; each sector's other values are listed below
+Per opening over a 365-day window, in days of surplus unless named. See SPEC.md, "Outcomes and value of asking".
+
+Retail trade (s = $93.32 a day)
+Values: fitted (results/calibration_hiring.json, 2026-12-01 16:41:30): kappa 1 | beta_B 0 | omega 0 | lambda 0.5682 | d_x 0.629 | t_int 4 | a 0.542 | pi_r minor_misd 42.64, serious_misd 42.6, felony 60.22 | alpha minor_misd 0.2745, serious_misd 0.2788, felony 0.05191
+Outputs
+                                            R0      R1      R2
+J_eval                                   219.9   219.9   219.9
+delay_cost_days                          0.000   0.000   0.000
+delay_cost_dollars                       0.000   0.000   0.000
+long_run_delay_cost_days                 0.000   0.000   0.000
+long_run_delay_cost_dollars              0.000   0.000   0.000
+long_run_per_year                        293.9   293.9   293.9
+days_to_fill                             50.87   50.87   50.87
+p_no_hire                                0.000   0.000   0.000
+vacant_days_per_hire                     51.35   51.35   51.35
+quits                                    0.253   0.253   0.253
+firings                                  0.105   0.105   0.105
+refills                                  0.300   0.300   0.300
+ramp_loss                                44.62   44.62   44.62
+hires_with_record_true_minor_misd        0.011   0.011   0.011
+hires_with_record_true_serious_misd      0.026   0.026   0.026
+hires_with_record_true_felony            0.003   0.003   0.003
+hires_with_record_flagged_minor_misd     0.016   0.016   0.016
+hires_with_record_flagged_serious_misd   0.037   0.037   0.037
+hires_with_record_flagged_felony         0.005   0.005   0.005
+group_gap_good                            1.35    1.35    1.35
+legal_exposure_per_1000                  27.34   27.34   27.34
+wrongful_per_1000                        0.000   0.000   0.000
+interview_hours_per_hire                  3.95    3.95    3.95
+value_of_asking_applied_employer         0.000   0.000   0.000
+value_of_asking_applied_true             0.000   0.000   0.001
+value_of_asking_interviewed_employer         —   0.000   0.000
+value_of_asking_interviewed_true             —   0.003   0.003
+value_of_asking_offered_employer         0.148   0.148   0.148
+value_of_asking_offered_true            -0.000  -0.000  -0.000
+Calibration numbers (target, with the regime it applies to)
+                             R0     R1     R2                               target
+offer_share_minor_misd    0.018  0.018  0.018                           0.019 (R2)
+offer_share_serious_misd  0.042  0.042  0.042                           0.042 (R2)
+offer_share_felony        0.006  0.006  0.006                           0.006 (R2)
+offer_share_any_record    0.066  0.066  0.066                                     
+start_rate_no_record      0.536  0.536  0.536                           0.542 (R2)
+start_ratio_minor_misd    0.855  0.855  0.855                           0.830 (R2)
+start_ratio_serious_misd  0.866  0.866  0.866                           0.860 (R2)
+start_ratio_felony        0.745  0.745  0.745                           0.740 (R2)
+hires_with_record         0.057  0.057  0.057                           0.054 (R2)
+applicants_per_hire       16.37  16.37  16.37                           17.44 (R1)
+applicant_to_interview    0.230  0.230  0.230                           0.147 (R1)
+interview_to_hire         0.266  0.266  0.266                           0.390 (R1)
+race_gap                  0.253  0.253  0.253               0.070 (R0), 0.430 (R1)
+record_effect             0.000  0.000  0.000                           0.630 (R0)
+days_to_fill              50.87  50.87  50.87                        39.00 (check)
+vacant_days_per_hire      51.35  51.35  51.35                           29.84 (R1)
+group_b_hires             0.120  0.120  0.120                                     
+employer_belief_b         0.236  0.236  0.236                           0.870 (R1)
+group_b_hires_change      0.000  0.000  0.000                          -0.070 (R1)
+offer_change_any_record   0.000  0.000  0.000  -0.005 (R0->R2), 0.012 (R0->R2 max)
+
+Accommodation and food services (s = $46.71 a day)
+Values: fitted (results/calibration_hiring.json, 2026-12-01 16:41:30): kappa 1 | beta_B 0 | omega 0 | lambda 1.405 | d_x 0.511 | t_int 3 | a 0.542 | pi_r minor_misd 36.6, serious_misd 20.02, felony 42.25 | alpha minor_misd 0.2648, serious_misd 0.2603, felony 0.0483
+Outputs
+                                           R0      R1      R2
+J_eval                                  193.0   193.0   193.0
+delay_cost_days                         0.000   0.000   0.000
+delay_cost_dollars                      0.000   0.000   0.000
+long_run_delay_cost_days                0.000   0.000   0.000
+long_run_delay_cost_dollars             0.000   0.000   0.000
+long_run_per_year                       265.1   265.1   265.1
+days_to_fill                            38.08   38.08   38.08
+p_no_hire                               0.000   0.000   0.000
+vacant_days_per_hire                    38.43   38.43   38.43
+quits                                   0.430   0.430   0.430
+firings                                 0.114   0.114   0.114
+refills                                 0.481   0.481   0.481
+ramp_loss                               64.32   64.32   64.32
+hires_with_record_true_minor_misd       0.012   0.012   0.012
+hires_with_record_true_serious_misd     0.028   0.028   0.028
+hires_with_record_true_felony           0.003   0.003   0.003
+hires_with_record_flagged_minor_misd    0.016   0.016   0.016
+hires_with_record_flagged_serious_misd  0.036   0.036   0.036
+hires_with_record_flagged_felony        0.005   0.005   0.005
+group_gap_good                           1.10    1.10    1.10
+legal_exposure_per_1000                 25.90   25.90   25.90
+wrongful_per_1000                       0.000   0.000   0.000
+interview_hours_per_hire                 4.12    4.12    4.12
+value_of_asking_applied_employer        0.000   0.000   0.000
+value_of_asking_applied_true            0.002   0.002   0.002
+value_of_asking_interviewed_employer        —   0.000   0.000
+value_of_asking_interviewed_true            —  -0.000  -0.000
+value_of_asking_offered_employer        0.089   0.089   0.089
+value_of_asking_offered_true            0.000   0.000   0.000
+Calibration numbers (target, with the regime it applies to)
+                             R0     R1     R2                               target
+offer_share_minor_misd    0.019  0.019  0.019                           0.019 (R2)
+offer_share_serious_misd  0.042  0.042  0.042                           0.042 (R2)
+offer_share_felony        0.006  0.006  0.006                           0.006 (R2)
+offer_share_any_record    0.067  0.067  0.067                                     
+start_rate_no_record      0.539  0.539  0.539                           0.542 (R2)
+start_ratio_minor_misd    0.829  0.829  0.829                           0.830 (R2)
+start_ratio_serious_misd  0.851  0.851  0.851                           0.860 (R2)
+start_ratio_felony        0.742  0.742  0.742                           0.740 (R2)
+hires_with_record         0.057  0.057  0.057                           0.054 (R2)
+applicants_per_hire       26.74  26.74  26.74                           27.21 (R1)
+applicant_to_interview    0.147  0.147  0.147                           0.147 (R1)
+interview_to_hire         0.255  0.255  0.255                           0.250 (R1)
+race_gap                  0.145  0.145  0.145               0.070 (R0), 0.430 (R1)
+record_effect             0.000  0.000  0.000                           0.630 (R0)
+days_to_fill              38.08  38.08  38.08                        39.00 (check)
+vacant_days_per_hire      38.43  38.43  38.43                           32.97 (R1)
+group_b_hires             0.165  0.165  0.165                                     
+employer_belief_b         0.226  0.226  0.226                           0.870 (R1)
+group_b_hires_change      0.000  0.000  0.000                          -0.070 (R1)
+offer_change_any_record   0.000  0.000  0.000  -0.005 (R0->R2), 0.012 (R0->R2 max)
+
+Health care and social assistance (s = $42.93 a day)
+Values: fitted (results/calibration_hiring.json, 2026-12-01 16:41:30): kappa 1 | beta_B 15.01 | omega 0 | lambda 0.366 | d_x 0.629 | t_int 3 | a 0.542 | pi_r minor_misd 61.23, serious_misd 49.75, felony 90.21 | alpha minor_misd 0.2837, serious_misd 0.2809, felony 0.05191
+Outputs
+                                           R0      R1      R2
+J_eval                                  109.4   109.4   109.4
+delay_cost_days                         0.000   0.000   0.000
+delay_cost_dollars                      0.000   0.000   0.000
+long_run_delay_cost_days                0.000   0.000   0.000
+long_run_delay_cost_dollars             0.000   0.000   0.000
+long_run_per_year                       250.4   250.4   250.4
+days_to_fill                            87.08   87.08   87.08
+p_no_hire                               0.014   0.014   0.014
+vacant_days_per_hire                    92.71   92.71   92.71
+quits                                   0.173   0.173   0.173
+firings                                 0.065   0.065   0.065
+refills                                 0.165   0.165   0.165
+ramp_loss                               91.46   91.46   91.46
+hires_with_record_true_minor_misd       0.012   0.012   0.012
+hires_with_record_true_serious_misd     0.028   0.028   0.028
+hires_with_record_true_felony           0.003   0.003   0.003
+hires_with_record_flagged_minor_misd    0.016   0.016   0.016
+hires_with_record_flagged_serious_misd  0.036   0.036   0.036
+hires_with_record_flagged_felony        0.004   0.004   0.004
+group_gap_good                           1.39    1.39    1.39
+legal_exposure_per_1000                 19.60   19.60   19.60
+wrongful_per_1000                       0.000   0.000   0.000
+interview_hours_per_hire                 4.18    4.18    4.18
+value_of_asking_applied_employer        0.000   0.000   0.000
+value_of_asking_applied_true            0.003   0.003   0.003
+value_of_asking_interviewed_employer        —   0.000   0.000
+value_of_asking_interviewed_true            —  -0.000  -0.000
+value_of_asking_offered_employer        0.229   0.229   0.229
+value_of_asking_offered_true            0.000  -0.000  -0.000
+Calibration numbers (target, with the regime it applies to)
+                             R0     R1     R2                               target
+offer_share_minor_misd    0.019  0.019  0.019                           0.019 (R2)
+offer_share_serious_misd  0.042  0.042  0.042                           0.042 (R2)
+offer_share_felony        0.006  0.006  0.006                           0.006 (R2)
+offer_share_any_record    0.067  0.067  0.067                                     
+start_rate_no_record      0.539  0.539  0.539                           0.542 (R2)
+start_ratio_minor_misd    0.830  0.830  0.830                           0.830 (R2)
+start_ratio_serious_misd  0.855  0.855  0.855                           0.860 (R2)
+start_ratio_felony        0.744  0.744  0.744                           0.740 (R2)
+hires_with_record         0.056  0.056  0.056                           0.054 (R2)
+applicants_per_hire       26.76  26.76  26.76                           26.16 (R1)
+applicant_to_interview    0.149  0.149  0.149                           0.147 (R1)
+interview_to_hire         0.251  0.251  0.251                           0.260 (R1)
+race_gap                  0.068  0.068  0.068               0.070 (R0), 0.430 (R1)
+record_effect             0.000  0.000  0.000                           0.630 (R0)
+days_to_fill              87.08  87.08  87.08                        39.00 (check)
+vacant_days_per_hire      92.71  92.71  92.71                           59.02 (R1)
+group_b_hires             0.102  0.102  0.102                                     
+employer_belief_b         0.239  0.239  0.239                           0.870 (R1)
+group_b_hires_change      0.000  0.000  0.000                          -0.070 (R1)
+offer_change_any_record   0.000  0.000  0.000  -0.005 (R0->R2), 0.012 (R0->R2 max)
+
+====================================================================================================
+Run 2026-12-01 16:44:39, hiring_max world
+tau (later decisions) 0.1 | tau_screen 0.1 | h 1.0; each sector's other values are listed below
+Per opening over a 365-day window, in days of surplus unless named. See SPEC.md, "Outcomes and value of asking".
+
+Retail trade (s = $93.32 a day)
+Values: fitted (results/calibration_hiring_max.json, 2026-12-01 16:44:12): kappa 2.102 | beta_B 0 | omega 0.4031 | lambda 0.5828 | d_x 0.629 | t_int 4 | a 0.5484 | pi_r minor_misd 42.52, serious_misd 42.36, felony 60.04 | alpha minor_misd 0.3019, serious_misd 0.3021, felony 0.05744
+Outputs
+                                           R0      R1      R2
+J_eval                                  219.2   220.4   220.2
+delay_cost_days                         0.000   -1.21   -1.09
+delay_cost_dollars                      0.000  -113.4  -101.4
+long_run_delay_cost_days                0.000  -0.071  -0.101
+long_run_delay_cost_dollars             0.000   -6.62   -9.41
+long_run_per_year                       294.1   294.2   294.2
+days_to_fill                            52.13   50.61   50.82
+p_no_hire                               0.000   0.000   0.000
+vacant_days_per_hire                    52.65   51.08   51.30
+quits                                   0.252   0.253   0.253
+firings                                 0.104   0.105   0.105
+refills                                 0.297   0.301   0.300
+ramp_loss                               44.57   44.66   44.65
+hires_with_record_true_minor_misd       0.008   0.010   0.011
+hires_with_record_true_serious_misd     0.017   0.024   0.027
+hires_with_record_true_felony           0.002   0.003   0.003
+hires_with_record_flagged_minor_misd    0.013   0.015   0.016
+hires_with_record_flagged_serious_misd  0.029   0.034   0.037
+hires_with_record_flagged_felony        0.004   0.004   0.005
+group_gap_good                           1.38    1.49    1.60
+legal_exposure_per_1000                 651.4   107.0   27.74
+wrongful_per_1000                       0.000   0.000   0.000
+interview_hours_per_hire                 4.07    3.94    3.95
+value_of_asking_applied_employer        0.017   0.017   0.023
+value_of_asking_applied_true            0.000   0.000   0.000
+value_of_asking_interviewed_employer        —   0.030   0.030
+value_of_asking_interviewed_true            —   0.000   0.000
+value_of_asking_offered_employer        0.114   0.140   0.146
+value_of_asking_offered_true            0.000   0.000   0.000
+Calibration numbers (target, with the regime it applies to)
+                             R0      R1      R2                               target
+offer_share_minor_misd    0.016   0.017   0.019                           0.019 (R2)
+offer_share_serious_misd  0.035   0.038   0.042                           0.042 (R2)
+offer_share_felony        0.005   0.006   0.006                           0.006 (R2)
+offer_share_any_record    0.055   0.061   0.067                                     
+start_rate_no_record      0.545   0.545   0.543                           0.542 (R2)
+start_ratio_minor_misd    0.831   0.861   0.824                           0.830 (R2)
+start_ratio_serious_misd  0.841   0.893   0.865                           0.860 (R2)
+start_ratio_felony        0.779   0.786   0.747                           0.740 (R2)
+hires_with_record         0.046   0.053   0.057                           0.054 (R2)
+applicants_per_hire       17.37   16.72   16.80                           17.44 (R1)
+applicant_to_interview    0.223   0.225   0.224                           0.147 (R1)
+interview_to_hire         0.258   0.266   0.266                           0.390 (R1)
+race_gap                  0.396   0.572   0.643               0.070 (R0), 0.430 (R1)
+record_effect             0.566   0.000   0.000                           0.630 (R0)
+days_to_fill              52.13   50.61   50.82                        39.00 (check)
+vacant_days_per_hire      52.65   51.08   51.30                           29.84 (R1)
+group_b_hires             0.120   0.112   0.104                                     
+employer_belief_b         0.415   0.415   0.415                           0.870 (R1)
+group_b_hires_change      0.000  -0.071  -0.138                          -0.070 (R1)
+offer_change_any_record   0.000   0.006   0.012  -0.005 (R0->R2), 0.012 (R0->R2 max)
+
+Accommodation and food services (s = $46.71 a day)
+Values: fitted (results/calibration_hiring_max.json, 2026-12-01 16:44:12): kappa 1.708 | beta_B 0 | omega 0.4344 | lambda 1.405 | d_x 0.511 | t_int 3 | a 0.542 | pi_r minor_misd 37.03, serious_misd 23.79, felony 53.21 | alpha minor_misd 0.3452, serious_misd 0.2914, felony 0.05346
+Outputs
+                                             R0      R1      R2
+J_eval                                    192.8   192.8   192.8
+delay_cost_days                           0.000   0.040   0.072
+delay_cost_dollars                        0.000    1.85    3.35
+long_run_delay_cost_days                  0.000  -0.083  -0.074
+long_run_delay_cost_dollars               0.000   -3.88   -3.46
+long_run_per_year                         264.9   265.0   265.0
+days_to_fill                              38.09   38.26   38.31
+p_no_hire                                 0.000   0.000   0.000
+vacant_days_per_hire                      38.45   38.62   38.67
+quits                                     0.431   0.430   0.430
+firings                                   0.113   0.114   0.114
+refills                                   0.481   0.480   0.480
+ramp_loss                                 64.33   64.29   64.28
+hires_with_record_true_minor_misd         0.011   0.015   0.015
+hires_with_record_true_serious_misd       0.021   0.028   0.029
+hires_with_record_true_felony             0.002   0.003   0.003
+hires_with_record_flagged_minor_misd      0.016   0.018   0.019
+hires_with_record_flagged_serious_misd    0.031   0.035   0.036
+hires_with_record_flagged_felony          0.004   0.004   0.004
+group_gap_good                             1.25    1.34    1.30
+legal_exposure_per_1000                 1,229.3   126.6   30.70
+wrongful_per_1000                         0.000   0.000   0.000
+interview_hours_per_hire                   4.14    4.13    4.12
+value_of_asking_applied_employer          0.007   0.008   0.011
+value_of_asking_applied_true              0.002   0.002   0.002
+value_of_asking_interviewed_employer          —   0.021   0.021
+value_of_asking_interviewed_true              —   0.000   0.000
+value_of_asking_offered_employer          0.163   0.160   0.159
+value_of_asking_offered_true             -0.000  -0.000  -0.000
+Calibration numbers (target, with the regime it applies to)
+                             R0      R1      R2                               target
+offer_share_minor_misd    0.018   0.021   0.022                           0.019 (R2)
+offer_share_serious_misd  0.034   0.039   0.042                           0.042 (R2)
+offer_share_felony        0.005   0.006   0.006                           0.006 (R2)
+offer_share_any_record    0.058   0.065   0.070                                     
+start_rate_no_record      0.540   0.540   0.538                           0.542 (R2)
+start_ratio_minor_misd    0.862   0.888   0.826                           0.830 (R2)
+start_ratio_serious_misd  0.887   0.899   0.838                           0.860 (R2)
+start_ratio_felony        0.724   0.665   0.627                           0.740 (R2)
+hires_with_record         0.050   0.057   0.058                           0.054 (R2)
+applicants_per_hire       26.78   27.01   26.98                           27.21 (R1)
+applicant_to_interview    0.147   0.146   0.146                           0.147 (R1)
+interview_to_hire         0.254   0.254   0.255                           0.250 (R1)
+race_gap                  0.264   0.473   0.471               0.070 (R0), 0.430 (R1)
+record_effect             0.515   0.000   0.000                           0.630 (R0)
+days_to_fill              38.09   38.26   38.31                        39.00 (check)
+vacant_days_per_hire      38.45   38.62   38.67                           32.97 (R1)
+group_b_hires             0.149   0.139   0.139                                     
+employer_belief_b         0.368   0.368   0.368                           0.870 (R1)
+group_b_hires_change      0.000  -0.069  -0.067                          -0.070 (R1)
+offer_change_any_record   0.000   0.007   0.013  -0.005 (R0->R2), 0.012 (R0->R2 max)
+
+Health care and social assistance (s = $42.93 a day)
+Values: fitted (results/calibration_hiring_max.json, 2026-12-01 16:44:12): kappa 2.203 | beta_B 7.434 | omega 0.6406 | lambda 0.366 | d_x 0.629 | t_int 3 | a 0.542 | pi_r minor_misd 59.18, serious_misd 42.93, felony 73.4 | alpha minor_misd 0.3278, serious_misd 0.2738, felony 0.04934
+Outputs
+                                             R0      R1      R2
+J_eval                                    110.6   110.7   110.7
+delay_cost_days                           0.000  -0.086  -0.107
+delay_cost_dollars                        0.000   -3.71   -4.61
+long_run_delay_cost_days                  0.000  -0.034  -0.048
+long_run_delay_cost_dollars               0.000   -1.45   -2.06
+long_run_per_year                         250.5   250.5   250.5
+days_to_fill                              85.59   85.39   85.36
+p_no_hire                                 0.012   0.012   0.012
+vacant_days_per_hire                      90.69   90.43   90.39
+quits                                     0.174   0.174   0.174
+firings                                   0.066   0.066   0.066
+refills                                   0.167   0.168   0.168
+ramp_loss                                 91.81   91.85   91.86
+hires_with_record_true_minor_misd         0.013   0.015   0.015
+hires_with_record_true_serious_misd       0.025   0.028   0.030
+hires_with_record_true_felony             0.003   0.003   0.004
+hires_with_record_flagged_minor_misd      0.017   0.018   0.018
+hires_with_record_flagged_serious_misd    0.033   0.035   0.036
+hires_with_record_flagged_felony          0.004   0.004   0.004
+group_gap_good                             1.11    1.12    1.06
+legal_exposure_per_1000                 1,275.0   137.8   21.82
+wrongful_per_1000                         0.000   0.000   0.000
+interview_hours_per_hire                   4.05    4.07    4.07
+value_of_asking_applied_employer          0.008   0.008   0.013
+value_of_asking_applied_true              0.003   0.003   0.003
+value_of_asking_interviewed_employer          —   0.035   0.035
+value_of_asking_interviewed_true              —  -0.000  -0.000
+value_of_asking_offered_employer          0.260   0.268   0.271
+value_of_asking_offered_true             -0.000  -0.000  -0.000
+Calibration numbers (target, with the regime it applies to)
+                             R0      R1      R2                               target
+offer_share_minor_misd    0.019   0.020   0.023                           0.019 (R2)
+offer_share_serious_misd  0.035   0.037   0.042                           0.042 (R2)
+offer_share_felony        0.005   0.005   0.006                           0.006 (R2)
+offer_share_any_record    0.058   0.062   0.071                                     
+start_rate_no_record      0.541   0.541   0.539                           0.542 (R2)
+start_ratio_minor_misd    0.915   0.918   0.801                           0.830 (R2)
+start_ratio_serious_misd  0.939   0.941   0.856                           0.860 (R2)
+start_ratio_felony        0.881   0.840   0.721                           0.740 (R2)
+hires_with_record         0.054   0.058   0.059                           0.054 (R2)
+applicants_per_hire       26.16   26.05   26.00                           26.16 (R1)
+applicant_to_interview    0.147   0.149   0.149                           0.147 (R1)
+interview_to_hire         0.259   0.258   0.258                           0.260 (R1)
+race_gap                  0.029   0.059   0.060               0.070 (R0), 0.430 (R1)
+record_effect             0.277   0.000   0.000                           0.630 (R0)
+days_to_fill              85.59   85.39   85.36                        39.00 (check)
+vacant_days_per_hire      90.69   90.43   90.39                           59.02 (R1)
+group_b_hires             0.132   0.130   0.132                                     
+employer_belief_b         0.414   0.414   0.414                           0.870 (R1)
+group_b_hires_change      0.000  -0.016  -0.001                          -0.070 (R1)
+offer_change_any_record   0.000   0.004   0.012  -0.005 (R0->R2), 0.012 (R0->R2 max)
+
