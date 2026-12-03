@@ -204,7 +204,7 @@ SCREEN_LOGIT_SCALE = 0.1       # tau_screen, the resume screen (INTERVIEW / REJE
                                # SPEC.md, Change #18). Fixed at tau: careful (Change #24)
 BOX_ATTENTION = 1.0            # omega: chance a record answer asked before the offer is acted on before it;
                                # otherwise skipped until the offer (SPEC.md, Change #24). 1 = always.
-                               # Calibrated by sector (to +63% in the audit world, Weiss in the hiring world)
+                               # Calibrated by sector (to +63% in the audit world, Weiss in hiring_max)
 
 # Where each regime allows ASK (the action mask). Only ASK is restricted.
 ASK_ALLOWED = {
@@ -275,8 +275,7 @@ CAREERPLUG = {
 # result goes to CALIBRATION_PATH (with the inputs it was fitted with) and a readable table
 # is appended to CALIBRATION_LOG_PATH.
 CALIBRATION_PATH = "results/calibration.json"                        # the audit world (SPEC.md, Change #24)
-CALIBRATION_HIRING_PATH = "results/calibration_hiring.json"          # the real hiring world
-CALIBRATION_HIRING_MAX_PATH = "results/calibration_hiring_max.json"  # ... at the top of Weiss's interval
+CALIBRATION_HIRING_MAX_PATH = "results/calibration_hiring_max.json"  # the real hiring world, top of Weiss's interval
 CALIBRATION_LOG_PATH = "results/calibration_runs.txt"
 CALIBRATION_MAX_ROUNDS = 10
 CALIBRATION_BOUNDS = {                 # "d": the interview's score separation (d_x must stay below it)
@@ -303,4 +302,32 @@ CALIBRATION_TOLERANCE = {
     "vacant_days_per_hire": 0.5,       # t_int is whole days: met at its closest day
     "offer_change": 0.0002,            # Weiss's R0 -> R2 change, 0.02 points
     "group_b_hires_change": 0.002,     # Doleac and Hansen's R0 -> R1 change, 0.2 points
+}
+# The studies' own standard errors (SPEC.md, Change #25). A fit is judged consistent with a study
+# when it is within 2 of these; targets with no published error are judged by the tolerance above.
+# These only judge a fit; the search still aims at each target within its tolerance.
+#   Weiss et al. 2025, Table 1: 21,399 offers with no record, 6.7% of offers flagged, so about
+#     22,936 offers. Binomial errors for the start rate (11,597 of 21,399), each level's share of
+#     offers, and each level's start rate (divided by 0.542 for the ratio). Table 3: SE 0.0089.
+#   Agan and Starr 2018: record effect 5.2 points (SE 1.2) over 8.2% (Table III, col. 2); the race
+#     gap after BTB 4.4 points (SE 1.3) over 10.4% (Table IV, col. 2); before BTB, the Box x White
+#     SE (1.4) over 10.7%, an approximation since the paper gives no separate SE for that gap.
+#   Agan and Starr's NJ callback rate: 14.7% of 6,401 applications, a binomial error (it ignores
+#     clustering by chain, so if anything it is too small).
+#   Doleac and Hansen 2020, Table 2: -3.4 points (SE 1.49), scaled to the -7% hires target.
+CALIBRATION_STANDARD_ERRORS = {
+    "start_rate_no_record": 0.0034,
+    "offer_share_minor_misd": 0.00090,
+    "offer_share_serious_misd": 0.00132,
+    "offer_share_felony": 0.00051,
+    "start_ratio_minor_misd": 0.044,
+    "start_ratio_serious_misd": 0.0297,
+    "start_ratio_felony": 0.077,
+    "applicant_to_interview": 0.0044,
+    "record_effect": 0.146,
+    "race_gap_R1": 0.125,
+    "race_gap_R0": 0.131,
+    "group_b_hires_change": 0.0305,
+    "offer_change_any_record": 0.0089,
+    "offer_change_any_record_max": 0.0089,
 }

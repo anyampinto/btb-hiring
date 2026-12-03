@@ -44,9 +44,10 @@ def stub_fit(monkeypatch, seen):
     def fit(sector, start=None, world="audit", verbose=True, **kwargs):
         seen.append({"sector": sector, "world": world, "K": config.RAMP_LAST_DAY, "start": start})
         return {"values": {**calibration.current(sector), **(start or {})}, "rounds": 1, "best_round": 1,
-                "misses": {"record_effect": {"met": True, "unreachable": False, "gap": 0.0, "reached": 0.63},
+                "misses": {"record_effect": {"met": True, "unreachable": False, "gap": 0.0, "reached": 0.63,
+                                             "within_error": True},
                            "applicant_to_interview": {"met": False, "unreachable": True, "gap": 0.1,
-                                                      "reached": 0.25}}}
+                                                      "reached": 0.25, "within_error": False}}}
     monkeypatch.setattr(calibration, "fit", fit)
 
 
@@ -60,6 +61,7 @@ def test_run_case_refits_inside_the_override(monkeypatch):
     assert row["settings"] == {"RAMP_LAST_DAY": 340, "RAMP_SHAPE": "linear"}
     assert row["values"]["bias_kappa"] == 2.0
     assert row["met"] == ["record_effect"] and row["unreachable"] == ["applicant_to_interview"] and row["missed"] == []
+    assert row["outside_error"] == ["applicant_to_interview"]          # beyond the study's own margin of error
     assert config.RAMP_LAST_DAY == 84 and config.RAMP_SHAPE == "step"
     for key in ("cost_first_year_R1", "cost_first_year_R2", "cost_long_run_R1", "cost_long_run_R2",
                 "hires_with_record_R0", "hires_with_record_R2", "group_b_hires_change_R1", "group_b_hires_change_R2"):
@@ -86,7 +88,7 @@ def test_main_writes_each_world_and_a_readable_table(tmp_path, monkeypatch):
     rows = json.load(open(out.format(world="audit")))["rows"]
     assert [(r["setting"], r["end"]) for r in rows] == [("base", ""), ("check_cost", "low")]
     text = open(log).read()
-    assert "audit world" in text and "check_cost" in text and SECTOR in text
+    assert "audit world" in text and "check_cost" in text and SECTOR in text and "outside study error" in text
 
 
 @pytest.mark.parametrize("problem", ["missing", "stale"])

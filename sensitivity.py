@@ -98,7 +98,8 @@ def run_case(world, setting, end, changes, sector, start):
             "values": fitted["values"], "rounds": fitted["rounds"], **row,
             "met": [t for t, m in misses.items() if m["met"]],
             "unreachable": [t for t, m in misses.items() if m["unreachable"]],
-            "missed": [t for t, m in misses.items() if not (m["met"] or m["unreachable"])]}
+            "missed": [t for t, m in misses.items() if not (m["met"] or m["unreachable"])],
+            "outside_error": [t for t, m in misses.items() if not m["within_error"]]}
 
 
 def run_base(world, sector, start):
@@ -148,7 +149,8 @@ def format_run(world, rows, when):
                   "B hires R1/R2 %": "/".join(f"{100 * r[f'group_b_hires_change_{g}']:+.0f}" for g in ("R1", "R2")),
                   "targets met": f"{len(r['met'])}/{len(r['met']) + len(r['unreachable']) + len(r['missed'])}"
                                  if r["setting"] != "base" else "",
-                  "unreachable or missed": ", ".join(r["unreachable"] + r["missed"])}
+                  "unreachable or missed": ", ".join(r["unreachable"] + r["missed"]),
+                  "outside study error": ", ".join(r.get("outside_error", []))}
                  for r in rows if r["sector"] == sector]
         lines.append(sector)
         lines.append(pd.DataFrame(table).to_string(index=False, float_format=lambda f: f"{f:,.0f}"))

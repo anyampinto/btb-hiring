@@ -55,7 +55,7 @@ So screening is now careful again (the same small randomness as later decisions)
 - **The audit world:** Agan & Starr's résumé experiment (the +63% and the 43% race gap), as before.
 - **The real hiring world:** Weiss's hospital (offers to people with records barely moved when the box came off) and Doleac & Hansen (Black men's hiring fell about 7%).
 
-One catch: the model can't make offers to people with records *fall* when the box goes, which is what Weiss's best guess says. So the real hiring world ends up with screeners never acting on the box, and then the law changes nothing at all. A third run uses the top of Weiss's uncertainty range instead, the most attention his data allow, which gives an upper bound on the law's cost in the real hiring world.
+One catch: the model can't make offers to people with records *fall* when the box goes, which is what Weiss's best guess says. Matching it would mean screeners never act on the box, and then the law costs nothing at all, which we know without running anything. So the real hiring world uses the top of Weiss's uncertainty range instead, the most attention his data allow, which gives an upper bound on the law's cost.
 
 ## How the calibration works
 
@@ -84,6 +84,8 @@ A few things stay fixed and don't get fitted:
 ## How it finds the values
 
 It's like tuning a guitar. Tighten one string until it's in tune, move to the next, then come back around. Tuning one string nudges the others a little, so you keep cycling until everything is in tune, or give up after 10 rounds.
+
+**How close is close enough?** Each study number comes with its own margin of error. Only about 140 people with felonies got offers in Weiss's data, for example, so their start rate is uncertain by about ±8 points. We call a fit consistent with a study when it lands within 2 standard errors of the study's number (or within our own tolerance, when the study doesn't give an error). The tuner still aims at the exact number; the margin only decides whether a near miss counts as disagreeing with the data.
 
 Each setting is searched by "too high? go lower; too low? go higher," halving the range each time. Each setting has sensible limits, so a record penalty can't go over 300 days. Close enough counts as hit, like being within 1% of the target.
 

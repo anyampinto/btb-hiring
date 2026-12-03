@@ -3,7 +3,7 @@ asking"): the Section 1 outputs, the Section 4 calibration numbers, Agan and
 Starr's audit, and the value of asking, for each sector and regime.
 
     python3 outcomes.py          # appends tables to config.OUTCOME_LOG_PATH (the audit world's fit)
-    python3 outcomes.py hiring   # with another world's fit (SPEC.md, Change #24)
+    python3 outcomes.py hiring_max   # with another world's fit (SPEC.md, Change #24)
 
 Everything comes from flows.py (exact; no sampling). Values are per opening
 (one job over config.WINDOW_DAYS days) and in days of surplus unless named

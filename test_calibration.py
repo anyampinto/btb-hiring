@@ -231,14 +231,14 @@ def test_attention_replaces_the_screen_scale():
     assert calibration.bounds("box_attention") == (0.0, 1.0)
 
 
-def test_hiring_world_pairs_attention_with_weiss_and_kappa_with_doleac_hansen():
-    w, k = calibration.spec("box_attention", "hiring"), calibration.spec("bias_kappa", "hiring")
+def test_hiring_max_world_pairs_attention_with_weiss_and_kappa_with_doleac_hansen():
+    w, k = calibration.spec("box_attention", "hiring_max"), calibration.spec("bias_kappa", "hiring_max")
     assert (w["target"], w["measure"], w["regime"], w["change"]) == (
-        "offer_change_any_record", "offer_share_any_record", ("R0", "R2"), "difference")
+        "offer_change_any_record_max", "offer_share_any_record", ("R0", "R2"), "difference")
     assert (k["target"], k["measure"], k["regime"], k["change"]) == (
         "group_b_hires_change", "group_b_hires", ("R0", "R1"), "ratio")
-    assert calibration.spec("box_attention", "hiring_max")["target"] == "offer_change_any_record_max"
-    assert calibration.spec("group_b_penalty", "hiring") == calibration.spec("group_b_penalty")
+    assert calibration.spec("group_b_penalty", "hiring_max") == calibration.spec("group_b_penalty")
+    assert calibration.WORLDS == ("audit", "hiring_max")      # Weiss's best guess gives omega = 0: every cost is $0
     t = calibration.targets(SECTOR)
     assert (t["offer_change_any_record"], t["offer_change_any_record_max"], t["group_b_hires_change"]) == (
         -0.0053, 0.0121, -0.07)
@@ -248,9 +248,9 @@ def test_cross_regime_targets_are_changes(short_window, monkeypatch):
     monkeypatch.setitem(config.RECORD_PENALTY, "felony", 20.0)
     values = {**calibration.current(SECTOR), "box_attention": 0.5, "bias_kappa": 2.0}
     m = {r: calibration.measure(SECTOR, values, r) for r in ("R0", "R1", "R2")}
-    offers = calibration.reached(SECTOR, values, calibration.spec("box_attention", "hiring"))
+    offers = calibration.reached(SECTOR, values, calibration.spec("box_attention", "hiring_max"))
     assert offers == pytest.approx(m["R2"]["offer_share_any_record"] - m["R0"]["offer_share_any_record"])
-    hires = calibration.reached(SECTOR, values, calibration.spec("bias_kappa", "hiring"))
+    hires = calibration.reached(SECTOR, values, calibration.spec("bias_kappa", "hiring_max"))
     assert hires == pytest.approx(m["R1"]["group_b_hires"] / m["R0"]["group_b_hires"] - 1)
 
 
@@ -264,7 +264,7 @@ def test_a_flat_target_keeps_its_value(short_window, monkeypatch):
     """At omega = 0 every regime is the same, so kappa cannot move the change in group B hires."""
     monkeypatch.setitem(config.RECORD_PENALTY, "felony", 20.0)
     fit = calibration.fit(SECTOR, names=["bias_kappa"], start={"box_attention": 0.0, "bias_kappa": 1.7},
-                          max_rounds=1, verbose=False, world="hiring")
+                          max_rounds=1, verbose=False, world="hiring_max")
     assert fit["values"]["bias_kappa"] == 1.7
     assert fit["misses"]["group_b_hires_change"]["unreachable"]
 
@@ -278,3 +278,46 @@ def test_fingerprint_differs_by_world():
 def test_each_world_has_its_own_results_file():
     paths = {w: calibration.path(w) for w in calibration.WORLDS}
     assert paths["audit"] == config.CALIBRATION_PATH and len(set(paths.values())) == len(paths)
+
+
+# --- Judging a fit against the study's own margin of error (SPEC.md, Change #25) -------------------
+
+def test_a_fit_is_judged_against_the_studys_margin_of_error():
+    se = config.CALIBRATION_STANDARD_ERRORS["start_ratio_felony"]
+    assert calibration.within_error("start_ratio_felony", 0.74, 0.74 - 1.9 * se)
+    assert not calibration.within_error("start_ratio_felony", 0.74, 0.74 - 2.1 * se)
+    tol = calibration.tolerance("applicants_per_hire", 17.4)       # no published error: the tolerance
+    assert calibration.within_error("applicants_per_hire", 17.4, 17.4 + 0.9 * tol)
+    assert not calibration.within_error("applicants_per_hire", 17.4, 17.4 + 1.1 * tol)
+    assert not calibration.within_error("start_ratio_felony", 0.74, float("nan"))
+
+
+def test_standard_errors_come_from_the_studies():
+    se = config.CALIBRATION_STANDARD_ERRORS
+    offers = 21_399 / (1 - 0.067)                                   # Weiss Table 1
+    for level, share, ratio in (("minor_misd", 0.019, 0.83), ("serious_misd", 0.042, 0.86), ("felony", 0.006, 0.74)):
+        p = ratio * 0.542
+        assert se[f"offer_share_{level}"] == pytest.approx(math.sqrt(share * (1 - share) / offers), rel=0.03)
+        assert se[f"start_ratio_{level}"] == pytest.approx(math.sqrt(p * (1 - p) / (share * offers)) / 0.542, rel=0.03)
+    assert se["start_rate_no_record"] == pytest.approx(math.sqrt(0.542 * 0.458 / 21_399), rel=0.03)
+    assert se["applicant_to_interview"] == pytest.approx(math.sqrt(0.147 * 0.853 / 6_401), rel=0.03)   # A&S, 6,401 NJ applications
+    assert se["record_effect"] == pytest.approx(0.012 / 0.082, rel=0.03)          # Agan & Starr Table III
+    assert se["race_gap_R1"] == pytest.approx(0.013 / 0.104, rel=0.03)            # Table IV
+    assert se["race_gap_R0"] == pytest.approx(0.014 / 0.107, rel=0.03)
+    assert se["group_b_hires_change"] == pytest.approx(0.07 * 0.0149 / 0.0342, rel=0.03)   # Doleac & Hansen
+    assert se["offer_change_any_record_max"] == se["offer_change_any_record"] == 0.0089     # Weiss Table 3
+    assert set(se) <= set(calibration.targets(SECTOR))
+
+
+def test_each_miss_says_whether_it_is_within_the_studys_error(monkeypatch):
+    monkeypatch.setattr(calibration, "reached", lambda sector, values, s: values["box_attention"])
+    out = calibration.fit(SECTOR, names=["box_attention"], targets={"record_effect": 1.5}, max_rounds=1, verbose=False)
+    m = out["misses"]["record_effect"]                      # omega stops at 1: 0.5 short, over 2 standard errors
+    assert m["unreachable"] and not m["within_error"]
+    out = calibration.fit(SECTOR, names=["box_attention"], targets={"record_effect": 0.63}, max_rounds=1, verbose=False)
+    assert out["misses"]["record_effect"]["within_error"]
+    assert "within study error" in calibration.format_run({"date": "today", "inputs": "x" * 12, "sectors": {SECTOR: out}})
+
+
+def test_judging_never_changes_a_fit():
+    assert "CALIBRATION_STANDARD_ERRORS" in calibration.FINGERPRINT_IGNORES

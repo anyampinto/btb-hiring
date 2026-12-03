@@ -179,18 +179,17 @@ NOT_KNOBS = {
     "QUALIFIED_CALLBACK_RATE": "a study's number (target)",
     "CAREERPLUG": "a study's numbers (targets)",
     "CALIBRATION_PATH": "a file path",
-    "CALIBRATION_HIRING_PATH": "a file path",
     "CALIBRATION_HIRING_MAX_PATH": "a file path",
     "CALIBRATION_LOG_PATH": "a file path",
     "CALIBRATION_MAX_ROUNDS": "the tuner's settings",
     "CALIBRATION_BOUNDS": "the tuner's settings (the learned knobs' slider ends)",
     "CALIBRATION_RELATIVE_TOLERANCE": "the tuner's settings",
     "CALIBRATION_TOLERANCE": "the tuner's settings",
+    "CALIBRATION_STANDARD_ERRORS": "the studies' own error bars (they judge a fit, they are not inputs)",
 }
 
 WORLDS = [{"id": "audit", "label": "Audit version"},
-          {"id": "hiring_max", "label": "Real hiring, upper bound"},
-          {"id": "hiring", "label": "Real hiring"}]
+          {"id": "hiring_max", "label": "Real hiring, upper bound"}]
 SECTOR_LABELS = {"Retail trade": "Retail", "Accommodation and food services": "Food service",
                  "Health care and social assistance": "Health care"}
 
@@ -215,8 +214,8 @@ TARGETS = {
 }
 # Outside checks: the studies a world is not tuned to, measured the way the other worlds tune to them.
 CHECKS = [calibration.SPEC["box_attention"], calibration.SPEC["bias_kappa"],
-          {**calibration.SPEC["box_attention"], **calibration.WORLD_SPECS["hiring"]["box_attention"]},
-          {**calibration.SPEC["bias_kappa"], **calibration.WORLD_SPECS["hiring"]["bias_kappa"]}]
+          {**calibration.SPEC["box_attention"], **calibration.WEISS},
+          {**calibration.SPEC["bias_kappa"], **calibration.DOLEAC_HANSEN}]
 
 
 # --- Defaults ---------------------------------------------------------------------------

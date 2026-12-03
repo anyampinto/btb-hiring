@@ -11,11 +11,15 @@ lambda tried, d_x is bisected to hit the interview rate, and lambda to hit appli
 hire. A target that cannot be met within its value's bounds leaves the value at the nearest
 bound and is reported as unreachable; no target is traded against another.
 
-Two worlds (SPEC.md, Change #24): `audit` fits omega and kappa to Agan and Starr's audit
-numbers; `hiring` fits them to Weiss's R0 -> R2 offer change and Doleac and Hansen's R0 -> R1
-change in group B hires, and `hiring_max` to the top of Weiss's interval instead.
+Two worlds (SPEC.md, Changes #24, #25): `audit` fits omega and kappa to Agan and Starr's audit
+numbers; `hiring_max` fits them to the top of the 95% interval of Weiss's R0 -> R2 offer change and
+to Doleac and Hansen's R0 -> R1 change in group B hires. (Weiss's best guess, a small fall, needs
+omega = 0, where the box is never read and every cost is $0, so it is not fitted.)
 
-    python3 calibration.py hiring     # one world; the default is audit
+Each target is also judged against the study's own margin of error (within_error), which never
+changes a fit.
+
+    python3 calibration.py hiring_max     # one world; the default is audit
 """
 
 import contextlib
@@ -67,16 +71,15 @@ ATTRIBUTES = sorted({s["attribute"] for s in SPECS})
 
 # The worlds (SPEC.md, Change #24): the same values, two of them paired with other targets. A
 # target over two regimes is the change from the first to the second: a difference, or a ratio - 1.
-WORLDS = ("audit", "hiring", "hiring_max")
-_WEISS = {"target": "offer_change_any_record", "measure": "offer_share_any_record", "regime": ("R0", "R2"),
+WORLDS = ("audit", "hiring_max")
+WEISS = {"target": "offer_change_any_record", "measure": "offer_share_any_record", "regime": ("R0", "R2"),
           "change": "difference", "direction": +1}
-_DOLEAC_HANSEN = {"target": "group_b_hires_change", "measure": "group_b_hires", "regime": ("R0", "R1"),
+DOLEAC_HANSEN = {"target": "group_b_hires_change", "measure": "group_b_hires", "regime": ("R0", "R1"),
                   "change": "ratio", "direction": -1}
 WORLD_SPECS = {
     "audit": {},
-    "hiring": {"box_attention": _WEISS, "bias_kappa": _DOLEAC_HANSEN},
-    "hiring_max": {"box_attention": {**_WEISS, "target": "offer_change_any_record_max"},
-                   "bias_kappa": _DOLEAC_HANSEN},
+    "hiring_max": {"box_attention": {**WEISS, "target": "offer_change_any_record_max"},
+                   "bias_kappa": DOLEAC_HANSEN},
 }
 FLAT = 1e-9          # a target that moves less than this across a value's bounds is flat
 
@@ -88,8 +91,7 @@ def spec(name, world="audit"):
 
 def path(world="audit"):
     """The world's results file."""
-    return {"audit": config.CALIBRATION_PATH, "hiring": config.CALIBRATION_HIRING_PATH,
-            "hiring_max": config.CALIBRATION_HIRING_MAX_PATH}[world]
+    return {"audit": config.CALIBRATION_PATH, "hiring_max": config.CALIBRATION_HIRING_MAX_PATH}[world]
 
 
 # --- Values in config ---------------------------------------------------------------------
@@ -150,7 +152,7 @@ MODEL_FUNCTIONS = [outcomes.ratio, outcomes.audit, outcomes.regime_results, outc
 # Settings the fit never reads: report-only outputs, the benchmark (not run in lean
 # measurements), and the raw target tables, which enter through targets(sector) instead.
 FINGERPRINT_IGNORES = {"INTERVIEW_HOURS", "BENCHMARK_LOGIT_SCALE", "CALIBRATION_TARGETS", "CAREERPLUG",
-                       "QUALIFIED_CALLBACK_RATE"}
+                       "QUALIFIED_CALLBACK_RATE", "CALIBRATION_STANDARD_ERRORS"}   # the last only judges a fit
 
 
 def _unfitted_keys():
@@ -216,6 +218,15 @@ def tolerance(target, goal):
     base = next((p for p in ("offer_share", "offer_change", "start_ratio", "race_gap") if target.startswith(p)),
                 target)
     return max(config.CALIBRATION_TOLERANCE[base], config.CALIBRATION_RELATIVE_TOLERANCE * abs(goal))
+
+
+def within_error(target, goal, got):
+    """Whether a reached number is inside the study's own margin of error: within 2 standard errors
+    where the study reports one (config.CALIBRATION_STANDARD_ERRORS), else within the tolerance."""
+    if math.isnan(got):
+        return False
+    se = config.CALIBRATION_STANDARD_ERRORS.get(target)
+    return abs(got - goal) <= (2 * se if se is not None else tolerance(target, goal))
 
 
 _cache = {}
@@ -384,7 +395,8 @@ def fit(sector, start=None, targets=None, names=None, max_rounds=None, verbose=T
             met = (not math.isnan(gap)) and (abs(gap) <= tolerance(target, goal[target]) or
                                              (pairing[target]["integer"] and not unreachable[target]))
             misses[target] = {"reached": got, "gap": gap, "met": bool(met),
-                              "unreachable": bool(unreachable[target]) and not met}
+                              "unreachable": bool(unreachable[target]) and not met,
+                              "within_error": within_error(target, goal[target], got)}
         if verbose:
             missed = [t for t, m in misses.items() if not m["met"]]
             print(f"[{sector}] round {round_number}: {len(fitted) - len(missed)}/{len(fitted)} targets met"
@@ -420,7 +432,9 @@ def format_run(record):
                 for n, v in res["values"].items()]
         lines.append(pd.DataFrame(rows).to_string(index=False, float_format=lambda f: f"{f:.4g}"))
         rows = [{"target": t, "goal": res["targets"][t], "reached": m["reached"], "gap": m["gap"],
-                 "status": "met" if m["met"] else ("unreachable" if m["unreachable"] else "missed")}
+                 "status": "met" if m["met"] else ("unreachable" if m["unreachable"] else "missed"),
+                 "within study error": "yes" if m.get("within_error", within_error(t, res["targets"][t], m["reached"]))
+                                       else "no"}
                 for t, m in res["misses"].items()]
         lines.append(pd.DataFrame(rows).to_string(index=False, float_format=lambda f: f"{f:.4g}"))
         lines.append("")

@@ -232,14 +232,14 @@ def test_stale_calibration_is_not_used(tmp_path, monkeypatch, capsys):
 
 
 def test_each_world_reads_its_own_fit(tmp_path, monkeypatch):
-    """SPEC.md Change #24: a hiring-world fit is current only for the hiring world."""
+    """SPEC.md Change #24: a hiring_max fit is current only for the hiring_max world."""
     import calibration
     monkeypatch.setattr(config, "WINDOW_DAYS", 20)
-    fit, log = str(tmp_path / "calibration_hiring.json"), str(tmp_path / "outcomes.txt")
-    write_fit(fit, calibration.inputs_fingerprint("hiring"), {"box_attention": 0.25})
-    outcomes.main(log, fit, world="hiring")
+    fit, log = str(tmp_path / "calibration_hiring_max.json"), str(tmp_path / "outcomes.txt")
+    write_fit(fit, calibration.inputs_fingerprint("hiring_max"), {"box_attention": 0.25})
+    outcomes.main(log, fit, world="hiring_max")
     text = open(log).read()
-    assert "hiring world" in text and "omega 0.25" in text.split("Retail trade")[1].split("Accommodation")[0]
+    assert "hiring_max world" in text and "omega 0.25" in text.split("Retail trade")[1].split("Accommodation")[0]
     outcomes.main(log, fit, world="audit")
     assert "config placeholders" in open(log).read().split("Run ")[-1].split("Accommodation")[0]
 
