@@ -85,6 +85,8 @@ A few things stay fixed and don't get fitted:
 
 It's like tuning a guitar. Tighten one string until it's in tune, move to the next, then come back around. Tuning one string nudges the others a little, so you keep cycling until everything is in tune, or give up after 10 rounds.
 
+**Managers aren't all the same.** When a background check turns up a record, some managers cancel the offer and some shrug. Weiss's start rates are averages over many managers. The model used to have one all-or-nothing manager, so to match an average it had to sit exactly on the fence, and the slightest nudge tipped it over. Now each manager's dislike is a bit higher or lower than the average (by about 20%, an assumption we stress-test at 10% and 40%), so raising the average dislike lowers the start rate gently.
+
 **How close is close enough?** Each study number comes with its own margin of error. Only about 140 people with felonies got offers in Weiss's data, for example, so their start rate is uncertain by about ±8 points. We call a fit consistent with a study when it lands within 2 standard errors of the study's number (or within our own tolerance, when the study doesn't give an error). The tuner still aims at the exact number; the margin only decides whether a near miss counts as disagreeing with the data.
 
 Each setting is searched by "too high? go lower; too low? go higher," halving the range each time. Each setting has sensible limits, so a record penalty can't go over 300 days. Close enough counts as hit, like being within 1% of the target.

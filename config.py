@@ -202,6 +202,10 @@ BIAS_KAPPA = 1.0               # kappa: multiplies group B's odds of a record (C
 LOGIT_SCALE = 0.1              # tau, in days of surplus, for OFFER, HIRE, REJECT, RESCIND; near 0 = strict
 SCREEN_LOGIT_SCALE = 0.1       # tau_screen, the resume screen (INTERVIEW / REJECT at the applied stage;
                                # SPEC.md, Change #18). Fixed at tau: careful (Change #24)
+PENALTY_SPREAD = 0.2           # sigma: at the cancel-or-keep choice after the check, managers' dislike varies
+                               # around the fitted one, a logistic spread of sigma x the dislike at stake
+                               # (SPEC.md, Change #26). 0 = one manager, all or nothing. No study: an
+                               # assumption, tested at 0.1 and 0.4
 BOX_ATTENTION = 1.0            # omega: chance a record answer asked before the offer is acted on before it;
                                # otherwise skipped until the offer (SPEC.md, Change #24). 1 = always.
                                # Calibrated by sector (to +63% in the audit world, Weiss in hiring_max)

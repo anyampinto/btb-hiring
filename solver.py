@@ -42,7 +42,7 @@ ACTIONS = {                                       # the last action at every sta
 ASK = 2
 REGIMES = list(config.ASK_ALLOWED)
 EMPLOYER_INPUTS = ["BIAS_KAPPA", "LOGIT_SCALE", "SCREEN_LOGIT_SCALE", "RECORD_PENALTY", "GROUP_B_PENALTY",
-                   "BOX_ATTENTION"]
+                   "BOX_ATTENTION", "PENALTY_SPREAD"]
 
 
 # --- What the employer believes ------------------------------------------------------
@@ -92,7 +92,7 @@ def settle(q, allowed, tau, policy=None):
     if policy is None:
         masked = np.where(allowed, q, -np.inf)
         best = masked.max(-1, keepdims=True)
-        if tau == 0:
+        if np.ndim(tau) == 0 and tau == 0:
             policy = (masked == best).astype(float)
         else:
             policy = np.exp((masked - best) / tau)
@@ -116,18 +116,19 @@ def settle_stage(q, ask_value, ask_allowed, tau, policy, attention=1.0, before_o
     allowed = np.ones(q.shape, dtype=bool)
     allowed[..., ASK] = False
     given = lambda u: None if policy is None else policy[u]
-    known, known_policy = settle(q[KNOWN], allowed[KNOWN], tau, given(KNOWN))
+    scale = lambda u: tau[u] if np.ndim(tau) else tau          # a scale per state (offered_scale) or one for all
+    known, known_policy = settle(q[KNOWN], allowed[KNOWN], scale(KNOWN), given(KNOWN))
     told = ask_value(known)
     if ask_allowed and not before_offer:
         q[SKIPPED, ..., ASK] = told
         allowed[SKIPPED] = False
         allowed[SKIPPED, ..., ASK] = True
-    skipped, skipped_policy = settle(q[SKIPPED], allowed[SKIPPED], tau, given(SKIPPED))
+    skipped, skipped_policy = settle(q[SKIPPED], allowed[SKIPPED], scale(SKIPPED), given(SKIPPED))
     q[NOT_ASKED, ..., ASK] = attention * told + (1 - attention) * skipped if before_offer else told
     if ask_allowed:
         allowed[NOT_ASKED] = False
         allowed[NOT_ASKED, ..., ASK] = True
-    unknown, unknown_policy = settle(q[NOT_ASKED], allowed[NOT_ASKED], tau, given(NOT_ASKED))
+    unknown, unknown_policy = settle(q[NOT_ASKED], allowed[NOT_ASKED], scale(NOT_ASKED), given(NOT_ASKED))
 
     # For the value of asking (SPEC.md, "Outcomes and value of asking"): Q(ASK) and the
     # value of choosing among the other actions without the answer. Planning runs only.
@@ -135,15 +136,28 @@ def settle_stage(q, ask_value, ask_allowed, tau, policy, attention=1.0, before_o
     if policy is None:
         without_ask = np.ones(q.shape[1:], dtype=bool)
         without_ask[..., ASK] = False
-        no_ask = settle(q[NOT_ASKED], without_ask, tau)[0]
+        no_ask = settle(q[NOT_ASKED], without_ask, scale(NOT_ASKED))[0]
     return (np.concatenate([unknown[None], known, skipped[None]]),
             np.concatenate([unknown_policy[None], known_policy, skipped_policy[None]]),
             q[NOT_ASKED, ..., ASK].copy(), no_ask)
 
 
+def offered_scale(tau, spread, hire_penalty):
+    """The logit scale of the cancel-or-keep choice after the check (SPEC.md, Change #26).
+
+    Managers differ: if one manager's dislike is m times the employer's, with m logistic around 1
+    with scale `spread`, then P(keep) is a logit with scale spread x the dislike at stake (the
+    expected penalty in that state). Where nothing is at stake (a clean check after a "no") it
+    stays tau. A strict employer (tau 0, the benchmark) and spread 0 keep the one scale tau.
+    Shaped [u, g, 1, 1, z, 1] to match the offered stage's action values."""
+    if not spread or not tau:
+        return tau
+    return np.maximum(tau, spread * np.abs(hire_penalty))[:, :, None, None, :, None]
+
+
 # --- The recursion -------------------------------------------------------------------------
 
-def solve(rewards, regime, view, tau, policy=None, horizon=None, screen_tau=None, attention=None):
+def solve(rewards, regime, view, tau, policy=None, horizon=None, screen_tau=None, attention=None, spread=0.0):
     """Backward induction over days left t = 1, ..., horizon.
 
     rewards: reward.sector_rewards(sector). view: make_view(...).
@@ -154,6 +168,7 @@ def solve(rewards, regime, view, tau, policy=None, horizon=None, screen_tau=None
     tau is the logit scale of the later decisions; screen_tau that of the resume screen at the
     applied stage (None: the same as tau; SPEC.md, Change #18). horizon None: config.WINDOW_DAYS.
     attention: box attention omega (None: config.BOX_ATTENTION; SPEC.md, Change #24).
+    spread: how much managers' dislike varies at the cancel-or-keep choice (offered_scale; Change #26).
     """
     horizon = config.WINDOW_DAYS if horizon is None else horizon
     attention = config.BOX_ATTENTION if attention is None else attention
@@ -213,7 +228,8 @@ def solve(rewards, regime, view, tau, policy=None, horizon=None, screen_tau=None
         (values["offered"][t], probs["offered"][t],
          ask_value["offered"][t], no_ask_value["offered"][t]) = settle_stage(
             q, lambda known: np.einsum("gzu,ugxyz->gxyz", view["answer_forecast_after_check"], known),
-            ask["offered"], tau, stage_policy("offered"), before_offer=False)
+            ask["offered"], offered_scale(tau, spread, view["hire_penalty"]), stage_policy("offered"),
+            before_offer=False)
 
         # Interviewed: OFFER, REJECT, ASK
         accepted = (-rewards["check_cost"] + v * min(t_offer_and_check, t)
@@ -247,7 +263,7 @@ def policy_at(policy, stage, t):
     return p if p.ndim == STATIONARY_NDIM[stage] else p[t]
 
 
-def _long_run_pass(g, rewards, regime, view, tau, screen_tau, policy, pile_p, attention):
+def _long_run_pass(g, rewards, regime, view, tau, screen_tau, policy, pile_p, attention, spread=0.0):
     """Every value for a given g, in one pass (SPEC.md, "Order within a pass"): a fresh
     opening is worth 0 and each day costs g. Returns the values, with new_opening = V_new,
     which is 0 only at the right g."""
@@ -277,7 +293,7 @@ def _long_run_pass(g, rewards, regime, view, tau, screen_tau, policy, pile_p, at
     q = np.stack([hire, np.zeros_like(hire), np.zeros_like(hire)], axis=-1)
     (values["offered"], probs["offered"], ask_value["offered"], no_ask_value["offered"]) = settle_stage(
         q, lambda known: np.einsum("gzu,ugxyz->gxyz", view["answer_forecast_after_check"], known),
-        ask["offered"], tau, fixed("offered"), before_offer=False)
+        ask["offered"], offered_scale(tau, spread, view["hire_penalty"]), fixed("offered"), before_offer=False)
 
     # Interviewed: OFFER, REJECT (0), ASK
     accepted = (-rewards["check_cost"] + (v - g) * d
@@ -309,7 +325,7 @@ def _long_run_pass(g, rewards, regime, view, tau, screen_tau, policy, pile_p, at
             "new_opening": float(pile_p @ pile), "pile": pile, "employed": employed}
 
 
-def solve_long_run(rewards, regime, view, tau, policy=None, screen_tau=None, attention=None):
+def solve_long_run(rewards, regime, view, tau, policy=None, screen_tau=None, attention=None, spread=0.0):
     """The employer's long run (SPEC.md, Change #23): surplus per day g, values relative to a
     fresh opening (worth 0), the policy the same every day. g is bisected until V_new = 0.
 
@@ -320,7 +336,7 @@ def solve_long_run(rewards, regime, view, tau, policy=None, screen_tau=None, att
     screen_tau = tau if screen_tau is None else screen_tau
     attention = config.BOX_ATTENTION if attention is None else attention
     pile_p = reward.pile_probs(rewards["applicants_per_day"])
-    run = lambda g: _long_run_pass(g, rewards, regime, view, tau, screen_tau, policy, pile_p, attention)
+    run = lambda g: _long_run_pass(g, rewards, regime, view, tau, screen_tau, policy, pile_p, attention, spread)
     v, width = rewards["vacancy"], LONG_RUN_HALF_WIDTH
     for expansion in range(LONG_RUN_MAX_EXPANSIONS + 1):
         low, high = v - width, v + width
@@ -343,7 +359,7 @@ def solve_employer(rewards, regime):
     """The employer's long-run planning run (config's kappa, penalties, and tau), then its
     long-run evaluation under the truth (SPEC.md, Change #23)."""
     plan = solve_long_run(rewards, regime, make_view(config.BIAS_KAPPA, planning=True), config.LOGIT_SCALE,
-                          screen_tau=config.SCREEN_LOGIT_SCALE)
+                          screen_tau=config.SCREEN_LOGIT_SCALE, spread=config.PENALTY_SPREAD)
     evaluation = solve_long_run(rewards, regime, make_view(1.0, planning=False), tau=None, policy=plan["policy"])
     return plan, evaluation
 

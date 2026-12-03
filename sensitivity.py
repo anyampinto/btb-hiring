@@ -41,6 +41,8 @@ CASES = [
     ("check_cost", "high", {"CHECK_COST": 95}),
     ("record_rate_ratio", "low", {"RECORD_RATE_RATIO_B_TO_A": {"minor_misd": 2.0, "serious_misd": 2.0, "felony": 1.2}}),
     ("record_rate_ratio", "high", {"RECORD_RATE_RATIO_B_TO_A": {"minor_misd": 4.0, "serious_misd": 4.0, "felony": 6.0}}),
+    ("penalty_spread", "low", {"PENALTY_SPREAD": 0.1}),                  # Change #26: no study, so both ends
+    ("penalty_spread", "high", {"PENALTY_SPREAD": 0.4}),
 ]
 
 

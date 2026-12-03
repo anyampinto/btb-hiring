@@ -102,7 +102,7 @@ def regime_results(rewards, regime, lean=False, attention=None):
     horizon = config.WINDOW_DAYS                     # outputs count the first year of a new opening
     plan = solver.solve_long_run(rewards, regime, solver.make_view(config.BIAS_KAPPA, planning=True),
                                  config.LOGIT_SCALE, screen_tau=config.SCREEN_LOGIT_SCALE,   # Change #23
-                                 attention=attention)
+                                 attention=attention, spread=config.PENALTY_SPREAD)          # Change #26
     flow = flows.run(rewards, regime, plan["policy"], horizon, attention=attention)
     the_audit = audit(plan["policy"], flow["arrivals_by_tn"], attention)
     benchmark = first = evaluation = None

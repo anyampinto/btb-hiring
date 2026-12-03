@@ -441,3 +441,48 @@ def test_days_left_plan_with_attention_matches_the_long_run_far_from_its_end(rew
     days = solver.solve(rw, "R1", employer(), 0.1, horizon=LONG_PLAN, attention=0.4)
     for stage in solver.STAGES:
         assert np.max(np.abs(days["policy"][stage][LONG_PLAN] - lr["policy"][stage])) < 1e-4, stage
+
+
+# --- A spread of tastes at the cancel-or-keep choice (SPEC.md, Change #26) ---------------------
+
+def test_the_spread_scales_with_the_dislike_at_stake():
+    penalty = np.zeros((4, 2, 4))
+    penalty[:, :, 3] = 60.0                                  # [u, g, z]: only a felony flag carries a dislike
+    scale = solver.offered_scale(0.1, 0.2, penalty)
+    assert scale.shape == (4, 2, 1, 1, 4, 1)
+    assert np.all(scale[..., :3, :] == 0.1) and np.allclose(scale[..., 3, :], 12.0)
+    assert solver.offered_scale(0.1, 0.0, penalty) == 0.1    # no spread: one manager, as before
+    assert solver.offered_scale(0, 0.2, penalty) == 0        # a strict employer (the benchmark) has none
+
+
+def hire_after_felony_flag(rewards, monkeypatch, dislike, spread):
+    """P(HIRE) for a group A applicant with the strongest resume and interview, who said yes
+    and whose check found a felony."""
+    monkeypatch.setitem(config.RECORD_PENALTY, "felony", dislike)
+    plan = solver.solve_long_run(rewards, "R2", employer(), 0.1, spread=spread)
+    yes = 1 + beliefs.ANSWERS.index("yes")
+    return plan["policy"]["offered"][yes, 0, -1, -1, beliefs.CHECK_RESULTS.index("felony"), 0]
+
+
+def test_a_spread_of_tastes_turns_the_cancel_cliff_into_a_slope(rewards, monkeypatch):
+    low, high = 0.0, 300.0                                   # find where one manager flips from keep to cancel
+    for _ in range(12):
+        mid = (low + high) / 2
+        low, high = (mid, high) if hire_after_felony_flag(rewards, monkeypatch, mid, 0.0) > 0.5 else (low, mid)
+    edge = (low + high) / 2
+    cliff = [hire_after_felony_flag(rewards, monkeypatch, edge + d, 0.0) for d in (-3, 3)]
+    slope = [hire_after_felony_flag(rewards, monkeypatch, edge + d, 0.2) for d in (-3, 3)]
+    assert cliff[0] > 0.95 and cliff[1] < 0.05               # one manager: all or nothing within 6 days
+    assert 0.2 < slope[1] < slope[0] < 0.8                   # many managers: a gentle slide
+
+
+def test_solve_employer_uses_the_configured_spread(rewards, monkeypatch):
+    monkeypatch.setattr(config, "PENALTY_SPREAD", 0.25)
+    seen = []
+    working = solver.solve_long_run
+    def spy(*args, **kwargs):
+        seen.append(kwargs.get("spread", 0.0))
+        return working(*args, **kwargs)
+    monkeypatch.setattr(solver, "solve_long_run", spy)
+    solver.solve_employer(rewards, "R2")
+    assert seen == [0.25, 0.0]                               # the plan has it; the evaluation of that plan does not

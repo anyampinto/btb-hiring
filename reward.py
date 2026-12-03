@@ -64,8 +64,10 @@ def surplus_per_day(w, omega):
     return w * (1 - omega) / omega
 
 
-def vacancy_value(omega, coverage=config.COVERAGE_SHARE):
-    """v: covered work keeps its output but costs OVERTIME_PREMIUM x pay."""
+def vacancy_value(omega, coverage=None):
+    """v: covered work keeps its output but costs OVERTIME_PREMIUM x pay. coverage None: config's,
+    read when called (a default argument would be read once, when the module loads)."""
+    coverage = config.COVERAGE_SHARE if coverage is None else coverage
     return coverage * (1 - (config.OVERTIME_PREMIUM - 1) * omega / (1 - omega))
 
 

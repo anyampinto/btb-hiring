@@ -152,11 +152,20 @@ def test_the_server_answers_the_page_the_catalogue_and_a_run(monkeypatch):
         server.server_close()
 
 
-def test_sliders_that_do_nothing_or_only_break_the_fit_are_left_out():
-    """Coverage is read once at import (reward.vacancy_value's default), so its slider did nothing;
-    score cuts and noise spreads only rescale the interview and resume."""
+def test_sliders_that_only_break_the_fit_are_left_out():
+    """Score cuts and noise spreads only rescale the interview and resume."""
     ids = {k["id"] for k in explorer.all_knobs()}
-    gone = {"COVERAGE_SHARE", "OVERTIME_PREMIUM", "SCORE_CUT_LOW", "SCORE_CUT_HIGH", "RESUME_SD", "INTERVIEW_SCORE_SD"}
+    gone = {"SCORE_CUT_LOW", "SCORE_CUT_HIGH", "RESUME_SD", "INTERVIEW_SCORE_SD"}
     assert not ids & gone and gone <= set(explorer.NOT_KNOBS)
+    assert {"COVERAGE_SHARE", "OVERTIME_PREMIUM", "PENALTY_SPREAD"} <= ids
     false_alarm = next(k for k in explorer.all_knobs() if k["id"] == "CHECK_FALSE_ALARM_RATE")
     assert false_alarm["min"] == 0.01                          # at 0 the long-run solve finds no answer
+
+
+def test_coworker_coverage_moves_the_model(monkeypatch):
+    """It was read once at import, so the slider did nothing (SPEC.md, Change #26)."""
+    monkeypatch.setattr(config, "WINDOW_DAYS", 20)
+    start = {k: v for k, v in explorer.defaults("audit", SECTOR).items() if k != "WINDOW_DAYS"}   # 20 is off its slider
+    none = explorer.run("audit", SECTOR, start)
+    half = explorer.run("audit", SECTOR, {**start, "COVERAGE_SHARE": 0.5})
+    assert half["costs"]["R2"]["first_year"] != pytest.approx(none["costs"]["R2"]["first_year"])

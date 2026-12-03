@@ -250,3 +250,20 @@ def test_the_offer_change_row_shows_both_worlds_targets(monkeypatch):
     table = outcomes.sector_tables(SECTOR)["calibration"]
     target = table.loc["offer_change_any_record", "target"]
     assert "-0.005" in target and "0.012" in target
+
+
+def test_the_employer_plans_with_the_spread_of_tastes(monkeypatch):
+    """SPEC.md Change #26: only the employer's own plan has the spread; its evaluation and the
+    strict benchmark do not."""
+    import solver
+    monkeypatch.setattr(config, "WINDOW_DAYS", 20)
+    monkeypatch.setattr(config, "PENALTY_SPREAD", 0.25)
+    seen = []
+    working = solver.solve_long_run
+    def spy(*args, **kwargs):
+        seen.append((args[3], kwargs.get("spread", 0.0)))
+        return working(*args, **kwargs)
+    monkeypatch.setattr(solver, "solve_long_run", spy)
+    outcomes.regime_results(reward.sector_rewards(reward.load_sector("Retail trade")), "R2")
+    assert seen[0] == (config.LOGIT_SCALE, 0.25)
+    assert all(spread == 0.0 for _, spread in seen[1:]) and len(seen) == 3

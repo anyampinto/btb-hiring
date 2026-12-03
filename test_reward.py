@@ -43,6 +43,16 @@ def test_vacancy_value():
     assert reward.vacancy_value(0.7, coverage=1.0) < 0     # covering loses money when omega > 2/3
 
 
+def test_vacancy_value_reads_coverage_and_overtime_when_called(monkeypatch):
+    """The coverage default used to be read once, when the module loaded, so a later change did nothing."""
+    monkeypatch.setattr(config, "COVERAGE_SHARE", 0.5)
+    assert reward.vacancy_value(0.5) == pytest.approx(0.5 * (1 - 0.5 * 0.5 / 0.5))
+    monkeypatch.setattr(config, "OVERTIME_PREMIUM", 2.0)
+    assert reward.vacancy_value(0.5) == pytest.approx(0.5 * (1 - 1.0 * 0.5 / 0.5))
+    sector = reward.load_sector("Retail trade")
+    assert reward.sector_rewards(sector)["vacancy"] == pytest.approx(reward.vacancy_value(sector["omega"])) != 0
+
+
 def test_daily_separation_uses_multipliers():
     assert reward.daily_separation("none", "good", 0.03, 0.01) == pytest.approx(0.04 / 30)
     expected = (0.03 * config.QUIT_MULTIPLIER_RECORD

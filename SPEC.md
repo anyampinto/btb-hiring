@@ -927,6 +927,7 @@ reflects that worker's output. Using the raw 52.7 and 64.6 would count the
 | Employer's overestimate of group B's record rate, all levels | κ | Tuned; **1.0 until calibrated** (no bias; multiplies the odds, **[Change #7]**) **[Change #8]** | 1.0 to tuned | Matches the rise in Agan and Starr's callback gap from 7% (R0) to 43% (R1). Doleac and Hansen 2020 held out as a check. Sensitivity: felonies only | Calibrated |
 | Group preference against group B, in days | β_B | Tuned; **0 until calibrated** **[Change #8]** | — | Matches Agan and Starr's 7% gap under R0, where the record is known, so it cannot come from κ | Calibrated |
 | Logit scale of the later decisions (OFFER, HIRE, REJECT, RESCIND) | τ | 0.1 days (fixed) **[Change #8]** **[Change #18]** | 0.05–0.5 | Below the smallest cost (a check is 0.53 days in retail), so these deliberate choices are nearly strict but still smooth. Larger values cause random rescissions of clean applicants, which the start-work rate rules out | Assumption |
+| How much managers' dislike varies at the cancel-or-keep choice after the check **[Change #26]** | σ | 0.2 | 0.1–0.4 | No study measures it. Each manager's dislike is m times the employer's, m logistic around 1 with scale σ, so P(keep) is a logit with scale σ × the dislike at stake in that state (never below τ). A clean check after a "no" has no dislike at stake, so those choices are unchanged; the benchmark (τ = 0) has no spread | Assumption |
 | Logit scale of the resume screen (INTERVIEW or REJECT at the applied stage) | τ_screen | Tuned by sector; **0.1 days until calibrated** **[Change #18]** | τ to 20 | Matches Agan and Starr's record effect: applicants without a felony get 63% more callbacks (R0, box employers). With τ_screen = τ = 0.1 the model's record effect is in the thousands of percent: a strict screener almost never calls back a known felon | Calibrated |
 
 (d_x, also Calibrated, is listed under Resume and interview.)
@@ -1117,8 +1118,12 @@ penalty: flat, then a drop of about 50 tolerances within a day or two of π_r,
 then flat again. Meeting Weiss puts π_r on the cliff's edge, where small moves
 in other values tip it over. Bisection handles a cliff; a joint, gradient-based
 solve misreads it (tried on the six worst refits: two settled, three stalled).
-A smoother fix would let tastes vary across hiring managers, as Weiss's average
-over many managers suggests. That is an open question for the authors.
+Weiss's numbers are averages over many hiring managers, so Change #26 lets the
+dislike vary across managers at that choice (σ, in "Employer behavior"). With
+σ = 0.2 the start-work ratio slides smoothly with π_r: across a sweep of π_r
+in 4-day steps, no step moves it by more than 0.44 standard errors for
+retail's felonies (1.3 for food's serious misdemeanors), where before it jumped
+about 50 tolerances within a day or two.
 
 **Speed.** Each step solves only the run its target needs (no benchmark or
 value of asking). With the pile, a solve takes about a second, and a sector
@@ -1213,6 +1218,7 @@ world has every cost at 0 by construction).
 | Days from interview to offer t_off | 1 | 7 | |
 | Check price c_chk | $30 | $95 | |
 | Group B ÷ group A record rate RR_g | felony 1.2, misdemeanors 2.0 | felony 6.0, misdemeanors 4.0 | Felony 6.0 is today's value |
+| Spread of managers' dislike σ **[Change #26]** | 0.1 | 0.4 | No study; 0.2 is today's value |
 
 Results: `results/sensitivity_<world>.json` and a readable table appended to
 `results/sensitivity_runs.txt`.
@@ -1350,6 +1356,7 @@ are marked **[Change #n]** above. Log future changes here.
 | 23 | Planning horizon, and what is reported | J = V_new(H) with V(t ≤ 0) = 0: the employer's world ends with the 365-day window | The employer plans for the long run: it maximizes surplus per day, g, with values relative to a fresh opening (worth 0) and each day costing g. Outputs count the first 365 days of a new opening under that long-run policy; the long-run surplus per year, 365 g, is reported beside them | With the world ending at day 365, health care stopped hiring 86 days before the end and rescinded every offer made there. Planning one more year did not fix it: first-year results kept moving as the plan lengthened (retail: 2.4 interviews per hire planning one year ahead, 4.6 planning six), because a good worker stays for years, so how picky the employer is depended on an unsourced horizon. Spurti decided (Dec 1, 2026): plan for the long run, report the first year. |
 | 24 | Box attention ω, τ_screen, and calibration worlds | τ_screen fitted to the +63% record effect; one calibration | ω, the chance a pre-offer record answer is acted on before the offer, takes the +63% (audit world) or Weiss's R0 → R2 offer change (hiring world, with κ fitted to Doleac and Hansen's −7% hires); τ_screen fixed at τ; sensitivity tests refit each world | A screen sloppy enough to give felony applicants Agan and Starr's callbacks was not picky enough for their 14.7% callback rate. Spurti agreed to ω, the fixed τ_screen, the two worlds and the sensitivity tests (Dec 1, 2026); the `hiring_max` run is Claude's ruling, for her review. |
 | 25 | Judging fits; the point-estimate hiring world | Targets judged only by fixed tolerances; three worlds (`audit`, `hiring`, `hiring_max`) | Each fit is also judged against the study's own margin of error (2 standard errors, or the tolerance where none is published); judging never changes a fit. `hiring` is no longer fitted | The tolerances were 3 to 45 times tighter than the studies' standard errors, so most "misses" were inside the data's noise. Weiss's point estimate needs ω = 0, where every cost is $0 by construction, so fitting it adds nothing |
+| 26 | Managers' tastes at the cancel-or-keep choice; coworker coverage | One employer: after a flagged check it cancels almost everyone or almost no one (τ = 0.1); coverage read once, when `reward.py` loads | Each manager's dislike varies around the employer's (σ = 0.2, a logistic spread), so P(keep) is a logit with scale σ × the dislike at stake; coverage is read when a run starts | With one all-or-nothing manager, each start-work ratio was a cliff in its penalty, so matching Weiss meant balancing on the edge and the search swung; Weiss's averages come from many managers. A coverage set before a run never reached the model |
 
 ---
 

@@ -13,7 +13,7 @@ SECTOR = "Retail trade"
 
 def test_cases_match_the_spec_ranges():
     cases = {(setting, end): changes for setting, end, changes in sensitivity.CASES}
-    assert len(cases) == 12
+    assert len(cases) == 14
     assert cases[("ramp_last_day", "low")] == {"RAMP_LAST_DAY": 42}
     assert cases[("ramp_last_day", "high")] == {"RAMP_LAST_DAY": 340, "RAMP_SHAPE": "linear"}
     assert cases[("ramp_1", "low")] == {"RAMP_1": 0.53} and cases[("ramp_1", "high")] == {"RAMP_1": 0.80}
@@ -26,6 +26,8 @@ def test_cases_match_the_spec_ranges():
         "RECORD_RATE_RATIO_B_TO_A": {"minor_misd": 2.0, "serious_misd": 2.0, "felony": 1.2}}
     assert cases[("record_rate_ratio", "high")] == {
         "RECORD_RATE_RATIO_B_TO_A": {"minor_misd": 4.0, "serious_misd": 4.0, "felony": 6.0}}
+    assert cases[("penalty_spread", "low")] == {"PENALTY_SPREAD": 0.1}
+    assert cases[("penalty_spread", "high")] == {"PENALTY_SPREAD": 0.4}
     assert sensitivity.WORLDS == ("audit", "hiring_max")
 
 
