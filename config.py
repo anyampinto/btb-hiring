@@ -278,13 +278,7 @@ CALIBRATION_PATH = "results/calibration.json"                        # the audit
 CALIBRATION_HIRING_PATH = "results/calibration_hiring.json"          # the real hiring world
 CALIBRATION_HIRING_MAX_PATH = "results/calibration_hiring_max.json"  # ... at the top of Weiss's interval
 CALIBRATION_LOG_PATH = "results/calibration_runs.txt"
-CALIBRATION_MAX_ROUNDS = 15            # damped steps settle more slowly (a food refit took 9 rounds)
-CALIBRATION_DAMPING = 0.5             # after round 1, each value moves this share of the way to its own
-                                      # fit (on a log scale for log values); coupled values (omega, kappa,
-                                      # the penalties) otherwise swing between two answers (SPEC.md, "The search")
-CALIBRATION_AIM = 0.25                # bisection aims within this share of a target's tolerance, so the
-                                      # slack coupled values leave each other stays inside it (a target is
-                                      # still met within its full tolerance)
+CALIBRATION_MAX_ROUNDS = 10
 CALIBRATION_BOUNDS = {                 # "d": the interview's score separation (d_x must stay below it)
     "applicants_per_day": (0.2, 40.0),
     "resume_separation": (0.0, "d"),
