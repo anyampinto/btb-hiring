@@ -183,6 +183,7 @@ NOT_KNOBS = {
     "CALIBRATION_HIRING_MAX_PATH": "a file path",
     "CALIBRATION_LOG_PATH": "a file path",
     "CALIBRATION_MAX_ROUNDS": "the tuner's settings",
+    "CALIBRATION_POLISH_STEPS": "the tuner's settings",
     "CALIBRATION_BOUNDS": "the tuner's settings (the learned knobs' slider ends)",
     "CALIBRATION_RELATIVE_TOLERANCE": "the tuner's settings",
     "CALIBRATION_TOLERANCE": "the tuner's settings",

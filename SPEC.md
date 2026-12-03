@@ -1076,6 +1076,18 @@ closest whole day). Bounds: λ 0.2–40 a day; d_x 0 to d; a 0.542–1;
 group B's record rate relative to RR_g; that is reported, not forced up,
 and contradicts Agan and Starr's backed-out priors.
 
+**The joint polish. [Change #27]** If a target other than t_int's is still
+missed after the rounds, the continuous values are solved together
+(Levenberg-Marquardt, each residual in tolerances, a 1% finite-difference
+step, at most 8 Jacobians a pass). A value left at a bound with its own target
+missed is frozen there only if it cannot reach that target on its own (an
+out-of-reach target can drag other values to their bounds too); then the rest
+are solved again, up to three passes. The polished fit is kept only if it
+meets more targets than the rounds did. One value at a time can loop when the
+values move each other's targets more than their own; with the cliffs smoothed
+(Change #26) the joint solve settles it. Retail's audit fit looped for 10
+rounds at 3 of 13 targets met.
+
 **A target that cannot be met** within the bounds leaves its value at the
 nearest bound and is reported as unreachable, with how far off it is. No
 target is traded against another. The log's "at bound" marks a value pinned
@@ -1357,6 +1369,7 @@ are marked **[Change #n]** above. Log future changes here.
 | 24 | Box attention ω, τ_screen, and calibration worlds | τ_screen fitted to the +63% record effect; one calibration | ω, the chance a pre-offer record answer is acted on before the offer, takes the +63% (audit world) or Weiss's R0 → R2 offer change (hiring world, with κ fitted to Doleac and Hansen's −7% hires); τ_screen fixed at τ; sensitivity tests refit each world | A screen sloppy enough to give felony applicants Agan and Starr's callbacks was not picky enough for their 14.7% callback rate. Spurti agreed to ω, the fixed τ_screen, the two worlds and the sensitivity tests (Dec 1, 2026); the `hiring_max` run is Claude's ruling, for her review. |
 | 25 | Judging fits; the point-estimate hiring world | Targets judged only by fixed tolerances; three worlds (`audit`, `hiring`, `hiring_max`) | Each fit is also judged against the study's own margin of error (2 standard errors, or the tolerance where none is published); judging never changes a fit. `hiring` is no longer fitted | The tolerances were 3 to 45 times tighter than the studies' standard errors, so most "misses" were inside the data's noise. Weiss's point estimate needs ω = 0, where every cost is $0 by construction, so fitting it adds nothing |
 | 26 | Managers' tastes at the cancel-or-keep choice; coworker coverage | One employer: after a flagged check it cancels almost everyone or almost no one (τ = 0.1); coverage read once, when `reward.py` loads | Each manager's dislike varies around the employer's (σ = 0.2, a logistic spread), so P(keep) is a logit with scale σ × the dislike at stake; coverage is read when a run starts | With one all-or-nothing manager, each start-work ratio was a cliff in its penalty, so matching Weiss meant balancing on the edge and the search swung; Weiss's averages come from many managers. A coverage set before a run never reached the model |
+| 27 | The joint polish | One value at a time, in rounds, only | After the rounds, any missed target gets a joint Levenberg-Marquardt solve of the continuous values; values pinned at a bound with their own target out of reach are frozen and their targets reported unreachable; kept only if it meets more targets | With Change #26's smooth start-work ratios, one value at a time still looped in retail's audit fit (3 of 13 met for 10 rounds), while a joint solve from the same point met every Weiss and Agan and Starr target |
 
 ---
 

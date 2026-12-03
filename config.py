@@ -281,6 +281,8 @@ CAREERPLUG = {
 CALIBRATION_PATH = "results/calibration.json"                        # the audit world (SPEC.md, Change #24)
 CALIBRATION_HIRING_MAX_PATH = "results/calibration_hiring_max.json"  # the real hiring world, top of Weiss's interval
 CALIBRATION_LOG_PATH = "results/calibration_runs.txt"
+CALIBRATION_POLISH_STEPS = 8          # Jacobians per pass of the joint polish after the rounds (SPEC.md,
+                                      # Change #27); 0 turns it off
 CALIBRATION_MAX_ROUNDS = 10
 CALIBRATION_BOUNDS = {                 # "d": the interview's score separation (d_x must stay below it)
     "applicants_per_day": (0.2, 40.0),

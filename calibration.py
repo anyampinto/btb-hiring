@@ -16,6 +16,10 @@ numbers; `hiring_max` fits them to the top of the 95% interval of Weiss's R0 -> 
 to Doleac and Hansen's R0 -> R1 change in group B hires. (Weiss's best guess, a small fall, needs
 omega = 0, where the box is never read and every cost is $0, so it is not fitted.)
 
+If a target is still missed after the rounds, a joint polish (Levenberg-Marquardt) moves the
+continuous values together; a value it pins at a bound with its own target missed is frozen there
+and its target reported as unreachable, so no target is traded against another (Change #27).
+
 Each target is also judged against the study's own margin of error (within_error), which never
 changes a fit.
 
@@ -33,6 +37,7 @@ import os
 import sys
 from concurrent.futures import ProcessPoolExecutor
 
+import numpy as np
 import pandas as pd
 
 import config
@@ -357,6 +362,97 @@ def _fit_funnel(sector, values, goal, first_round):
     return {lam["name"]: (r["value"], r["unreachable"]), dx["name"]: inner[r["value"]]}
 
 
+POLISH_PASSES = 3          # freeze the values pinned at a bound, then solve the rest again
+POLISH_STEP = 0.01         # finite-difference step: 1% of a value's range, or of its log
+
+
+def _misses(sector, values, goal, pairing, unreachable):
+    """Each target's reached value, gap, and whether it is met, unreachable, and within the
+    study's own margin of error."""
+    out = {}
+    for target, s in pairing.items():
+        got = reached(sector, values, s)
+        gap = got - goal[target]
+        met = (not math.isnan(gap)) and (abs(gap) <= tolerance(target, goal[target]) or
+                                         (s["integer"] and not unreachable[target]))
+        out[target] = {"reached": got, "gap": gap, "met": bool(met),
+                       "unreachable": bool(unreachable[target]) and not met,
+                       "within_error": within_error(target, goal[target], got)}
+    return out
+
+
+def _scale(name):
+    """A value's position on its search scale (log or linear over its bounds), and back."""
+    low, high = bounds(name)
+    if SPEC[name]["log"]:
+        return math.log, math.exp, math.log(low), math.log(high)
+    return (lambda v: (v - low) / (high - low)), (lambda z: low + z * (high - low)), 0.0, 1.0
+
+
+def _solve_together(sector, values, goal, specs):
+    """Levenberg-Marquardt on these values at once, each residual in units of its target's
+    tolerance, clipped to the bounds. Stops when every residual is within half a tolerance."""
+    scales = [_scale(s["name"]) for s in specs]
+    low = np.array([sc[2] for sc in scales])
+    high = np.array([sc[3] for sc in scales])
+    to_values = lambda z: {**values, **{s["name"]: sc[1](zi) for s, sc, zi in zip(specs, scales, z)}}
+    def residuals(z):
+        v = to_values(z)
+        return np.array([(reached(sector, v, s) - goal[s["target"]]) / tolerance(s["target"], goal[s["target"]])
+                         for s in specs])
+    z = np.clip([sc[0](values[s["name"]]) for s, sc in zip(specs, scales)], low, high)
+    r, damping = residuals(z), 1e-2
+    for _ in range(config.CALIBRATION_POLISH_STEPS):
+        if not np.all(np.isfinite(r)) or np.max(np.abs(r)) <= 0.5:
+            break
+        jac = np.zeros((len(specs), len(specs)))
+        for j in range(len(specs)):
+            h = POLISH_STEP if z[j] + POLISH_STEP <= high[j] else -POLISH_STEP
+            moved = z.copy()
+            moved[j] += h
+            jac[:, j] = (residuals(moved) - r) / h
+        normal = jac.T @ jac
+        for _ in range(6):                                    # raise the damping until a step helps
+            step = np.linalg.solve(normal + damping * np.diag(np.diag(normal)) + 1e-9 * np.eye(len(specs)),
+                                   -jac.T @ r)
+            tried = np.clip(z + step, low, high)
+            r_tried = residuals(tried)
+            if np.all(np.isfinite(r_tried)) and np.linalg.norm(r_tried) < np.linalg.norm(r):
+                z, r, damping = tried, r_tried, max(damping / 3, 1e-6)
+                break
+            damping *= 4
+        else:
+            break
+    at_bound = {s["name"] for s, zi, lo, hi in zip(specs, z, low, high) if min(zi - lo, hi - zi) <= 1e-9}
+    return to_values(z), {s["name"] for s, ri in zip(specs, r) if s["name"] in at_bound and abs(ri) > 1}
+
+
+def _out_of_reach(sector, values, goal, s):
+    """Whether s's own value cannot meet its target anywhere in its bounds, the others held."""
+    target, tol = goal[s["target"]], tolerance(s["target"], goal[s["target"]])
+    ends = [reached(sector, {**values, s["name"]: v}, s) for v in bounds(s["name"])]
+    return not (min(ends) - tol <= target <= max(ends) + tol)
+
+
+def _polish(sector, values, goal, pairing):
+    """The joint polish (SPEC.md, Change #27): the continuous values solved together. A value left
+    at a bound with its own target missed is frozen there, but only if it cannot reach that target
+    on its own (an out-of-reach target can drag other values to their bounds too); the rest are
+    solved again. Returns the values and the frozen values' names."""
+    continuous = [s for s in pairing.values() if not s["integer"]]
+    frozen = set()
+    for _ in range(POLISH_PASSES):
+        free = [s for s in continuous if s["name"] not in frozen]
+        if not free:
+            break
+        values, pinned = _solve_together(sector, values, goal, free)
+        stuck = {s["name"] for s in free if s["name"] in pinned and _out_of_reach(sector, values, goal, s)}
+        if not stuck:
+            break
+        frozen |= stuck
+    return values, frozen
+
+
 def _best_round(history):
     """The index of the round with the fewest targets neither met nor unreachable; ties go
     to the later round."""
@@ -388,15 +484,7 @@ def fit(sector, start=None, targets=None, names=None, max_rounds=None, verbose=T
             if n in FUNNEL and all(m in names for m in FUNNEL):
                 continue
             values[n], unreachable[spec(n, world)["target"]] = _fit_one(sector, n, values, goal, first, world)
-        misses = {}
-        for target in fitted:
-            got = reached(sector, values, pairing[target])
-            gap = got - goal[target]
-            met = (not math.isnan(gap)) and (abs(gap) <= tolerance(target, goal[target]) or
-                                             (pairing[target]["integer"] and not unreachable[target]))
-            misses[target] = {"reached": got, "gap": gap, "met": bool(met),
-                              "unreachable": bool(unreachable[target]) and not met,
-                              "within_error": within_error(target, goal[target], got)}
+        misses = _misses(sector, values, goal, pairing, unreachable)
         if verbose:
             missed = [t for t, m in misses.items() if not m["met"]]
             print(f"[{sector}] round {round_number}: {len(fitted) - len(missed)}/{len(fitted)} targets met"
@@ -406,9 +494,19 @@ def fit(sector, start=None, targets=None, names=None, max_rounds=None, verbose=T
             break
     best = _best_round(history)
     values, misses = history[best]["values"], history[best]["misses"]
+    polished = False
+    if config.CALIBRATION_POLISH_STEPS and any(not m["met"] and not pairing[t]["integer"] for t, m in misses.items()):
+        joint, frozen = _polish(sector, dict(values), goal, pairing)
+        flags = {t: s["name"] in frozen or (s["integer"] and misses[t]["unreachable"]) for t, s in pairing.items()}
+        joint_misses = _misses(sector, joint, goal, pairing, flags)
+        if sum(m["met"] for m in joint_misses.values()) > sum(m["met"] for m in misses.values()):
+            values, misses, polished = joint, joint_misses, True
+        if verbose:
+            print(f"[{sector}] joint polish: {sum(m['met'] for m in joint_misses.values())}/{len(fitted)} targets met"
+                  + ("" if polished else "; kept the rounds' fit"), flush=True)
     return {"values": values, "reached": {t: m["reached"] for t, m in misses.items()},
             "targets": {t: goal[t] for t in fitted}, "misses": misses, "rounds": round_number,
-            "best_round": best + 1}
+            "best_round": best + 1, "polished": polished}
 
 
 # --- All sectors, the results file, and the log ------------------------------------------------

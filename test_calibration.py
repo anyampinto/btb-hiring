@@ -321,3 +321,69 @@ def test_each_miss_says_whether_it_is_within_the_studys_error(monkeypatch):
 
 def test_judging_never_changes_a_fit():
     assert "CALIBRATION_STANDARD_ERRORS" in calibration.FINGERPRINT_IGNORES
+
+
+# --- The joint polish after the rounds (SPEC.md, Change #27) ----------------------------------------
+
+PAIR = ["record_penalty_minor_misd", "record_penalty_serious_misd"]
+
+
+def stub_pair(monkeypatch, minor, serious):
+    """Measurements of the two start-work ratios as functions of the two penalties (p1, p2)."""
+    def fake(sector, values, s):
+        p1, p2 = values["record_penalty_minor_misd"], values["record_penalty_serious_misd"]
+        return {"start_ratio_minor_misd": minor, "start_ratio_serious_misd": serious}[s["target"]](p1, p2)
+    monkeypatch.setattr(calibration, "reached", fake)
+
+
+def coupled(monkeypatch):
+    """Each penalty moves the other's ratio twice as much as its own pairing expects, so one value
+    at a time runs into a bound; together they are solved by p1 = 30, p2 = 60."""
+    stub_pair(monkeypatch, lambda p1, p2: 1 - (p1 + 2 * p2) / 300, lambda p1, p2: 1 - (p1 + p2) / 300)
+    return {"start_ratio_minor_misd": 0.5, "start_ratio_serious_misd": 0.7}
+
+
+def test_one_value_at_a_time_cannot_solve_a_strongly_coupled_pair(monkeypatch):
+    goal = coupled(monkeypatch)
+    monkeypatch.setattr(config, "CALIBRATION_POLISH_STEPS", 0)
+    out = calibration.fit(SECTOR, names=PAIR, targets=goal, max_rounds=4, verbose=False)
+    assert not all(m["met"] for m in out["misses"].values()) and not out["polished"]
+
+
+def test_the_joint_polish_solves_a_coupled_pair(monkeypatch):
+    goal = coupled(monkeypatch)
+    out = calibration.fit(SECTOR, names=PAIR, targets=goal, max_rounds=4, verbose=False)
+    assert all(m["met"] for m in out["misses"].values()) and out["polished"]
+    assert out["values"]["record_penalty_minor_misd"] == pytest.approx(30, abs=2)
+    assert out["values"]["record_penalty_serious_misd"] == pytest.approx(60, abs=2)
+
+
+def test_an_unreachable_target_is_dropped_not_traded_against_the_others(monkeypatch):
+    """The serious ratio cannot fall to 0.7 inside the bounds; it must not drag p1 off the minor ratio."""
+    stub_pair(monkeypatch, lambda p1, p2: 1 - (p1 + 2 * p2) / 300, lambda p1, p2: 0.95 - p1 / 3000 + p2 / 3000)
+    goal = {"start_ratio_minor_misd": 0.5, "start_ratio_serious_misd": 0.7}
+    out = calibration.fit(SECTOR, names=PAIR, targets=goal, max_rounds=4, verbose=False,
+                          start={"record_penalty_minor_misd": 200.0, "record_penalty_serious_misd": 40.0})
+    assert out["misses"]["start_ratio_minor_misd"]["met"]
+    assert out["misses"]["start_ratio_serious_misd"]["unreachable"]
+    assert out["values"]["record_penalty_minor_misd"] == pytest.approx(150, abs=3)
+
+
+def test_a_settled_fit_is_not_polished(monkeypatch):
+    monkeypatch.setattr(calibration, "reached", lambda sector, values, s: values["box_attention"])
+    out = calibration.fit(SECTOR, names=["box_attention"], targets={"record_effect": 0.63}, max_rounds=2, verbose=False)
+    assert out["misses"]["record_effect"]["met"] and not out["polished"]
+
+
+def test_the_polish_freezes_only_the_value_whose_own_target_is_out_of_reach(monkeypatch):
+    """The unreachable serious ratio leans on p1 far harder than p1's own ratio does, so solving both
+    at once drags p1 to its bound. p1 can still reach its own target, so only p2 is frozen, and p1
+    goes back to the minor ratio."""
+    stub_pair(monkeypatch, lambda p1, p2: 1 - 0.03 * p1 / 300 - 0.01 * p2 / 300,
+              lambda p1, p2: 0.9 - 0.15 * p1 / 300 + 0.01 * p2 / 300)
+    goal = {"start_ratio_minor_misd": 0.985, "start_ratio_serious_misd": 0.7}
+    pairing = {calibration.spec(n)["target"]: calibration.spec(n) for n in PAIR}
+    values, frozen = calibration._polish(SECTOR, {"record_penalty_minor_misd": 200.0,
+                                                  "record_penalty_serious_misd": 40.0}, goal, pairing)
+    assert frozen == {"record_penalty_serious_misd"}
+    assert values["record_penalty_minor_misd"] == pytest.approx(150, abs=3)
