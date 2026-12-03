@@ -315,12 +315,15 @@ def _row(s, results, goal):
 
 
 def run(world, sector, settings):
-    """The model for one sector with these knob values (others as config holds them), under all three rules."""
+    """The model for one sector with these knob values, under all three rules. Learned values not
+    given come from the world's fit (config's untuned ones only when there is no fit); the rest
+    as config and the sector table hold them."""
     if world not in calibration.WORLDS:
         raise ValueError(f"no world called {world!r}")
     knobs = {k["id"]: k for k in all_knobs()}
     _check(knobs, settings)
     learned, changes, columns = _split(knobs, settings, sector)
+    learned = {**_fit(world, sector), **learned}
     with sensitivity.override(changes), calibration.use(sector, learned):
         row = {**reward.load_sector(sector), **columns}
         rewards = reward.sector_rewards(row)

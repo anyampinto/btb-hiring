@@ -55,6 +55,16 @@ def test_learned_defaults_come_from_the_worlds_fit_and_the_rest_from_config(tmp_
     assert explorer.defaults("audit", SECTOR)["bias_kappa"] == calibration.current(SECTOR)["bias_kappa"]
 
 
+def test_a_run_without_learned_values_uses_the_worlds_fit(tmp_path, monkeypatch):
+    """Not config's untuned starting values: a bare API call ran a model no study matched."""
+    monkeypatch.setattr(config, "WINDOW_DAYS", 20)
+    fit = {**calibration.current(SECTOR), "bias_kappa": 2.5, "record_penalty_felony": 40.0, "box_attention": 0.5}
+    path = tmp_path / "fit.json"
+    path.write_text(json.dumps({"sectors": {SECTOR: {"values": fit}}}))
+    monkeypatch.setattr(calibration, "path", lambda world: str(path))
+    assert explorer.run("audit", SECTOR, {"CHECK_COST": 60}) == explorer.run("audit", SECTOR, {**fit, "CHECK_COST": 60})
+
+
 def test_run_gives_the_same_numbers_as_the_sensitivity_summary(monkeypatch):
     monkeypatch.setattr(config, "WINDOW_DAYS", 20)
     values = {**calibration.current(SECTOR), "bias_kappa": 2.0, "box_attention": 0.5, "record_penalty_felony": 40.0}
@@ -70,8 +80,9 @@ def test_run_gives_the_same_numbers_as_the_sensitivity_summary(monkeypatch):
     assert out["surplus_per_year"] == pytest.approx(want["long_run_surplus_R0"])
 
 
-def test_assumptions_and_sector_data_move_the_model_like_the_config_does(monkeypatch):
+def test_assumptions_and_sector_data_move_the_model_like_the_config_does(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "WINDOW_DAYS", 20)
+    monkeypatch.setattr(calibration, "path", lambda world: str(tmp_path / "no_fit.json"))   # config's values
     out = explorer.run("audit", SECTOR, {"CHECK_COST": 95, "sector.quit_rate_monthly": 0.042,
                                          "RECORD_RATE_RATIO_B_TO_A.felony": 1.2})
     with sensitivity.override({"CHECK_COST": 95, "QUIT_RATE_MONTHLY": 0.042,
