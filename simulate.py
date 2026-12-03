@@ -39,19 +39,20 @@ def population_record_shares():
 def record_probs_by_group():
     """P(record level | group) among applicants.
 
-    Group B's rate is RECORD_RATE_RATIO_B_TO_A times group A's, and the two
-    average (weighted by SHARE_GROUP_B) to the population share:
-        pop = (1 - share_B) * rate_A + share_B * ratio * rate_A
+    At each level r, group B's rate is RECORD_RATE_RATIO_B_TO_A[r] times group
+    A's, and the two average (weighted by SHARE_GROUP_B) to the population share:
+        pop(r) = (1 - share_B) * rate_A(r) + share_B * ratio(r) * rate_A(r)
     Then each level is weighted by APPLY_RATE and renormalized.
     """
     pop = population_record_shares()
     share_b = config.SHARE_GROUP_B
     ratio = config.RECORD_RATE_RATIO_B_TO_A
-    group_a_scale = 1 / ((1 - share_b) + share_b * ratio)
+    levels = [r for r in config.RECORD_LEVELS if r != "none"]
+    rate_a = {r: pop[r] / ((1 - share_b) + share_b * ratio[r]) for r in levels}
 
     probs = {}
-    for group, group_ratio in [("A", 1.0), ("B", ratio)]:
-        rates = {r: pop[r] * group_a_scale * group_ratio for r in config.RECORD_LEVELS if r != "none"}
+    for group in ["A", "B"]:
+        rates = {r: rate_a[r] * (ratio[r] if group == "B" else 1.0) for r in levels}
         rates["none"] = 1 - sum(rates.values())
         weighted = np.array([rates[r] * config.APPLY_RATE[r] for r in config.RECORD_LEVELS])
         probs[group] = weighted / weighted.sum()

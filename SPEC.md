@@ -82,8 +82,8 @@ small effect is possible.
 ## 2. The model
 
 The employer's problem is a POMDP (S, A, O, T, Z, R, γ): it cares about the
-applicant's record and quality but only sees noisy clues. There are about a
-thousand visible situations at the hiring stages for each day left in the
+applicant's record and quality but only sees noisy clues. There are about
+1,900 visible situations at the hiring stages for each day left in the
 window, so it can be solved exactly.
 
 ### States
@@ -94,7 +94,7 @@ possible), or felony. Quality q: good or bad. Neither changes during an
 episode.
 
 **Visible.** Group g ∈ {A, B}; stage ∈ {applied, interviewed, offered,
-employed}; resume signal x ∈ {1, …, 5}, seen at application; interview score
+employed}; resume signal x ∈ {1, …, 20}, seen at application **[Change #11]**; interview score
 y ∈ {not yet, low, medium, high}; ASK answer u ∈ {not asked, yes, no}; check
 result z ∈ {not run, clean, minor misdemeanor, serious misdemeanor, felony};
 days left in the window, t; and, once a worker is employed, days on the job,
@@ -107,7 +107,7 @@ Hispanic, Asian, and others), not only white applicants. **[Change #1]**
 
 | Action | Allowed at | What happens | Days |
 |---|---|---|---|
-| ASK | Whenever the regime allows; once | Applicant says whether they have a record | 0 |
+| ASK | Automatically, at the first stage the regime allows **[Change #10]**; once | Applicant says whether they have a record | 0 |
 | INTERVIEW | Applied | Score y comes back; stage becomes interviewed | t_int |
 | OFFER | Interviewed | Accepted with chance a, else the applicant is gone; if accepted, the check runs and z comes back | t_off, plus t_chk if accepted |
 | HIRE | Offered | Worker starts; stage becomes employed, k = 1 | 0 |
@@ -122,6 +122,17 @@ Hispanic, Asian, and others), not only white applicants. **[Change #1]**
 | R0 | Yes | Yes | Yes |
 | R1 | No | Yes | Yes |
 | R2 | No | No | Yes |
+
+**Where ASK is allowed, the employer asks. [Change #10]** The answer is free
+and instant, so it is never worth less than acting without it. The employer
+therefore asks at the first stage its regime allows, instead of treating
+"ask or not" as one more random choice (the logit below applies only to
+INTERVIEW, OFFER, HIRE, REJECT, and RESCIND). The regimes still differ in
+*when* the employer learns: R0 at application, R1 after the interview, R2
+after the offer. This matches the employers the law changes: in Agan and
+Starr's study only 36% of employers had the box before the law, and those
+employers saw every applicant's answer; the rest never asked on the
+application, so the law did not change them.
 
 **ASK at the offered stage is kept (Anya decided; ask Spurti).** ASK and
 the background check are separate. ASK is the employer asking the applicant
@@ -142,22 +153,25 @@ Asking at the offered stage, after the check, is not redundant. The check
 misses 36% of records (δ = 0.64), and ASK catches 80% of record holders
 (h = 0.8), so a "yes" can reveal a record the check missed. Under R2 this is
 the only ASK the employer has, so dropping it would turn R2 into "never ask,
-check only" and change the R2 results. R0 and R1 would barely change, since
-the employer usually asks earlier there.
+check only" and change the R2 results. R0 and R1 would not change, since
+the employer always asks earlier there.
 
 ### Observations and transitions
 
 The resume signal and the interview score both depend only on quality; the
 resume is the weaker clue (d_x < d). Each is drawn as below. The resume is cut
-into five equal-sized groups of applicants, and the interview score at −0.5
-and +0.5 into low, medium, and high:
+into 20 equal-sized groups of applicants **[Change #11]**, and the interview
+score at −0.5 and +0.5 into low, medium, and high:
 
 $$x \sim \mathcal{N}(\pm d_x/2,\ 1), \qquad y \sim \mathcal{N}(\pm d/2,\ 1), \qquad + \text{ if good},\ - \text{ if bad}$$
 
-"Five equal-sized groups" uses fixed cut points: the quintiles of the
-applicant mixture of N(+d_x/2, 1) and N(−d_x/2, 1), not sample quantiles. That
-keeps P(x | q) exact for the solver, and gives every value of x probability
-0.2 in the applicant mixture.
+"20 equal-sized groups" uses fixed cut points: the 5%, 10%, …, 95% quantiles
+of the applicant mixture of N(+d_x/2, 1) and N(−d_x/2, 1), not sample
+quantiles. That keeps P(x | q) exact for the solver, and gives every value of
+x probability 0.05 in the applicant mixture. Twenty groups rather than five
+keep the employer's rates smooth: it decides group by group, so with five
+groups (20% of applicants each) callback rates and gaps jumped in big steps
+as its tastes changed, which made targets such as a 7% gap hard to hit.
 
 ASK returns "yes" with chance h if the applicant has a record, and never
 otherwise. The check finds a real record with chance δ and reports its true
@@ -218,7 +232,7 @@ $$V_E(q,r,k,t)=u(q,k)+\big(1-\bar\lambda_{r,q}\big)\,V_E(q,r,k^+,\,t-1)+\bar\lam
 
 **4. The value of a fresh opening.**
 
-$$V_{new}(t)=v\,\min(t_{new},t)+\sum_{g}P(g)\sum_{x=1}^{5}0.2\;V\big((g,\text{applied},x),\ t-t_{new}\big)$$
+$$V_{new}(t)=v\,\min(t_{new},t)+\sum_{g}P(g)\sum_{x=1}^{20}0.05\;V\big((g,\text{applied},x),\ t-t_{new}\big)$$
 
 **Where each piece comes from.**
 
@@ -258,7 +272,7 @@ $$V_{new}(t)=v\,\min(t_{new},t)+\sum_{g}P(g)\sum_{x=1}^{5}0.2\;V\big((g,\text{ap
   through the vacant days, the new interview and check, and a new ramp.
 - **V_new.** A fresh opening waits t_new days for the next applicant (earning
   v on those days), who then arrives at the applied stage with a group drawn
-  from P(g), and a resume signal that is each of 1–5 with chance 0.2.
+  from P(g), and a resume signal that is each of 1–20 with chance 0.05.
 - **Costs.** An interview and a check cost dollars, and dividing by s converts
   them to days of surplus. The check is paid only if the offer is accepted,
   because it runs only then.
@@ -270,8 +284,8 @@ anything about an applicant, it believes group B's chance of each record level
 among *applicants* (the pool after thinning by α_apply) has the true odds
 multiplied by one bias parameter κ. **[Change #7]** ASK and the check are the evidence that
 update this prior. The law only controls when the ASK update can happen. Under
-R0 the employer can ask on the application, so the prior is replaced by
-evidence almost immediately. Under R1 and R2 the update is delayed, so the
+R0 the employer asks on the application (Change #10), so the prior is replaced
+by evidence almost immediately. Under R1 and R2 the update is delayed, so the
 interview decision (and under R2 the offer too) rests on the biased prior
 alone, and group B is screened out more often. Separately, the employer may
 hold a direct group preference β_B, a penalty in days for hiring a group B
@@ -283,15 +297,25 @@ $$P_{emp}(r \mid B, \text{applied}) \propto \begin{cases} \kappa\, P(r \mid B, \
 κ, "no record" keeps its true weight, and the weights are rescaled to sum to 1.
 This multiplies the odds of having any record (record holders per clean
 applicant) by κ and keeps the true mix of record levels. The PDF scaled the
-rate instead, κ · P(r | B, applied), which breaks for κ above about 1.85:
-group B's any-record rate is about 54%, so the belief would pass 100%. With
-odds, any κ ≥ 0 gives a valid belief (κ = 1.5: 54% → 64%; κ = 2: 70%). Group
-A's prior is unbiased. **Action item (Anya decided; ask Spurti):** confirm the odds
-version over the PDF's rate version. A calibrated κ means "κ times the odds,"
-not "κ times the rate," and should be reported that way.
+rate instead, κ · P(r | B, applied), which breaks for κ above about 1.58:
+group B's any-record rate is about 63% (Change #12), so the belief would pass
+100%. With odds, any κ ≥ 0 gives a valid belief (κ = 1.5: 63% → 72%; κ = 2:
+77.5%). Group A's prior is unbiased. **Decided (Anya and Spurti, Nov 30,
+2026):** κ multiplies the odds. A calibrated κ means "κ times the odds," not
+"κ times the rate," and should be reported that way.
+
+**A check on κ from Agan and Starr.** From their callback rates they back out
+employer priors: an 87% chance that a Black applicant has a felony
+conviction, versus 16% for a white applicant (their Section V.B and Online
+Appendix A8). Only the odds version can reach a belief that high. Their
+16% is close to group A's true any-record rate (16.5%), and a calibrated
+κ should put group B's belief in that region: with group B's true 63%, a
+belief of 87% needs κ ≈ 3.9. Their priors are about felonies (the only
+record in their study), so this is a rough check, not a target.
 
 Even with κ = 1 the employer uses group as a clue when it cannot ask, because
-true record rates differ by group (RR_g = 3). κ measures the exaggeration on
+true record rates differ by group (RR_g = 6 for felonies and 3 for
+misdemeanors, Change #12). κ measures the exaggeration on
 top of that. β_B is different: it applies even when the record is known, which
 is what Agan and Starr's 7% gap with the box in place requires. The employer
 also applies its record penalty π_r. The simulator draws applicants and
@@ -322,11 +346,14 @@ $$Q(x,\text{HIRE},t)=\sum_{r,q}b_r(r\mid x)\,b_q(q\mid x)\Big[V_E(q,r,1,t)-\pi_r
 
 $$Q(x,\text{REJECT},t)=Q(x,\text{RESCIND},t)=V_{new}(t)$$
 
-**Choice.** Each choice includes a small random factor (a logit choice with
-scale τ), so employers facing the same situation do not all act alike. This
-lets callback and rescission rates take any value instead of only 0% or 100%.
-As τ goes to 0, it becomes the strict best choice. Only the actions the regime
-allows, M_R(x), appear in the sums, so the law acts here:
+**Choice.** Each choice except ASK includes a small random factor (a logit
+choice with scale τ), so employers facing the same situation do not all act
+alike. This lets callback and rescission rates take any value instead of only
+0% or 100%. As τ goes to 0, it becomes the strict best choice. The law acts
+through M_R(x), the actions that appear in the sums. Where the regime allows
+ASK and it has not been asked, M_R(x) = {ASK}: the employer asks, so
+V(x, t) = Q(x, ASK, t) **[Change #10]**. Everywhere else M_R(x) holds the
+stage's other actions:
 
 $$V(x,t)=\tau \ln \sum_{a\in M_R(x)} e^{Q(x,a,t)/\tau}, \qquad P(a\mid x,t)=\frac{e^{Q(x,a,t)/\tau}}{\sum_{a'\in M_R(x)} e^{Q(x,a',t)/\tau}}, \qquad V(x,t\le 0)=0$$
 
@@ -367,33 +394,39 @@ depend on days left, t. Solve by backward induction from t = 0 up to t = H.
 Every exit (reject, rescind, declined offer, quit, firing) leads to V_new at a
 smaller t, because every restart takes at least t_new ≥ 1 days, so each value
 uses only values already computed and no guessing loop is needed. There
-are 570 hiring-stage situations (below) times 365 days, plus the employed
+are 1,920 hiring-stage situations (below) times 365 days, plus the employed
 values (2 qualities × 4 record levels × 85 tenure values × 365 days, about
 250,000 numbers), which is small enough to solve exactly.
 
 **How `solver.py` does it.**
 
 - **Visible states** (t is tracked separately): applied = group × resume
-  group × ASK answer (not asked / yes / no), 30 states; interviewed = also ×
-  score (low / medium / high), 90; offered = also × check result (5 values),
-  450. Total 570.
+  group (20) × ASK answer (not asked / yes / no), 120 states; interviewed =
+  also × score (low / medium / high), 360; offered = also × check result
+  (clean or one of three levels, since the check has always run by then),
+  1,440. Total 1,920 **[Change #11]**.
 - **Order within each day t:** V_new(t), from the applied values at t − t_new;
   then V_E(t), from V_E(t − 1) and V_new(t − 1); then the offered, interviewed,
   and applied stages, each looking ahead only to smaller t (HIRE uses V_E(t),
   OFFER uses offered values at t − t_off − t_chk, INTERVIEW uses interviewed
   values at t − t_int). ASK takes 0 days, so within a stage the states where
-  the answer is known are settled before the not-asked states.
+  the answer is known are settled before the not-asked states. Where the
+  regime allows ASK, a not-asked state takes ASK with probability 1
+  (Change #10).
 - **τ = 0** means the plain maximum, with exact ties split evenly between the
   tied actions (the benchmark uses this).
 - **Cost of delaying ASK** is computed from J^eval, the real value of the
   employer's policy, not its own planning J: J^eval(R0) − J^eval(R1 or R2).
-- **Runtime:** under a second for all 3 sectors × 3 regimes × 3 runs.
+- **Runtime:** about 3 seconds for all 3 sectors × 3 regimes × 3 runs,
+  including re-solving the benchmark (about 0.2 seconds per solve).
 
 **First results with the placeholders.** With κ = 1, π_r = β_B = 0, and τ =
-0.1, every gap is a fraction of a day (log of Nov 30, 2026). The cost of
-delaying ASK can even be slightly *negative*: the employer gets nothing from
-asking (no penalties), and each extra ASK choice under R0 is one more
-slightly random decision, so R0's real value can fall just below R1's. The
+0.1, every gap is a few hundredths of a day (log of Nov 30, 2026, after
+Changes #10–#12). The cost of delaying ASK is zero or slightly positive in
+every sector (at most 0.03 days, about $1 per opening): without penalties
+the employer gets almost nothing from asking. An earlier run showed slightly
+*negative* costs, because the R0 employer treated asking as one more random
+choice and so skipped it about half the time; Change #10 removed that. The
 benchmark (τ = 0) has J*(R0) ≥ J*(R1) ≥ J*(R2), as it must. Meaningful
 results need calibrated π_r, β_B, κ, and τ.
 
@@ -493,9 +526,9 @@ The ramp loss per hire is (1 − ρ₁)·14/(1 − ω) + (1 − ρ₂)·70/(1 �
 19.6/(1 − ω).
 
 In health care, ω (0.78) is above perf_bad, so a bad worker loses money every
-day even when fully ramped: σ_bad is negative, m_bad must be raised for this
-sector (**Action item (Anya decided; ask Spurti):** no value chosen yet; the code uses 1.0 for every
-sector, within the 1.0–1.5 range), and overtime coverage also loses money, so c = 0. With the ramp, even a
+day even when fully ramped: σ_bad is negative, so m_bad is raised to 1.5 for
+this sector, the top of its 1.0–1.5 range (a placeholder with no source; other
+sectors keep 1.0) **[Change #9]**, and overtime coverage also loses money, so c = 0. With the ramp, even a
 good worker loses money for the first two weeks (−0.59). In accommodation and
 food, a bad worker loses money until ramped. Part of the reason in health care
 is that many providers are nonprofits with little operating surplus, so the
@@ -517,7 +550,7 @@ days. Hiring costs weigh about twice as much in the two lower-surplus sectors.
 | NJ adults whose most serious conviction is a misdemeanor | — | About 15% (1.94 × 7.5% = 14.55%); code uses 15% | 8–23% | NJ municipal courts, July 2023–June 2024: 340,972 disorderly persons and petty disorderly persons charges vs. 175,677 indictable charges, a ratio of 1.94. Treats the charge ratio as a ratio of people. The ±50% range (8–23%) covers turning charges into people, the one-year window, and misdemeanor records clearing sooner | Derived |
 | Split within misdemeanors (minor / serious) | — | 31% / 69% | ±50% | Weiss et al. Table 1 ratio, 1.9% : 4.2%. NJ court data combine both in one column | Proxy |
 | Relative chance a record holder applies, by level | α_apply,r | Tuned; **1.0 at every level until calibrated** **[Change #3]** | — | Matches UTMB's offer-stage shares by level | Calibrated |
-| Record rate in group B ÷ group A | RR_g | 3.0 | 2.0–4.0 | Shannon et al. 2017: 33% of Black adult men vs. about 13% of all men have a felony. This reflects differences in punishment, not behavior. Applied to all levels, since no NJ source splits misdemeanors by group | Proxy |
+| Record rate in group B ÷ group A | RR_g | **6.0 for felonies, 3.0 for misdemeanors** **[Change #12]** | felonies 1.2–6; misdemeanors 2.0–4.0 | Felonies: Shannon et al. 2017, Table S9, NJ Black adults 23–29% vs. 7–8% overall, the same table as the 7.5% felony share. Low end 1.2: NLSY97 convictions by age 22, 18.5% Black vs. 15.7% white men (cited by Agan and Starr 2018). Misdemeanors: Shannon et al.'s 33% of Black adult men vs. about 13% of all men with a felony, since no source measures misdemeanors as a share of people. These gaps reflect differences in punishment, not behavior | Proxy |
 | Share of good workers | P(q = good) | 0.5 | 0.3–0.7 | Centered so the interview has real sorting to do | Assumption |
 | Quality independent of record and group | — | Yes | test a 0.1 correlation | Supported for screened felons by Lundquist et al. 2018 (felony waivers promoted faster) | Assumption |
 
@@ -525,15 +558,21 @@ days. Hiring costs weigh about twice as much in the two lower-surplus sectors.
 (7.5% felony, 4.65% minor, 10.35% serious misdemeanor) are the average over
 both groups. For each record level r:
 
-$$rate_A(r) = \frac{pop(r)}{(1 - \pi_B) + \pi_B \cdot RR_g}, \qquad rate_B(r) = RR_g \cdot rate_A(r)$$
+$$rate_A(r) = \frac{pop(r)}{(1 - \pi_B) + \pi_B \cdot RR_g(r)}, \qquad rate_B(r) = RR_g(r) \cdot rate_A(r)$$
 
-With π_B = 0.128 and RR_g = 3, group A's felony rate is about 6.0% and group
-B's about 17.9%. Each level is then weighted by α_apply,r and renormalized
-within each group.
+With π_B = 0.128 and RR_g = 6 for felonies, group A's felony rate is about
+4.6% and group B's about 27.4%, inside Table S9's 23–29%. With RR_g = 3 for
+misdemeanors, group A's misdemeanor rate is about 11.9% and group B's 35.8%.
+Any record: group A 16.5%, group B 63.3%. Each level is then weighted by
+α_apply,r and renormalized within each group.
 
 **Group A and RR_g.** Shannon et al.'s 33% vs. 13% compares Black men with
-*all* men, a ratio of about 2.5; Black vs. non-Black is a bit higher. RR_g =
-3.0 is kept, within the 2.0–4.0 range.
+*all* men, a ratio of about 2.5; Black vs. non-Black is a bit higher. That
+supports 3.0 for misdemeanors, within the 2.0–4.0 range. For felonies the
+spec uses NJ's own counts (about 6; see "Checks before calibrating"). The
+gap is likely much smaller among young applicants with a high school diploma
+(Agan and Starr's footnote 43 and the NLSY97 figures above), so the low end,
+1.2, is a real sensitivity case, not a formality.
 
 NJ law uses different names. Disorderly persons offenses (up to 6 months in
 jail) and petty disorderly persons offenses (up to 30 days) are
@@ -546,16 +585,31 @@ year rather than everyone ever convicted.
 
 **Checks before calibrating.**
 
-- Re-check the NJ cell in Shannon et al.'s Table S9 (7–8%): Larson's map puts
-  the Northeast at 2–3%, though it likely measures something narrower, such as
-  people currently under supervision. *Not done yet: Online Resource 1 is
-  behind a Springer login.*
+- **NJ felony share: checked, matches.** Shannon et al. 2017, [Online
+  Resource 1](https://static-content.springer.com/esm/art%3A10.1007%2Fs13524-017-0611-1/MediaObjects/13524_2017_611_MOESM1_ESM.pdf),
+  Table S9 ("Adults with Felony Convictions 2010"), NJ row: 438,000–533,000
+  adults, 7–8%. That is people currently supervised (100,000, 2%) plus people
+  formerly supervised (337,000–432,000, 5–7%).
+- **Larson's 2–3%: not a conflict.** It is Fig. 1 of Larson et al. 2022. It
+  describes the Northeast as a region and counts only people *no longer*
+  under supervision, not people currently supervised. The map prints no NJ
+  number; read from its colors, NJ is about 5%, in line with Table S9's 5–7%
+  formerly supervised.
+- **NJ felony rate for Black adults: points to RR_g ≈ 6 for felonies.** The
+  same Table S9 gives NJ's African American adults at 219,000–269,000, or
+  23–29%. With the NJ average at 7–8%, the Black : non-Black felony ratio is
+  about 6 (5.9–6.0 across the table's range), above the old RR_g = 3 and
+  its 2.0–4.0 range, which gave group B a felony rate of 17.9%, below the
+  table's 23–29%. **Decided (Spurti, Nov 30, 2026):** RR_g = 6 for felonies,
+  3 for misdemeanors **[Change #12]**. In the code.
 - α_apply is held fixed across regimes, even though the box may keep some
   record holders from applying; this is a stated limitation, tested by
   lowering record holders' applications under R0.
-- Group B's any-record rate is 54% (group A 18%). About two-thirds of it is
-  misdemeanors, where RR_g = 3 is applied without a source. Check against a
-  source before calibrating κ.
+- Group B's any-record rate is 63% (group A 16.5%). More than half of it
+  (57%) is misdemeanors, where RR_g = 3 is applied without a source that
+  measures shares of people. RR_g must be settled before κ is calibrated: κ
+  is the exaggeration on top of the true gap, so a larger true gap means a
+  smaller fitted κ.
 - Once the model runs, rerun it with π_B = 0.5 and see how much the results
   move.
 
@@ -565,15 +619,15 @@ year rather than everyone ever convicted.
 |---|---|---|---|---|---|
 | Chance a record holder admits it when asked | h | 0.8 | 0.5–1.0 | 1.0 matches audit studies; 0.5 allows for hiding records | Gap |
 | Chance the check finds a real conviction | δ | 0.64 | Beta(60, 34) | Lageson and Stewart 2024: 59 of 92, NJ | Strong |
-| Chance the check flags someone with no record | φ | 0.03 | 0.01–0.08 | No study tested clean applicants; low end = strong identifiers, high end = name-only matching | Gap |
+| Chance the check flags someone with no record | φ | 0.03 | 0.01–0.05 **[Change #14]** | No study tested clean applicants; low end = strong identifiers, high end = name-only matching. Capped at 0.05 because Weiss et al. found 6.7% of offer recipients flagged in total: at φ above about 0.067, false alarms alone would exceed that (see Section 4) | Gap |
 | Days for the check | t_chk | 4 | 3–5 | Vendor data: full reports take 3–5 business days | Proxy |
 
 ### Resume and interview
 
 | Parameter | Symbol | Value | Range | Source | Status |
 |---|---|---|---|---|---|
-| Strength of the resume signal | d_x | Tuned; **0.31 until calibrated** (half of d) **[Change #4]** | 0 to d | Matches the 4.7% of applications that reach an interview (Ashby, tech-heavy). Fitting needs the solved policy | Calibrated |
-| Number of resume groups | — | 5 | fixed | Equal-sized groups of applicants | Design |
+| Strength of the resume signal | d_x | Tuned; **0.31 until calibrated** (half of d) **[Change #4]** | 0 to d | Matches Agan and Starr's 14.7% callback rate in NJ **[Change #13]**. Fitting needs the solved policy | Calibrated |
+| Number of resume groups | — | 20 **[Change #11]** | fixed | Equal-sized groups of applicants, 5% each, so rates move smoothly | Design |
 | Interview validity | ρ | 0.30 | 0.19–0.42 | Sackett et al. 2022: unstructured 0.19, structured 0.42 | Proxy |
 | Score separation, good vs. bad | d | 0.63 | 0.39–0.93 | From ρ with the formula below | Derived |
 
@@ -618,7 +672,7 @@ is the ramp in the next table.
 | Monthly firing rate, no record | λ_fire | Set by sector; 0.5% is the low sensitivity | 0.5% up to the JOLTS rate | JOLTS annual Table 24 (layoffs and discharges); Lundquist et al. 2018: about 20% dismissed for poor performance in 4 years | Proxy |
 | Quit multiplier, any record | m_quit | 0.84 | 0.76–0.93 | Minor, Persico and Weiss 2018, Table 5: Cox coefficient −0.178 (t = −3.47); 0.81 customer service, 0.85 sales | Proxy |
 | Firing multiplier (minor / serious / felony) | m_fire,r | 1.21 / 1.21 / 0.94 | 1.18–1.24 / 1.18–1.24 / 0.89–1.00 | Lundquist et al. 2018, appendix model 1, military waivers | Proxy |
-| Firing multiplier, bad worker | m_bad | 1.0 | 1.0–1.5 | No source, so no difference by default; raise it if ω > perf_bad | Assumption |
+| Firing multiplier, bad worker | m_bad | 1.0; **1.5 in health care** **[Change #9]** | 1.0–1.5 | No source, so no difference by default; raised to the top of the range where ω > perf_bad (health care) | Assumption |
 | Window | H | 365 days | 180–730 | Tested at 6 months and 2 years | Design |
 
 **Why divide by 81.4.** The survey's 0–100 scale is measured against the
@@ -638,11 +692,20 @@ reflects that worker's output. Using the raw 52.7 and 64.6 would count the
 
 (d_x, also Calibrated, is listed under Resume and interview.)
 
-**Action item (Anya decided; ask Spurti):** **placeholders until calibration. [Change #8]** κ = 1.0, τ =
-0.1 days, and π_r = β_B = 0 are stand-ins so the solver can run before
-Section 4's calibration. With κ = 1 the planning and evaluation runs use the
-same beliefs, which makes the first solver runs easy to check. Replace all
-four with calibrated values.
+**One set of tastes per sector. [Change #15]** π_r, β_B, and κ (and the other
+Calibrated values: α_apply, a, d_x, t_int, t_off) are fit separately in each
+sector, each against the same published targets (time to fill uses each
+sector's own JOLTS value). Differences between sectors then come from each
+sector's economics (wages, ω, quit and firing rates), not from different
+targets. This assumes the published behavior holds in every sector: Weiss et
+al. studied one health system, and Agan and Starr studied retail and
+restaurant chains. **Decided (Spurti, Nov 30, 2026).**
+
+**Placeholders until calibration. [Change #8]** κ = 1.0, τ = 0.1 days, and
+π_r = β_B = 0 are stand-ins so the solver can run before Section 4's
+calibration. With κ = 1 the planning and evaluation runs use the same
+beliefs, which makes the first solver runs easy to check. Replace all four
+with calibrated values, one set per sector. **Agreed (Nov 30, 2026).**
 
 ---
 
@@ -655,11 +718,12 @@ these published numbers.
 |---|---|---|---|---|
 | Offer recipients with a record | 1.9% minor misd., 4.2% serious misd., 0.6% felony | R2 | α_apply,r | Weiss et al. 2025, Table 1 |
 | Start-work rate, offer recipients without a record | 54.2% (11,597 of 21,399) | R2 | baseline for the ratios below; also a **[Change #5]** | Weiss et al. 2025, Table 1 and Section 2 |
-| Start-work ratio, record ÷ no record | 0.83 minor misd., 0.86 serious misd., 0.74 felony (0.79 overall) | R2 | π_r | Weiss et al. 2025, Table 7 coefficients ÷ the 54.2% baseline |
-| Race gap in callbacks | 7% under R0, rising to 43% under R1 | R0, R1 | β_B, then κ | Agan and Starr 2018 |
-| Applications reaching interview | 4.7% | any | d_x | Ashby Q1 2026 (tech-heavy) |
+| Start-work ratio, record ÷ no record | 0.83 minor misd., 0.86 serious misd., 0.74 felony (0.81 any record) | R2 | π_r | Weiss et al. 2025, Table 7: −9.16, −7.77, −14.15 points (−10.51 any record) ÷ the 54.2% baseline. 95% intervals: 0.76–0.91, 0.79–0.92, 0.58–0.90, so the felony target gets less weight. (The raw Table 1 ratios are 0.79, 0.82, 0.62, and 0.79 for any record; the regression ratios control for hiring manager and timing, which the model does not have) |
+| Race gap in callbacks | 7% under R0, rising to 43% under R1 | R0, R1 | β_B, then κ | Agan and Starr 2018: white callbacks ÷ Black callbacks − 1, at employers that had the box and removed it (balanced sample). See "Fitting β_B and κ" |
+| Callback rate **[Change #13]** | 14.7% in NJ (11.7% overall, NJ and NYC, as a sensitivity) | any | d_x | Agan and Starr 2018, Section III.A: entry-level retail and restaurant chains. Replaces Ashby's 4.7% (tech-heavy) |
 | Time to fill, application to acceptance, first fill | 39 days overall; by sector, JOLTS openings ÷ hires (Section 3) | any | t_int, t_off | SHRM 2026; BLS JOLTS |
-| Callback advantage for no felony | +63% | R0 | check | Agan and Starr 2018 |
+| Callback advantage for no felony | +63% (5.2 points over 8.2%) | R0 | check | Agan and Starr 2018, box employers before the law |
+| Employer's belief that an applicant has a record | About 87% for group B vs. 16% for group A | R1 | check on κ | Agan and Starr 2018, Section V.B (priors about felonies, backed out of their callback rates; a rough comparison) |
 | Callback drop for a misdemeanor arrest | About −4 pts (a floor) | R0 | check | Uggen et al. 2014 |
 | Hires with a record | 5.4% | R2 | check | Weiss et al. 2025, Table 1 |
 | Employment of young, low-skilled Black men after BTB | −5.1% nationally, −7.4% in the Northeast | R0 → R1 | check | Doleac and Hansen 2020 |
@@ -669,6 +733,31 @@ these published numbers.
 Ratios replace Weiss's absolute drops (−9.2, −7.8, −14.2 points), because
 absolute points depend on UTMB's 54.2% baseline, and the acceptance rate a
 cancels out of a ratio, since it multiplies both groups' start rates.
+
+**Declines vs. rescissions.** Weiss et al. cannot tell a declined offer from a
+rescinded one: their data show only who later started work, and they note
+that non-acceptance is "a major reason" offer recipients do not start. The
+model assumes everyone declines at the same rate 1 − a, record or not (the
+decline happens before the check, so the employer does not know the record
+yet). Only the *extra* shortfall for record holders is the employer
+rescinding. For felonies: 40.0% start vs. 54.2%, so the employer rescinds
+about 26% of accepted felony offers (1 − 0.74), not 60%. If record holders in
+fact decline more often, π_r comes out too large; test this by letting
+record holders accept at 0.9 × a.
+
+**Weiss's employer is not an entry-level employer.** It is a whole health
+system, including doctors and nurses; about half its employees have a
+bachelor's degree or more, and record rates fall with education (9.8% of
+high school graduates vs. 5.2% of college graduates). Entry-level applicants
+probably carry records more often, so the offer-stage shares may be low for
+this model.
+
+**False alarms and α_apply.** Weiss saw records the vendor check flagged:
+6.7% of offer recipients in total. The model's flagged share is δp + φ(1 − p),
+where p is the true share with a record. At φ = 0.03 that gives p ≈ 6.1%,
+and about 4 in 10 flagged records are false alarms, which matters a lot for
+fitting α_apply. At φ above about 0.067 the target cannot be met at all,
+hence φ's range of 0.01–0.05 (Change #14).
 
 UTMB ran its check after the offer both before and after its 2014 policy, so
 Weiss et al.'s before/after comparison is close to R0 vs. R2 in this model,
@@ -681,11 +770,22 @@ predicts a big jump in record holders reaching the offer when ASK moves, it
 overstates how much the box matters.
 
 **Fitting β_B and κ.** Callbacks are the INTERVIEW decision at the applied
-stage, which now depends on the resume signal, so callback rates vary
-smoothly. Under R0 with h = 1, as in Agan and Starr's experiment, the employer
-knows each applicant's record, so the 7% gap there must come from β_B. Under
-R1 the employer cannot ask before the interview, so the rise to 43% fits κ.
-Then, without changing either, check the drop in group B hires from R0 to R1
+stage, which depends on the resume signal; with 20 resume groups (Change #11)
+callback rates vary smoothly. Agan and Starr's gap is white callbacks ÷
+Black callbacks − 1 among employers that had the box before the law and
+removed it (7% before, 43% after; 0.8 points over a Black base of 10.7%,
+then 4.4 points over 10.4%). Their fictitious applicants were all young men
+(21–22), half Black and half white, half with a felony (nonviolent property
+or drug) and half with none, and otherwise matched. The model's version:
+equal numbers of group A and B applicants, half with a felony and half with
+none, the same resume groups, and h = 1. Under R0 the employer asks on the
+application (Change #10) and knows each record, so the 7% gap must come from
+β_B. Under R1 it cannot ask before the interview, so the rise to 43% fits κ.
+Their "after" period pools NJ (R1) and NYC (no questions until a conditional
+offer, so R2), but at the callback stage R1 and R2 look the same, since
+neither allows ASK at application. Fit π_r first: with no record penalty the
+employer barely cares about records, so κ has almost no effect. Then,
+without changing either, check the drop in group B hires from R0 to R1
 against Doleac and Hansen's 5.1%, or 7.4% for the Northeast, which includes
 NJ.
 
@@ -798,13 +898,20 @@ are marked **[Change #n]** above. Log future changes here.
 | # | Parameter | PDF | Now | Why |
 |---|-----------|-----|-----|-----|
 | 1 | Share of applicants in group B, π_B (`SHARE_GROUP_B`) | 0.5 (matches the audit-study setup) | 0.128 | Group B = Black. NJ Black population share, NIH HDPulse (Census ACS). The NJ record rates are averages over NJ's real makeup, so splitting them by a 50/50 pool would give the wrong rate for each group. Proxy (adult population, not the entry-level applicant pool). |
-| 2 | How the population record rate is split by group | Not stated | rate_A = pop / ((1 − π_B) + π_B · RR_g), rate_B = RR_g · rate_A | Keeps the overall applicant pool at the NJ rates cited. With π_B = 0.128 and RR_g = 3: group A felony ≈ 6.0%, group B ≈ 17.9%. |
+| 2 | How the population record rate is split by group | Not stated | rate_A(r) = pop(r) / ((1 − π_B) + π_B · RR_g(r)), rate_B(r) = RR_g(r) · rate_A(r) | Keeps the overall applicant pool at the NJ rates cited, level by level. With π_B = 0.128 and RR_g = 6 for felonies (Change #12): group A felony ≈ 4.6%, group B ≈ 27.4%. |
 | 3 | Relative chance a record holder applies, α_apply (`APPLY_RATE`) | Calibrated | 1.0 at every level for now | Not yet calibrated, so applicants match the NJ population. |
-| 4 | Resume signal strength, d_x (`RESUME_SEPARATION`) | Calibrated to the 4.7% of applications that reach an interview; range 0 to d | 0.31 for now (half of d = 0.63) | Not yet calibrated; fitting it needs the solved policy. |
+| 4 | Resume signal strength, d_x (`RESUME_SEPARATION`) | Calibrated to the 4.7% of applications that reach an interview; range 0 to d | 0.31 for now (half of d = 0.63) | Not yet calibrated; fitting it needs the solved policy. The target is now Agan and Starr's 14.7% NJ callback rate (Change #13). |
 | 5 | Chance an offer is accepted, a (`OFFER_ACCEPT_RATE`) | Calibrated to UTMB's 54.2% start-work rate; range 0.5–0.9 | 0.56 for now | Starting work requires accepting, so a ≥ 0.542; 0.56 sits just above. Earlier code used Ashby's 0.82, the high end. |
 | 6 | Benefit load period (`ECEC_QUARTER`) | Retail from March 2026 ($26.41 ÷ $20.27 = 1.30); the others from June 2026 | June 2026 for every sector. Retail = $27.07 ÷ $20.71 = 1.31, so w = $92.72 and s = $93.32 (PDF $92.42 and $93.02) | One quarter for all sectors. The PDF's March retail figures can't be reproduced: the BLS API's March 2026 private retail series gives $26.64 ÷ $20.41. |
-| 7 | Employer's bias κ: what it multiplies | The rate: P_emp(r ∣ B) = κ · P(r ∣ B) for r ≠ none | The odds: each record level's weight × κ, then rescaled | The rate version gives beliefs above 100% once κ > 1 / 0.54 ≈ 1.85, which calibration to Agan and Starr's 7% → 43% gap could need. The odds version is valid for any κ and keeps the true mix of levels. Worked example: 22.5% → 21%, 5.5% → 5.0%. Action item (Anya decided; ask Spurti). |
-| 8 | Employer behavior: κ, τ, π_r, β_B | Calibrated, no starting values | κ = 1.0, τ = 0.1 days, π_r = β_B = 0 until calibrated | Placeholders so the solver can run before calibration, which needs the solver. κ = 1 is no bias, the bottom of its range. τ = 0.1 is below the smallest cost in the model, so choices are nearly strict. Action item (Anya decided; ask Spurti). |
+| 7 | Employer's bias κ: what it multiplies | The rate: P_emp(r ∣ B) = κ · P(r ∣ B) for r ≠ none | The odds: each record level's weight × κ, then rescaled | The rate version gives beliefs above 100% once κ > 1 / (group B's any-record rate): 1 / 0.633 ≈ 1.58 with Change #12's ratios, which calibration to Agan and Starr's 7% → 43% gap could need (their backed-out employer prior for Black applicants is 87%). The odds version is valid for any κ and keeps the true mix of levels. Worked example: 22.5% → 21%, 5.5% → 5.0%. Decided (Anya and Spurti, Nov 30, 2026). |
+| 8 | Employer behavior: κ, τ, π_r, β_B | Calibrated, no starting values | κ = 1.0, τ = 0.1 days, π_r = β_B = 0 until calibrated | Placeholders so the solver can run before calibration, which needs the solver. κ = 1 is no bias, the bottom of its range. τ = 0.1 is below the smallest cost in the model, so choices are nearly strict. Agreed (Nov 30, 2026); to be replaced by calibrated values, one set per sector (Change #15). |
+| 9 | Firing multiplier for bad workers in health care, m_bad (`FIRE_MULTIPLIER_BAD_BY_SECTOR`) | "Raise m_bad" where ω > perf_bad; no value given (range 1.0–1.5) | 1.5 in health care; 1.0 in the other sectors | In health care ω (0.78) is above perf_bad (0.74), so a bad worker loses money every day even when fully ramped. 1.5 is the top of the range, a placeholder with no source. Spurti decided. |
+| 10 | When the employer asks (ASK) | ASK is one of the actions in the logit choice, wherever the regime allows it | Where the regime allows ASK and it hasn't been asked, the employer asks (probability 1); the logit applies to the other actions | Asking is free, so it is never worth less than acting without the answer. In the logit it was a coin flip whenever the answer changed nothing, so the R0 employer skipped asking about half the time, which blurred R0 toward R1 and made the cost of delaying ASK slightly negative. The law still sets *when* the employer may ask. Spurti agreed. |
+| 11 | Number of resume groups (`RESUME_GROUPS`) | 5 | 20 (5% of applicants each) | The employer decides group by group, so with 5 groups callback rates and gaps moved in 20-point steps (raising β_B by one day moved the retail callback gap from 14% to 49%). With 20 groups they move smoothly, so calibration can hit targets like 7% and 43%. Solves take about 0.2 s instead of 0.07 s. Spurti agreed. |
+| 12 | Record rate in group B ÷ group A, RR_g (`RECORD_RATE_RATIO_B_TO_A`) | 3.0 at every level (range 2.0–4.0) | 6.0 for felonies, 3.0 for misdemeanors | Shannon et al.'s Table S9, the source of the 7.5% NJ felony share, gives NJ Black adults at 23–29% with a felony: a Black : non-Black ratio of about 6. Using it keeps both felony numbers from one table. No source measures misdemeanors as a share of people, so 3.0 stays. Low-end sensitivity 1.2 (NLSY97 young men, via Agan and Starr). Group B's any-record rate goes from 54% to 63%. Spurti decided. |
+| 13 | Calibration target for d_x | 4.7% of applications reach an interview (Ashby Q1 2026, tech-heavy) | Agan and Starr's 14.7% callback rate in NJ (11.7% overall as a sensitivity) | Same kind of jobs (entry-level retail and restaurant chains), same state, and the same "callback" definition as the race-gap targets that fit β_B and κ. Spurti agreed. |
+| 14 | Range of the false-alarm rate φ (`CHECK_FALSE_ALARM_RATE`) | 0.01–0.08 | 0.01–0.05 (value still 0.03) | Weiss et al. found 6.7% of offer recipients flagged in total. Flagged = δp + φ(1 − p), so at φ above about 0.067 false alarms alone would exceed the target and α_apply could not be calibrated. Spurti agreed. |
+| 15 | Calibration by sector | Not stated | Every Calibrated value (π_r, β_B, κ, α_apply, a, d_x, t_int, t_off) is fit separately in each sector against the same published targets | Lets each sector's tastes, in days of its own surplus, adjust to its economics so that behavior matches the targets. Assumes the published behavior holds in every sector. Spurti decided. |
 
 ---
 
@@ -824,6 +931,8 @@ are marked **[Change #n]** above. Log future changes here.
   Psychology* 75(1).
 - Lageson, S., and R. Stewart. 2024. Background-check accuracy study, New
   Jersey (replication data).
+- Larson, R., S. Shannon, A. Sojourner, and C. Uggen. 2022. Felon History and
+  Change in U.S. Employment Rates. *Social Science Research* 103, 102649.
 - Lundquist, J., D. Pager, and E. Strader. 2018. Does a Criminal Past Predict
   Worker Performance? *Social Forces* 96(3).
 - Minor, D., N. Persico, and D. Weiss. 2018. Criminal Background and Job

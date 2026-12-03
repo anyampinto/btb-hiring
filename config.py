@@ -15,9 +15,17 @@ OUTPUT_PATH = "data/applicants.csv"
 # (Census ACS). The PDF uses 0.5; see SPEC.md, Change #1.
 SHARE_GROUP_B = 0.128
 
-# Record rate in group B / group A, applied to every record level.
-# Shannon et al. 2017. Range 2.0-4.0.
-RECORD_RATE_RATIO_B_TO_A = 3.0
+# Record rate in group B / group A, by record level (SPEC.md, Change #12).
+# Felony: Shannon et al. 2017 Table S9, NJ Black adults 23-29% vs. 7-8% overall,
+# a Black : non-Black ratio of about 6. Test 1.2 (NLSY97 young men by age 22,
+# cited by Agan & Starr 2018) up to 6.
+# Misdemeanors: no source measures the ratio as a share of people; 3.0 kept
+# (Shannon et al.'s felony ratio for men), range 2.0-4.0.
+RECORD_RATE_RATIO_B_TO_A = {
+    "minor_misd": 3.0,
+    "serious_misd": 3.0,
+    "felony": 6.0,
+}
 
 # --- Record levels ----------------------------------------------------------
 RECORD_LEVELS = ["none", "minor_misd", "serious_misd", "felony"]
@@ -41,12 +49,14 @@ APPLY_RATE = {
 SHARE_GOOD_WORKERS = 0.5         # Assumption, range 0.3-0.7
 
 # Resume signal x ~ N(+/- d_x/2, SD), cut into RESUME_GROUPS equal-sized groups
-# of applicants (1 = weakest, 5 = strongest). d_x must be below the interview's
-# d (0.63). Spec: calibrated later to the 4.7% of applications that reach an
-# interview (Ashby). Placeholder for now: half of d. See SPEC.md, Change #4.
+# of applicants (1 = weakest, RESUME_GROUPS = strongest). d_x must be below the
+# interview's d (0.63). Spec: calibrated later to Agan & Starr's 14.7% NJ
+# callback rate (SPEC.md, Change #13). Placeholder for now: half of d. See
+# SPEC.md, Change #4.
 RESUME_SEPARATION = 0.31         # d_x, range 0 to d
 RESUME_SD = 1.0
-RESUME_GROUPS = 5
+RESUME_GROUPS = 20               # 5% of applicants each, so rates move smoothly
+                                 # instead of in 20-point jumps (SPEC.md, Change #11)
 
 INTERVIEW_VALIDITY = 0.30        # rho, Sackett et al. 2022, range 0.19-0.42
 INTERVIEW_SCORE_SD = 1.0         # score ~ N(+/- d/2, SD)
@@ -56,7 +66,9 @@ SCORE_CUT_HIGH = 0.5             # above this -> "high", otherwise "medium"
 # --- ASK and the background check -------------------------------------------
 ADMIT_RATE = 0.8                 # h, chance a record holder says "yes", range 0.5-1.0
 CHECK_HIT_RATE = 0.64            # delta, flags a real record, Lageson & Stewart 2024
-CHECK_FALSE_ALARM_RATE = 0.03    # phi, flags a clean applicant, range 0.01-0.08
+CHECK_FALSE_ALARM_RATE = 0.03    # phi, flags a clean applicant, range 0.01-0.05. Above
+                                 # about 0.067, false alarms alone would exceed Weiss's
+                                 # 6.7% flagged offer recipients (SPEC.md, Change #14)
 
 # --- Offer ------------------------------------------------------------------
 # a, chance an offer is accepted, range 0.5-0.9. Spec: calibrated later to
@@ -158,8 +170,10 @@ FIRE_MULTIPLIER = {                      # m_fire,r, Lundquist et al. 2018
     "serious_misd": 1.21,                # range 1.18-1.24
     "felony": 0.94,                      # range 0.89-1.00
 }
-FIRE_MULTIPLIER_BAD = 1.0                # m_bad, range 1.0-1.5; raise it if omega > perf_bad
-                                         # (health care; Action item in SPEC.md)
+FIRE_MULTIPLIER_BAD = 1.0                # m_bad, range 1.0-1.5. No source, so 1.0 by default
+FIRE_MULTIPLIER_BAD_BY_SECTOR = {        # sectors where omega > perf_bad, so a bad worker
+    "Health care and social assistance": 1.5,  # loses money every day. Top of the range, a
+}                                        # placeholder (SPEC.md, Change #9)
 
 # Employer tastes, in days of surplus. Used in planning only, never in
 # evaluation. Calibrated later (Section 4); 0 until then (SPEC.md, Change #8).

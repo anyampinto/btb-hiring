@@ -42,7 +42,8 @@ def sector_rewards(sector):
         "interview_cost": config.INTERVIEW_COST / s,
         "check_cost": config.CHECK_COST / s,
         "surplus": daily_surplus_table(sector["omega"], sector["perf_bad"]),
-        "separation": daily_separation_table(sector["quit_rate_monthly"], sector["fire_rate_monthly"]),
+        "separation": daily_separation_table(sector["quit_rate_monthly"], sector["fire_rate_monthly"],
+                                             bad_fire_multiplier(sector["sector"])),
     }
 
 
@@ -81,16 +82,25 @@ def daily_surplus_table(omega, perf_bad):
 
 # --- 2. Separations -----------------------------------------------------------------
 
-def daily_separation(record, quality, quit_rate, fire_rate):
-    """Chance a worker quits or is fired on a given day, from monthly rates."""
+def bad_fire_multiplier(sector_name):
+    """m_bad for one sector: FIRE_MULTIPLIER_BAD unless FIRE_MULTIPLIER_BAD_BY_SECTOR raises it."""
+    return config.FIRE_MULTIPLIER_BAD_BY_SECTOR.get(sector_name, config.FIRE_MULTIPLIER_BAD)
+
+
+def daily_separation(record, quality, quit_rate, fire_rate, bad_multiplier=None):
+    """Chance a worker quits or is fired on a given day, from monthly rates.
+
+    bad_multiplier: m_bad; None uses config.FIRE_MULTIPLIER_BAD.
+    """
+    m_bad = config.FIRE_MULTIPLIER_BAD if bad_multiplier is None else bad_multiplier
     quit = quit_rate * (config.QUIT_MULTIPLIER_RECORD if record != "none" else 1.0)
-    fire = fire_rate * config.FIRE_MULTIPLIER[record] * (config.FIRE_MULTIPLIER_BAD if quality == "bad" else 1.0)
+    fire = fire_rate * config.FIRE_MULTIPLIER[record] * (m_bad if quality == "bad" else 1.0)
     return (quit + fire) / config.DAYS_PER_SEPARATION_MONTH
 
 
-def daily_separation_table(quit_rate, fire_rate):
+def daily_separation_table(quit_rate, fire_rate, bad_multiplier=None):
     """Daily separation chance as an array [quality, record]."""
-    return np.array([[daily_separation(r, q, quit_rate, fire_rate) for r in config.RECORD_LEVELS]
+    return np.array([[daily_separation(r, q, quit_rate, fire_rate, bad_multiplier) for r in config.RECORD_LEVELS]
                      for q in QUALITIES])
 
 
