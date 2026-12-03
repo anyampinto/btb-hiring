@@ -101,7 +101,8 @@ def test_run_keeps_the_misdemeanor_split_whole_and_restores_config(monkeypatch):
 
 @pytest.mark.parametrize("settings, problem", [({"no_such_knob": 1.0}, "no_such_knob"),
                                                ({"CHECK_COST": -5}, "CHECK_COST"),
-                                               ({"RAMP_SHAPE": "wiggly"}, "RAMP_SHAPE")])
+                                               ({"RAMP_SHAPE": "wiggly"}, "RAMP_SHAPE"),
+                                               ({"CHECK_FALSE_ALARM_RATE": 0.0}, "CHECK_FALSE_ALARM_RATE")])
 def test_run_refuses_unknown_knobs_and_values_off_the_slider(settings, problem):
     with pytest.raises(ValueError, match=problem):
         explorer.run("audit", SECTOR, settings)
@@ -118,7 +119,10 @@ def test_targets_follow_each_worlds_pairings_and_say_whether_each_is_met(monkeyp
         t = row["target"]
         want = calibration.reached(SECTOR, values, pairing[t])
         assert row["goal"] == goal[t] and row["reached"] == pytest.approx(want)
-        assert row["met"] == (abs(want - goal[t]) <= calibration.tolerance(t, goal[t]))
+        assert row["met"] == calibration.within_error(t, goal[t], want)          # the study's own margin of error
+        se = config.CALIBRATION_STANDARD_ERRORS.get(t)
+        assert row["scale"] == (2 * se if se else calibration.tolerance(t, goal[t]))
+        assert row["gap"] == pytest.approx((want - goal[t]) / row["scale"])
         assert row["knob"] == pairing[t]["name"] and row["label"]
     assert {c["target"] for c in out["checks"]} == {"record_effect", "race_gap_R1"}
     audit = explorer.run("audit", SECTOR, values)
@@ -146,3 +150,13 @@ def test_the_server_answers_the_page_the_catalogue_and_a_run(monkeypatch):
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_sliders_that_do_nothing_or_only_break_the_fit_are_left_out():
+    """Coverage is read once at import (reward.vacancy_value's default), so its slider did nothing;
+    score cuts and noise spreads only rescale the interview and resume."""
+    ids = {k["id"] for k in explorer.all_knobs()}
+    gone = {"COVERAGE_SHARE", "OVERTIME_PREMIUM", "SCORE_CUT_LOW", "SCORE_CUT_HIGH", "RESUME_SD", "INTERVIEW_SCORE_SD"}
+    assert not ids & gone and gone <= set(explorer.NOT_KNOBS)
+    false_alarm = next(k for k in explorer.all_knobs() if k["id"] == "CHECK_FALSE_ALARM_RATE")
+    assert false_alarm["min"] == 0.01                          # at 0 the long-run solve finds no answer

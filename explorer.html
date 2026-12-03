@@ -127,6 +127,8 @@ td:first-child { font-family: var(--sans); font-weight: 600; }
 .gap .pt { position: absolute; top: 2px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; }
 .pt.ok { background: var(--save); } .pt.near { background: var(--warn); } .pt.far { background: var(--cost); }
 .note { font-size: 12.5px; color: var(--muted); background: var(--bg); border-radius: 6px; padding: 8px 10px; }
+.untuned { opacity: .45; }
+.warn { font-size: 12.5px; color: var(--cost); background: var(--cost-soft); border-radius: 6px; padding: 8px 10px; }
 .subhead { font-size: 12px; color: var(--muted); margin: 10px 0 2px; }
 
 @media (max-width: 980px) {
@@ -168,6 +170,7 @@ td:first-child { font-family: var(--sans); font-weight: 600; }
   <aside class="results" id="results" aria-label="What the model says">
     <section>
       <div class="rtitle"><h3>What the law costs</h3><span>per job opening · minus = saves money</span></div>
+      <p class="warn" id="untuned" hidden></p>
       <div class="costs" id="costs"></div>
       <p class="foot" id="costfoot"></p>
     </section>
@@ -177,10 +180,11 @@ td:first-child { font-family: var(--sans); font-weight: 600; }
     </section>
     <section>
       <div class="rtitle"><h3>Match to the studies</h3><span class="pill" id="metpill">–</span></div>
+      <p class="foot">A number matches when it's within the study's own margin of error (2 standard errors, or our tolerance where the study gives none).</p>
       <div class="trows" id="targets"></div>
       <div class="subhead">Outside checks (not tuned to)</div>
       <div class="trows" id="checks"></div>
-      <p class="note" id="drift" hidden>Learned knobs don't re-tune when you change an assumption, so some targets may drift away.</p>
+      <p class="note" id="drift" hidden>Learned knobs don't re-tune when you change an assumption, so study matches can break.</p>
     </section>
   </aside>
 </div>
@@ -408,7 +412,13 @@ function paintResults() {
       return `<tr><td>${name}</td><td>${fmt(h.with_record, "pct")}</td><td>${g === "R0" ? "–" : fmt(h.black_hires_change, "pctchange")}</td><td>${h.days_empty_per_hire.toFixed(1)}</td></tr>`; }).join("");
 
   const met = r.targets.filter(t => t.met).length;
-  const pill = $("#metpill"); pill.textContent = `${met} of ${r.targets.length} met`; pill.classList.toggle("bad", met < (s0 ? s0.targets.filter(t => t.met).length : met));
+  const startMet = s0 ? s0.targets.filter(t => t.met).length : met;
+  const pill = $("#metpill"); pill.textContent = `${met} of ${r.targets.length} match`; pill.classList.toggle("bad", met < startMet);
+  const broken = startMet - met;
+  $("#untuned").hidden = broken <= 0;
+  $("#untuned").textContent = broken > 0 ? `${broken} study number${broken > 1 ? "s no longer match" : " no longer matches"}, so these figures aren't from a model tuned to the studies. Treat them as "what if", not as results.` : "";
+  $("#costs").classList.toggle("untuned", broken > 0);
+  $("#hires").classList.toggle("untuned", broken > 0);
   $("#targets").innerHTML = header() + r.targets.map(trow).join("");
   $("#checks").innerHTML = r.checks.length ? r.checks.map(trow).join("") : `<div class="foot">None in this version.</div>`;
   document.querySelectorAll("#targets .trow[data-knob]").forEach(row => {
@@ -420,12 +430,13 @@ function paintResults() {
   });
 }
 
-const header = () => `<div class="trow head"><span>Target</span><span class="v">Study</span><span class="v">Model</span><span class="v">Off by</span></div>`;
+const header = () => `<div class="trow head"><span>Target</span><span class="v">Study</span><span class="v">Model</span><span class="v">Margin</span></div>`;
 function trow(t) {
   const g = Math.max(-6, Math.min(6, t.gap));
-  const cls = t.met ? "ok" : Math.abs(t.gap) <= 3 ? "near" : "far";
-  const off = t.met ? "met" : `${Math.abs(t.gap) >= 100 ? Math.round(Math.abs(t.gap)) : Math.abs(t.gap).toFixed(1)} tol`;
-  return `<div class="trow" data-knob="${t.knob}" data-target="${t.target}" title="${t.source}. Tolerance ${fmt(t.tolerance, t.fmt)}; ${t.met ? "met" : "off by " + Math.abs(t.gap).toFixed(1) + " tolerances"}.">
+  const cls = t.met ? "ok" : Math.abs(t.gap) <= 2 ? "near" : "far";
+  const off = t.met ? "within" : `${Math.abs(t.gap) >= 100 ? Math.round(Math.abs(t.gap)) : Math.abs(t.gap).toFixed(1)}\u00d7 out`;
+  const margin = t.has_se ? `the study's margin is \u00b1${fmt(t.scale, t.fmt)} (2 standard errors)` : `no published error, so our tolerance of \u00b1${fmt(t.scale, t.fmt)}`;
+  return `<div class="trow" data-knob="${t.knob}" data-target="${t.target}" title="${t.source}: ${margin}. ${t.met ? "Within it." : "Outside it by " + Math.abs(t.gap).toFixed(1) + " times."}">
     <span class="tl"><b>${t.label}</b><small>${t.source}</small></span>
     <span class="v goal">${fmt(t.goal, t.fmt)}</span><span class="v">${fmt(t.reached, t.fmt)}</span>
     <span><span class="gap" aria-label="${off}"><span class="band"></span><span class="mid"></span><span class="pt ${cls}" style="left:${50 + g * (50 / 6)}%"></span></span>

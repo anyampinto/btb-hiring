@@ -91,7 +91,7 @@ def groups():
              _learned("resume_separation", "How much a resume reveals", "0 = nothing; the top = as much as an interview", "num", step=0.005),
              _knob("INTERVIEW_VALIDITY", "How well an interview predicts", "Unstructured 0.19, structured 0.42", "assumed", 0.19, 0.42, "num", step=0.01),
              _knob("CHECK_HIT_RATE", "Check finds a real record", "Share of real convictions it turns up", "assumed", 0.5, 0.8, "pct", step=0.01),
-             _knob("CHECK_FALSE_ALARM_RATE", "Check flags a clean applicant", "False alarms", "assumed", 0.0, 0.067, "pct", step=0.001),
+             _knob("CHECK_FALSE_ALARM_RATE", "Check flags a clean applicant", "False alarms", "assumed", 0.01, 0.067, "pct", step=0.001),
          ]},
         {"id": "process", "title": "The hiring process",
          "blurb": "The days and dollars each step takes.",
@@ -120,17 +120,11 @@ def groups():
              _knob("FIRE_MULTIPLIER.serious_misd", "Firing, serious misdemeanor", "Times the rate without a record", "assumed", 1.0, 1.4, "times", key="serious_misd", step=0.01),
              _knob("FIRE_MULTIPLIER.felony", "Firing, felony", "Times the rate without a record", "assumed", 0.8, 1.2, "times", key="felony", step=0.01),
              _knob("FIRE_MULTIPLIER_BAD", "Firing, bad workers", "Times the rate for good workers", "assumed", 1.0, 1.5, "times", step=0.05),
-             _knob("COVERAGE_SHARE", "Work coworkers cover", "Share of an empty job's work picked up", "assumed", 0.0, 1.0, "pct", step=0.05),
-             _knob("OVERTIME_PREMIUM", "Overtime pay for covering", "Times normal pay", "assumed", 1.0, 2.0, "times", step=0.05),
          ]},
         {"id": "model", "title": "Model settings",
-         "blurb": "Technical settings. Most people can leave these alone.",
+         "blurb": "How long the first year counts for. It changes the totals, not the model.",
          "knobs": [
              _knob("WINDOW_DAYS", "Days counted as the first year", "Longer windows run slower", "assumed", 180, 730, "days", integer=True),
-             _knob("SCORE_CUT_LOW", "Interview score called low", "Below this", "assumed", -1.5, 0.0, "num", step=0.05),
-             _knob("SCORE_CUT_HIGH", "Interview score called high", "Above this", "assumed", 0.0, 1.5, "num", step=0.05),
-             _knob("RESUME_SD", "Resume noise", "Spread of the resume signal", "assumed", 0.5, 2.0, "num", step=0.05),
-             _knob("INTERVIEW_SCORE_SD", "Interview noise", "Spread of the interview score", "assumed", 0.5, 2.0, "num", step=0.05),
          ]},
     ]
 
@@ -158,6 +152,12 @@ NOT_KNOBS = {
     "DAYS_PER_WEEK": "a unit conversion",
     "DAYS_PER_MONTH": "a unit conversion",
     "PILE_TAIL": "numerical precision",
+    "COVERAGE_SHARE": "always 0; reward.vacancy_value reads it once at import, so a slider could not move it",
+    "OVERTIME_PREMIUM": "only matters when coworkers cover (COVERAGE_SHARE above 0)",
+    "SCORE_CUT_LOW": "a scale setting: moving it only rescales the interview and breaks the fit",
+    "SCORE_CUT_HIGH": "a scale setting: moving it only rescales the interview and breaks the fit",
+    "RESUME_SD": "a scale setting: the resume's strength is the learned separation",
+    "INTERVIEW_SCORE_SD": "a scale setting: the interview's strength is its validity",
     "SECTORS": "pull_sector_inputs.py's download list",
     "SECTOR_OUTPUT_PATH": "a file path",
     "BEA_KEY_FILE": "a file path",
@@ -300,13 +300,16 @@ def _reached(results, s):
 
 
 def _row(s, results, goal):
+    """One target: met means within the study's own margin of error (2 standard errors, or the
+    tolerance when the study gives none); gap is in units of that margin."""
     t = s["target"]
     reached = float(_reached(results, s))
-    tol = calibration.tolerance(t, goal[t])
+    se = config.CALIBRATION_STANDARD_ERRORS.get(t)
+    scale = 2 * se if se else calibration.tolerance(t, goal[t])
     label, fmt, source = TARGETS[t]
     return {"target": t, "label": label, "fmt": fmt, "source": source, "knob": s["name"], "goal": goal[t],
-            "reached": reached, "tolerance": tol, "gap": (reached - goal[t]) / tol,
-            "met": abs(reached - goal[t]) <= tol}
+            "reached": reached, "scale": scale, "has_se": bool(se), "gap": (reached - goal[t]) / scale,
+            "met": calibration.within_error(t, goal[t], reached)}
 
 
 def run(world, sector, settings):
