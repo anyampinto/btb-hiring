@@ -14,6 +14,7 @@ python3 calibration.py hiring       # the real hiring world (results/calibration
 python3 outcomes.py        # what happens under each policy (each sector with its fitted values when the fit is current); appends outputs and calibration numbers to results/outcome_runs.txt
 python3 outcomes.py hiring          # the same with a world's own fit
 python3 sensitivity.py     # one-at-a-time refits in the audit and hiring_max worlds; writes results/sensitivity_<world>.json, appends results/sensitivity_runs.txt
+python3 explorer.py        # a local page (http://127.0.0.1:8765) with a slider for every knob; re-runs the model for one sector as you move them
 ```
 
 - `config.py`: every number, with its source.
@@ -26,9 +27,11 @@ python3 sensitivity.py     # one-at-a-time refits in the audit and hiring_max wo
 - `outcomes.py`: turns the flows into the spec's Section 1 outputs and Section 4 calibration numbers (with targets), runs Agan and Starr's audit, and reports the value of asking. Outputs count the first 365 days of a new opening under the long-run policy, with the long-run 365 g beside them. Each run appends to `results/outcome_runs.txt`.
 - `calibration.py`: fits each sector's calibrated values (λ, d_x, a, α_apply, π_r, ω, β_B, κ, t_int) to the published targets, one value at a time by bisection, in rounds; reports any target that can't be reached within its bounds (SPEC.md Section 4, "How the calibration runs"). Three worlds (Change #24): `audit` fits box attention ω to Agan and Starr's +63% and κ to their 43% race gap; `hiring` fits ω to Weiss's R0 → R2 offer change and κ to Doleac and Hansen's −7% group B hires; `hiring_max` uses the top of Weiss's interval.
 - `sensitivity.py`: moves one Section 3 value at a time to each end of its range (K, ρ₁, quit rate, t_off, check price, RR_g), refits every sector in a world, and records the delay costs and who gets hired (SPEC.md, "Sensitivity tests").
+- `explorer.py`, `explorer.html`: a local page for turning the knobs, grouped as the employer, the applicants, telling good from bad workers, the hiring process, the job, and model settings. Learned knobs start at the chosen world's fit; assumptions at config.py's values; sector data at data/sector_inputs.csv. Each move re-runs the real model (the same path as calibration and sensitivity) and shows the cost of each law, who gets hired, and how far each study target now is, in tolerances. Learned knobs are not re-tuned when an assumption moves, and nothing is written to disk.
 - `CALIBRATION_PLAIN_ENGLISH.md`: the calibration design in plain language.
 - `test_flows.py`: the flows' books equal the first-year value of the same policy for every sector and regime; probability is conserved; a Monte Carlo of openings agrees; no end-of-window rescissions.
 - `test_calibration.py`: bisection, unreachable and flat targets reported, each value moving its target the right way, recovering known values from their own targets, and the worlds' pairings and cross-regime targets.
+- `test_explorer.py`: every config setting is a knob or listed with a reason, learned knobs follow each world's pairings, the page's numbers equal the sensitivity summary's, config is restored, and the server answers.
 - `test_sensitivity.py`: the cases match the spec's ranges, config overrides are undone, and each refit runs with its override in place.
 - `test_outcomes.py`: audit and definitions against hand calculations, expected directions as π_r, β_B, and κ move, and the run log.
 - `test_beliefs.py`, `test_solver.py`: checks against simulated data, hand calculations, and expected directions as τ, κ, and β_B move.
