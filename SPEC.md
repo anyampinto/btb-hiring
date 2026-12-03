@@ -1231,6 +1231,7 @@ world has every cost at 0 by construction).
 | Check price c_chk | $30 | $95 | |
 | Group B ÷ group A record rate RR_g | felony 1.2, misdemeanors 2.0 | felony 6.0, misdemeanors 4.0 | Felony 6.0 is today's value |
 | Spread of managers' dislike σ **[Change #26]** | 0.1 | 0.4 | No study; 0.2 is today's value |
+| Bad-worker firing multiplier m_bad, health care only **[Change #9]** | 1.0 | — | No source; 1.5, the top of the range, is today's value. The other sectors are at 1.0 already, so only health care is refit |
 
 Results: `results/sensitivity_<world>.json` and a readable table appended to
 `results/sensitivity_runs.txt`.

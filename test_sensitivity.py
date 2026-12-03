@@ -9,11 +9,12 @@ import config
 import sensitivity
 
 SECTOR = "Retail trade"
+HEALTH = "Health care and social assistance"
 
 
 def test_cases_match_the_spec_ranges():
     cases = {(setting, end): changes for setting, end, changes in sensitivity.CASES}
-    assert len(cases) == 14
+    assert len(cases) == 15
     assert cases[("ramp_last_day", "low")] == {"RAMP_LAST_DAY": 42}
     assert cases[("ramp_last_day", "high")] == {"RAMP_LAST_DAY": 340, "RAMP_SHAPE": "linear"}
     assert cases[("ramp_1", "low")] == {"RAMP_1": 0.53} and cases[("ramp_1", "high")] == {"RAMP_1": 0.80}
@@ -28,6 +29,8 @@ def test_cases_match_the_spec_ranges():
         "RECORD_RATE_RATIO_B_TO_A": {"minor_misd": 4.0, "serious_misd": 4.0, "felony": 6.0}}
     assert cases[("penalty_spread", "low")] == {"PENALTY_SPREAD": 0.1}
     assert cases[("penalty_spread", "high")] == {"PENALTY_SPREAD": 0.4}
+    assert cases[("fire_multiplier_bad", "low")] == {"FIRE_MULTIPLIER_BAD_BY_SECTOR": {HEALTH: 1.0}}
+    assert sensitivity.ONLY_IN == {"fire_multiplier_bad": (HEALTH,)}
     assert sensitivity.WORLDS == ("audit", "hiring_max")
 
 
@@ -91,6 +94,26 @@ def test_main_writes_each_world_and_a_readable_table(tmp_path, monkeypatch):
     assert [(r["setting"], r["end"]) for r in rows] == [("base", ""), ("check_cost", "low")]
     text = open(log).read()
     assert "audit world" in text and "check_cost" in text and SECTOR in text and "outside study error" in text
+
+
+def test_the_firing_case_runs_only_in_health_care(tmp_path, monkeypatch):
+    """1.5 is health care's value and the top of its range; the other sectors are at 1.0 already."""
+    monkeypatch.setattr(config, "WINDOW_DAYS", 20)
+    case = next(c for c in sensitivity.CASES if c[0] == "fire_multiplier_bad")
+    monkeypatch.setattr(sensitivity, "CASES", [case])
+    monkeypatch.setattr(sensitivity, "sectors", lambda: [SECTOR, HEALTH])
+    stub_fit(monkeypatch, [])
+    stubbed, seen = calibration.fit, []
+    def fit(sector, **kwargs):
+        seen.append((sector, config.FIRE_MULTIPLIER_BAD_BY_SECTOR[HEALTH]))
+        return stubbed(sector, **kwargs)
+    monkeypatch.setattr(calibration, "fit", fit)
+    current_fit(tmp_path, monkeypatch)
+    out, log = str(tmp_path / "s_{world}.json"), str(tmp_path / "runs.txt")
+    sensitivity.main(["audit"], results_path=out, log_path=log, workers=0)
+    rows = [(r["sector"], r["setting"]) for r in json.load(open(out.format(world="audit")))["rows"]]
+    assert rows == [(SECTOR, "base"), (HEALTH, "base"), (HEALTH, "fire_multiplier_bad")]
+    assert seen == [(HEALTH, 1.0)] and config.FIRE_MULTIPLIER_BAD_BY_SECTOR[HEALTH] == 1.5
 
 
 @pytest.mark.parametrize("problem", ["missing", "stale"])

@@ -4,8 +4,8 @@
     python3 sensitivity.py audit           # one world
 
 Each case moves one Section 3 value to one end of its range, refits every sector in that world
-(starting from the world's own fit), and records what the law costs the employer and who gets
-hired. Every (world, case, sector) runs in its own task in a process pool; the config changes are
+(or only the sectors ONLY_IN names), starting from the world's own fit, and records what the law
+costs the employer and who gets hired. Every (world, case, sector) runs in its own task in a process pool; the config changes are
 made inside the task, so each worker process sees them. Writes results/sensitivity_<world>.json
 and appends a readable table to results/sensitivity_runs.txt.
 """
@@ -28,6 +28,7 @@ import reward
 WORLDS = ("audit", "hiring_max")           # hiring has every cost at 0 by construction (omega = 0)
 RESULTS_PATH = "results/sensitivity_{world}.json"
 LOG_PATH = "results/sensitivity_runs.txt"
+HEALTH = "Health care and social assistance"
 CASES = [
     ("ramp_last_day", "low", {"RAMP_LAST_DAY": 42}),
     ("ramp_last_day", "high", {"RAMP_LAST_DAY": 340, "RAMP_SHAPE": "linear"}),
@@ -43,7 +44,9 @@ CASES = [
     ("record_rate_ratio", "high", {"RECORD_RATE_RATIO_B_TO_A": {"minor_misd": 4.0, "serious_misd": 4.0, "felony": 6.0}}),
     ("penalty_spread", "low", {"PENALTY_SPREAD": 0.1}),                  # Change #26: no study, so both ends
     ("penalty_spread", "high", {"PENALTY_SPREAD": 0.4}),
+    ("fire_multiplier_bad", "low", {"FIRE_MULTIPLIER_BAD_BY_SECTOR": {HEALTH: 1.0}}),   # 1.5, the top, is the base
 ]
+ONLY_IN = {"fire_multiplier_bad": (HEALTH,)}       # the other sectors are at 1.0 already
 
 
 def sectors():
@@ -169,7 +172,7 @@ def main(worlds=WORLDS, results_path=RESULTS_PATH, log_path=LOG_PATH, workers=No
         start = start_values(world)
         tasks += [(run_base, (world, name, start.get(name, {}))) for name in names]
         tasks += [(run_case, (world, setting, end, changes, name, start.get(name, {})))
-                  for setting, end, changes in CASES for name in names]
+                  for setting, end, changes in CASES for name in names if name in ONLY_IN.get(setting, names)]
     rows = []
     if workers == 0:
         rows = [attempt(f, args) for f, args in tasks]
