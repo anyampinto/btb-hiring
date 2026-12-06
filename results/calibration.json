@@ -1,0 +1,437 @@
+{
+  "date": "2026-12-02 19:59:31",
+  "world": "audit",
+  "inputs": "4879840b3989af4fdb8056f65b0b7e28746468a04e3842c5e52741acb1b30c02",
+  "window_days": 365,
+  "sectors": {
+    "Retail trade": {
+      "values": {
+        "applicants_per_day": 0.7201219254763979,
+        "resume_separation": 0.628970902033151,
+        "offer_accept_rate": 0.5491663135175344,
+        "apply_rate_minor_misd": 0.2811884126398818,
+        "apply_rate_serious_misd": 0.27879948775433866,
+        "apply_rate_felony": 0.05097187263836257,
+        "record_penalty_minor_misd": 36.9212352380125,
+        "record_penalty_serious_misd": 34.25147118566967,
+        "record_penalty_felony": 54.52381125195942,
+        "box_attention": 0.4374395705663445,
+        "group_b_penalty": 0.0,
+        "bias_kappa": 1.9935792457394934,
+        "days_to_interview": 3
+      },
+      "reached": {
+        "applicants_per_hire": 20.353194720357063,
+        "applicant_to_interview": 0.20495712062611615,
+        "start_rate_no_record": 0.5454993861567525,
+        "offer_share_minor_misd": 0.018961909387441214,
+        "offer_share_serious_misd": 0.04184696976477509,
+        "offer_share_felony": 0.005950694063387457,
+        "start_ratio_minor_misd": 0.8304285572256268,
+        "start_ratio_serious_misd": 0.8617568060757734,
+        "start_ratio_felony": 0.7399750845253156,
+        "record_effect": 0.6259809292478873,
+        "race_gap_R0": 0.275020628985863,
+        "race_gap_R1": 0.4302523851027371,
+        "vacant_days_per_hire": 48.002932940204914
+      },
+      "targets": {
+        "applicants_per_hire": 17.44287458573173,
+        "applicant_to_interview": 0.147,
+        "start_rate_no_record": 0.542,
+        "offer_share_minor_misd": 0.019,
+        "offer_share_serious_misd": 0.042,
+        "offer_share_felony": 0.006,
+        "start_ratio_minor_misd": 0.83,
+        "start_ratio_serious_misd": 0.86,
+        "start_ratio_felony": 0.74,
+        "record_effect": 0.63,
+        "race_gap_R0": 0.07,
+        "race_gap_R1": 0.43,
+        "vacant_days_per_hire": 29.84135864857061
+      },
+      "misses": {
+        "applicants_per_hire": {
+          "reached": 20.353194720357063,
+          "gap": 2.9103201346253336,
+          "met": false,
+          "unreachable": false,
+          "within_error": 0.0
+        },
+        "applicant_to_interview": {
+          "reached": 0.20495712062611615,
+          "gap": 0.05795712062611616,
+          "met": false,
+          "unreachable": true,
+          "within_error": 0.0
+        },
+        "start_rate_no_record": {
+          "reached": 0.5454993861567525,
+          "gap": 0.003499386156752493,
+          "met": true,
+          "unreachable": false,
+          "within_error": 1.0
+        },
+        "offer_share_minor_misd": {
+          "reached": 0.018961909387441214,
+          "gap": -3.8090612558785986e-05,
+          "met": true,
+          "unreachable": false,
+          "within_error": 1.0
+        },
+        "offer_share_serious_misd": {
+          "reached": 0.04184696976477509,
+          "gap": -0.00015303023522491438,
+          "met": true,
+          "unreachable": false,
+          "within_error": 1.0
+        },
+        "offer_share_felony": {
+          "reached": 0.005950694063387457,
+          "gap": -4.930593661254309e-05,
+          "met": true,
+          "unreachable": false,
+          "within_error": 1.0
+        },
+        "start_ratio_minor_misd": {
+          "reached": 0.8304285572256268,
+          "gap": 0.0004285572256268466,
+          "met": true,
+          "unreachable": false,
+          "within_error": 1.0
+        },
+        "start_ratio_serious_misd": {
+          "reached": 0.8617568060757734,
+          "gap": 0.0017568060757734427,
+          "met": true,
+          "unreachable": false,
+          "within_error": 1.0
+        },
+        "start_ratio_felony": {
+          "reached": 0.7399750845253156,
+          "gap": -2.4915474684417127e-05,
+          "met": true,
+          "unreachable": false,
+          "within_error": 1.0
+        },
+        "record_effect": {
+          "reached": 0.6259809292478873,
+          "gap": -0.004019070752112719,
+          "met": true,
+          "unreachable": false,
+          "within_error": true
+        },
+        "race_gap_R0": {
+          "reached": 0.275020628985863,
+          "gap": 0.20502062898586298,
+          "met": false,
+          "unreachable": true,
+          "within_error": true
+        },
+        "race_gap_R1": {
+          "reached": 0.4302523851027371,
+          "gap": 0.00025238510273711823,
+          "met": true,
+          "unreachable": false,
+          "within_error": true
+        },
+        "vacant_days_per_hire": {
+          "reached": 48.002932940204914,
+          "gap": 18.161574291634306,
+          "met": false,
+          "unreachable": true,
+          "within_error": 0.0
+        }
+      },
+      "rounds": 10,
+      "best_round": 10,
+      "polished": true
+    },
+    "Accommodation and food services": {
+      "values": {
+        "applicants_per_day": 1.147445778079539,
+        "resume_separation": 0.6080256796119299,
+        "offer_accept_rate": 0.542,
+        "apply_rate_minor_misd": 0.2836507796039494,
+        "apply_rate_serious_misd": 0.2808702259869219,
+        "apply_rate_felony": 0.0508132748154615,
+        "record_penalty_minor_misd": 35.478515625,
+        "record_penalty_serious_misd": 31.728515625,
+        "record_penalty_felony": 50.390625,
+        "box_attention": 0.5,
+        "group_b_penalty": 0.0,
+        "bias_kappa": 1.68079773213262,
+        "days_to_interview": 3
+      },
+      "reached": {
+        "applicants_per_hire": 26.57150308428447,
+        "applicant_to_interview": 0.14633419204434184,
+        "start_rate_no_record": 0.5383858184342969,
+        "offer_share_minor_misd": 0.019121332853755984,
+        "offer_share_serious_misd": 0.04214317781477198,
+        "offer_share_felony": 0.005939770244699656,
+        "start_ratio_minor_misd": 0.8239956525541916,
+        "start_ratio_serious_misd": 0.8649230472171436,
+        "start_ratio_felony": 0.7396491799237407,
+        "record_effect": 0.6286919176542192,
+        "race_gap_R0": 0.24094501848606864,
+        "race_gap_R1": 0.4299815028423941,
+        "vacant_days_per_hire": 42.40444344536069
+      },
+      "targets": {
+        "applicants_per_hire": 27.2108843537415,
+        "applicant_to_interview": 0.147,
+        "start_rate_no_record": 0.542,
+        "offer_share_minor_misd": 0.019,
+        "offer_share_serious_misd": 0.042,
+        "offer_share_felony": 0.006,
+        "start_ratio_minor_misd": 0.83,
+        "start_ratio_serious_misd": 0.86,
+        "start_ratio_felony": 0.74,
+        "record_effect": 0.63,
+        "race_gap_R0": 0.07,
+        "race_gap_R1": 0.43,
+        "vacant_days_per_hire": 32.96970179912169
+      },
+      "misses": {
+        "applicants_per_hire": {
+          "reached": 26.57150308428447,
+          "gap": -0.6393812694570293,
+          "met": true,
+          "unreachable": false,
+          "within_error": 1.0
+        },
+        "applicant_to_interview": {
+          "reached": 0.14633419204434184,
+          "gap": -0.0006658079556581542,
+          "met": true,
+          "unreachable": false,
+          "within_error": 1.0
+        },
+        "start_rate_no_record": {
+          "reached": 0.5383858184342969,
+          "gap": -0.003614181565703145,
+          "met": true,
+          "unreachable": false,
+          "within_error": 1.0
+        },
+        "offer_share_minor_misd": {
+          "reached": 0.019121332853755984,
+          "gap": 0.00012133285375598435,
+          "met": true,
+          "unreachable": false,
+          "within_error": 1.0
+        },
+        "offer_share_serious_misd": {
+          "reached": 0.04214317781477198,
+          "gap": 0.00014317781477198033,
+          "met": true,
+          "unreachable": false,
+          "within_error": 1.0
+        },
+        "offer_share_felony": {
+          "reached": 0.005939770244699656,
+          "gap": -6.0229755300344155e-05,
+          "met": true,
+          "unreachable": false,
+          "within_error": 1.0
+        },
+        "start_ratio_minor_misd": {
+          "reached": 0.8239956525541916,
+          "gap": -0.006004347445808356,
+          "met": true,
+          "unreachable": false,
+          "within_error": 1.0
+        },
+        "start_ratio_serious_misd": {
+          "reached": 0.8649230472171436,
+          "gap": 0.00492304721714365,
+          "met": true,
+          "unreachable": false,
+          "within_error": 1.0
+        },
+        "start_ratio_felony": {
+          "reached": 0.7396491799237407,
+          "gap": -0.0003508200762593061,
+          "met": true,
+          "unreachable": false,
+          "within_error": 1.0
+        },
+        "record_effect": {
+          "reached": 0.6286919176542192,
+          "gap": -0.0013080823457808366,
+          "met": true,
+          "unreachable": false,
+          "within_error": true
+        },
+        "race_gap_R0": {
+          "reached": 0.24094501848606864,
+          "gap": 0.17094501848606863,
+          "met": false,
+          "unreachable": true,
+          "within_error": true
+        },
+        "race_gap_R1": {
+          "reached": 0.4299815028423941,
+          "gap": -1.8497157605879e-05,
+          "met": true,
+          "unreachable": false,
+          "within_error": true
+        },
+        "vacant_days_per_hire": {
+          "reached": 42.40444344536069,
+          "gap": 9.434741646239004,
+          "met": false,
+          "unreachable": true,
+          "within_error": 0.0
+        }
+      },
+      "rounds": 5,
+      "best_round": 5,
+      "polished": false
+    },
+    "Health care and social assistance": {
+      "values": {
+        "applicants_per_day": 0.3660428301432109,
+        "resume_separation": 0.6199877971090935,
+        "offer_accept_rate": 0.542,
+        "apply_rate_minor_misd": 0.3116115830270061,
+        "apply_rate_serious_misd": 0.31083400088186985,
+        "apply_rate_felony": 0.060429639023813285,
+        "record_penalty_minor_misd": 68.4375,
+        "record_penalty_serious_misd": 60.0,
+        "record_penalty_felony": 110.15625,
+        "box_attention": 0.9320312500000001,
+        "group_b_penalty": 2.272796630859375,
+        "bias_kappa": 4.690711490183818,
+        "days_to_interview": 3
+      },
+      "reached": {
+        "applicants_per_hire": 26.557434444927022,
+        "applicant_to_interview": 0.14756699377579677,
+        "start_rate_no_record": 0.5383010348531031,
+        "offer_share_minor_misd": 0.01883679552649179,
+        "offer_share_serious_misd": 0.041822438025376274,
+        "offer_share_felony": 0.006075486461768538,
+        "start_ratio_minor_misd": 0.8226570078336387,
+        "start_ratio_serious_misd": 0.855960375841685,
+        "start_ratio_felony": 0.7413020887354035,
+        "record_effect": 0.6395108122981716,
+        "race_gap_R0": 0.06879775703392244,
+        "race_gap_R1": 0.42532651027978785,
+        "vacant_days_per_hire": 91.89293483146481
+      },
+      "targets": {
+        "applicants_per_hire": 26.164311878597594,
+        "applicant_to_interview": 0.147,
+        "start_rate_no_record": 0.542,
+        "offer_share_minor_misd": 0.019,
+        "offer_share_serious_misd": 0.042,
+        "offer_share_felony": 0.006,
+        "start_ratio_minor_misd": 0.83,
+        "start_ratio_serious_misd": 0.86,
+        "start_ratio_felony": 0.74,
+        "record_effect": 0.63,
+        "race_gap_R0": 0.07,
+        "race_gap_R1": 0.43,
+        "vacant_days_per_hire": 59.01720442454167
+      },
+      "misses": {
+        "applicants_per_hire": {
+          "reached": 26.557434444927022,
+          "gap": 0.39312256632942777,
+          "met": true,
+          "unreachable": false,
+          "within_error": 1.0
+        },
+        "applicant_to_interview": {
+          "reached": 0.14756699377579677,
+          "gap": 0.0005669937757967758,
+          "met": true,
+          "unreachable": false,
+          "within_error": 1.0
+        },
+        "start_rate_no_record": {
+          "reached": 0.5383010348531031,
+          "gap": -0.0036989651468969376,
+          "met": true,
+          "unreachable": false,
+          "within_error": 1.0
+        },
+        "offer_share_minor_misd": {
+          "reached": 0.01883679552649179,
+          "gap": -0.00016320447350820846,
+          "met": true,
+          "unreachable": false,
+          "within_error": 1.0
+        },
+        "offer_share_serious_misd": {
+          "reached": 0.041822438025376274,
+          "gap": -0.00017756197462372864,
+          "met": true,
+          "unreachable": false,
+          "within_error": 1.0
+        },
+        "offer_share_felony": {
+          "reached": 0.006075486461768538,
+          "gap": 7.548646176853795e-05,
+          "met": true,
+          "unreachable": false,
+          "within_error": 1.0
+        },
+        "start_ratio_minor_misd": {
+          "reached": 0.8226570078336387,
+          "gap": -0.007342992166361251,
+          "met": true,
+          "unreachable": false,
+          "within_error": 1.0
+        },
+        "start_ratio_serious_misd": {
+          "reached": 0.855960375841685,
+          "gap": -0.004039624158314936,
+          "met": true,
+          "unreachable": false,
+          "within_error": 1.0
+        },
+        "start_ratio_felony": {
+          "reached": 0.7413020887354035,
+          "gap": 0.001302088735403495,
+          "met": true,
+          "unreachable": false,
+          "within_error": 1.0
+        },
+        "record_effect": {
+          "reached": 0.6395108122981716,
+          "gap": 0.009510812298171634,
+          "met": true,
+          "unreachable": false,
+          "within_error": true
+        },
+        "race_gap_R0": {
+          "reached": 0.06879775703392244,
+          "gap": -0.0012022429660775713,
+          "met": true,
+          "unreachable": false,
+          "within_error": true
+        },
+        "race_gap_R1": {
+          "reached": 0.42532651027978785,
+          "gap": -0.004673489720212143,
+          "met": true,
+          "unreachable": false,
+          "within_error": true
+        },
+        "vacant_days_per_hire": {
+          "reached": 91.89293483146481,
+          "gap": 32.87573040692315,
+          "met": false,
+          "unreachable": true,
+          "within_error": 0.0
+        }
+      },
+      "rounds": 7,
+      "best_round": 7,
+      "polished": false
+    }
+  }
+}

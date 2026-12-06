@@ -64,7 +64,8 @@ SCORE_CUT_LOW = -0.5             # below this -> "low"
 SCORE_CUT_HIGH = 0.5             # above this -> "high", otherwise "medium"
 
 # --- ASK and the background check -------------------------------------------
-ADMIT_RATE = 0.8                 # h, chance a record holder says "yes", range 0.5-1.0
+ADMIT_RATE = 1.0                 # h, chance a record holder says "yes". 1.0: everyone answers
+                                 # truthfully (SPEC.md, Change #20); 0.5-1.0 an optional sensitivity
 CHECK_HIT_RATE = 0.64            # delta, flags a real record, Lageson & Stewart 2024
 CHECK_FALSE_ALARM_RATE = 0.03    # phi, flags a clean applicant, range 0.01-0.05. Above
                                  # about 0.067, false alarms alone would exceed Weiss's
@@ -145,7 +146,12 @@ WINDOW_DAYS = 365              # H, range 180-730
 DAYS_TO_INTERVIEW = 7          # t_int, range 3-14
 DAYS_TO_OFFER = 3              # t_off, range 1-7
 DAYS_FOR_CHECK = 4             # t_chk, range 3-5
-DAYS_TO_NEXT_APPLICANT = 2     # t_new, range 1-5
+# The daily pile of applications (SPEC.md, Change #17): while the job is open, N ~ Poisson(lambda)
+# applications wait each day; the employer reads them one at a time. lambda is calibrated by
+# sector to CareerPlug's applicants per hire; 0.5 a day (about the old one applicant every 2
+# days) until then. The pile is cut at N_max, the smallest N with P(N >= N_max) < PILE_TAIL.
+APPLICANTS_PER_DAY = {s["sector"]: 0.5 for s in SECTORS}
+PILE_TAIL = 1e-9
 
 # Hiring costs in dollars (divided by s in reward.py)
 INTERVIEW_COST = 66            # c_int
@@ -160,9 +166,13 @@ RAMP_1 = 0.65                  # rho_1, days 1 to RAMP_1_LAST_DAY, range 0.53-0.
 RAMP_2 = 0.79                  # rho_2, days after that through RAMP_LAST_DAY, range 0.65-0.90
 RAMP_1_LAST_DAY = 14           # end of weeks 1-2
 RAMP_LAST_DAY = 84             # K, end of weeks 3-12, range 42-340
+RAMP_SHAPE = "step"            # "step": rho_2 through day K, then 1. "linear": a straight line from rho_2
+                               # (day RAMP_1_LAST_DAY + 1) to 1 (day K + 1), for the K = 340 sensitivity
 
 # Separations. Monthly rates come from data/sector_inputs.csv (JOLTS).
 DAYS_PER_SEPARATION_MONTH = 30           # daily chance = monthly rate / 30
+QUIT_RATE_MONTHLY = None                 # None: each sector's JOLTS quit rate; a number replaces every
+                                         # sector's (the sensitivity's 2.0% and 4.2%; SPEC.md, Change #24)
 QUIT_MULTIPLIER_RECORD = 0.84            # m_quit, any record, range 0.76-0.93
 FIRE_MULTIPLIER = {                      # m_fire,r, Lundquist et al. 2018
     "none": 1.0,
@@ -189,7 +199,16 @@ GROUP_B_PENALTY = 0.0                    # beta_B
 # Spec Section 2 "What the employer believes vs. what is true" and "Solving".
 # Placeholders until calibration (Section 4); see SPEC.md, Change #8.
 BIAS_KAPPA = 1.0               # kappa: multiplies group B's odds of a record (Change #7); 1 = no bias
-LOGIT_SCALE = 0.1              # tau, in days of surplus; near 0 = strict best choice
+LOGIT_SCALE = 0.1              # tau, in days of surplus, for OFFER, HIRE, REJECT, RESCIND; near 0 = strict
+SCREEN_LOGIT_SCALE = 0.1       # tau_screen, the resume screen (INTERVIEW / REJECT at the applied stage;
+                               # SPEC.md, Change #18). Fixed at tau: careful (Change #24)
+PENALTY_SPREAD = 0.2           # sigma: at the cancel-or-keep choice after the check, managers' dislike varies
+                               # around the fitted one, a logistic spread of sigma x the dislike at stake
+                               # (SPEC.md, Change #26). 0 = one manager, all or nothing. No study: an
+                               # assumption, tested at 0.1 and 0.4
+BOX_ATTENTION = 1.0            # omega: chance a record answer asked before the offer is acted on before it;
+                               # otherwise skipped until the offer (SPEC.md, Change #24). 1 = always.
+                               # Calibrated by sector (to +63% in the audit world, Weiss in hiring_max)
 
 # Where each regime allows ASK (the action mask). Only ASK is restricted.
 ASK_ALLOWED = {
@@ -205,3 +224,116 @@ ASK_ALLOWED = {
 BENCHMARK_LOGIT_SCALE = 0.0    # tau for the benchmark; 0 = plain maximum
 BENCHMARK_PATH = "results/benchmark_policy.npz"
 SOLVER_LOG_PATH = "results/solver_runs.txt"
+
+# --- Outcomes (outcomes.py) ---------------------------------------------------------
+# SPEC.md, "Outcomes and value of asking". Every run of outcomes.py appends to
+# OUTCOME_LOG_PATH.
+OUTCOME_LOG_PATH = "results/outcome_runs.txt"
+INTERVIEW_HOURS = 1.05         # interviewer hours per interview, behind INTERVIEW_COST
+
+# Agan & Starr's audit: fictitious applicants, half group B, half with a felony,
+# answering ASK truthfully. Only their callbacks count.
+AUDIT_GROUP_B_SHARE = 0.5
+AUDIT_FELONY_SHARE = 0.5
+
+# Calibration targets (SPEC.md, Section 4), by the regime they apply to ("any" =
+# every regime). Time to fill by sector (vacant days per hire) is each sector's
+# JOLTS value in data/sector_inputs.csv.
+CALIBRATION_TARGETS = {
+    "offer_share_minor_misd": {"R2": 0.019},      # Weiss et al. 2025, Table 1
+    "offer_share_serious_misd": {"R2": 0.042},
+    "offer_share_felony": {"R2": 0.006},
+    "start_rate_no_record": {"R2": 0.542},        # Weiss Table 1 (11,597 of 21,399)
+    "start_ratio_minor_misd": {"R2": 0.83},       # Weiss Table 7 / 0.542
+    "start_ratio_serious_misd": {"R2": 0.86},
+    "start_ratio_felony": {"R2": 0.74},
+    "hires_with_record": {"R2": 0.054},           # Weiss Table 1
+    "applicant_to_interview": {"R1": 0.147},      # Agan & Starr 2018, NJ callbacks for qualified
+                                                  # applicants (SPEC.md, Change #22)
+    "race_gap": {"R0": 0.07, "R1": 0.43},         # Agan & Starr, box removers
+    "record_effect": {"R0": 0.63},                # Agan & Starr, +63%
+    "days_to_fill": {"check": 39},                # SHRM 2026, first fill
+    "group_b_hires_change": {"R1": -0.07},        # Doleac & Hansen 2020: -5.1% employment, which their fn. 35
+                                                  # turns into 7% fewer hires (Northeast -7.4%, about -10%)
+    "offer_change_any_record": {"R0->R2": -0.0053},      # Weiss Table 3, col. 1 (SE 0.0089): R2 minus R0
+    "offer_change_any_record_max": {"R0->R2": 0.0121},   # the top of its 95% interval (hiring_max world)
+    "employer_belief_b": {"R1": 0.87},            # Agan & Starr's backed-out prior (a check)
+}
+
+# CareerPlug 2025 Recruiting Metrics Report (2024 data, 60,000+ small businesses; summary
+# tables). Raw numbers count every application, unqualified ones included. The model's
+# applicants are qualified (SPEC.md, Change #22): its interview rate is fitted to
+# QUALIFIED_CALLBACK_RATE and its applicants per hire to 1 / (QUALIFIED_CALLBACK_RATE x
+# CareerPlug's interview -> hire), which unqualified applications do not affect.
+QUALIFIED_CALLBACK_RATE = 0.147  # Agan & Starr 2018, NJ
+CAREERPLUG = {
+    "Retail trade": {"applicants_per_hire": 153, "applicant_to_interview": 0.017, "interview_to_hire": 0.39},
+    "Accommodation and food services": {"applicants_per_hire": 166, "applicant_to_interview": 0.024,
+                                        "interview_to_hire": 0.25},
+    "Health care and social assistance": {"applicants_per_hire": 139, "applicant_to_interview": 0.027,
+                                          "interview_to_hire": 0.26},
+}
+
+# --- Calibration (calibration.py) ------------------------------------------------------
+# SPEC.md, Section 4, "How the calibration runs". Each sector is fitted separately; the
+# result goes to CALIBRATION_PATH (with the inputs it was fitted with) and a readable table
+# is appended to CALIBRATION_LOG_PATH.
+CALIBRATION_PATH = "results/calibration.json"                        # the audit world (SPEC.md, Change #24)
+CALIBRATION_HIRING_MAX_PATH = "results/calibration_hiring_max.json"  # the real hiring world, top of Weiss's interval
+CALIBRATION_LOG_PATH = "results/calibration_runs.txt"
+CALIBRATION_POLISH_STEPS = 8          # Jacobians per pass of the joint polish after the rounds (SPEC.md,
+                                      # Change #27); 0 turns it off
+CALIBRATION_MAX_ROUNDS = 10
+CALIBRATION_BOUNDS = {                 # "d": the interview's score separation (d_x must stay below it)
+    "applicants_per_day": (0.2, 40.0),
+    "resume_separation": (0.0, "d"),
+    "offer_accept_rate": (0.542, 1.0),
+    "apply_rate": (1e-4, 1.0),
+    "record_penalty": (0.0, 300.0),
+    "box_attention": (0.0, 1.0),
+    "group_b_penalty": (0.0, 100.0),
+    "bias_kappa": (0.05, 50.0),
+    "days_to_interview": (3, 14),
+}
+# A target is met within CALIBRATION_RELATIVE_TOLERANCE of its value or this absolute tolerance.
+CALIBRATION_RELATIVE_TOLERANCE = 0.01
+CALIBRATION_TOLERANCE = {
+    "offer_share": 0.0002,             # 0.02 points
+    "start_rate_no_record": 0.002,
+    "start_ratio": 0.005,
+    "race_gap": 0.005,
+    "record_effect": 0.01,
+    "applicants_per_hire": 1.0,
+    "applicant_to_interview": 0.0005,
+    "vacant_days_per_hire": 0.5,       # t_int is whole days: met at its closest day
+    "offer_change": 0.0002,            # Weiss's R0 -> R2 change, 0.02 points
+    "group_b_hires_change": 0.002,     # Doleac and Hansen's R0 -> R1 change, 0.2 points
+}
+# The studies' own standard errors (SPEC.md, Change #25). A fit is judged consistent with a study
+# when it is within 2 of these; targets with no published error are judged by the tolerance above.
+# These only judge a fit; the search still aims at each target within its tolerance.
+#   Weiss et al. 2025, Table 1: 21,399 offers with no record, 6.7% of offers flagged, so about
+#     22,936 offers. Binomial errors for the start rate (11,597 of 21,399), each level's share of
+#     offers, and each level's start rate (divided by 0.542 for the ratio). Table 3: SE 0.0089.
+#   Agan and Starr 2018: record effect 5.2 points (SE 1.2) over 8.2% (Table III, col. 2); the race
+#     gap after BTB 4.4 points (SE 1.3) over 10.4% (Table IV, col. 2); before BTB, the Box x White
+#     SE (1.4) over 10.7%, an approximation since the paper gives no separate SE for that gap.
+#   Agan and Starr's NJ callback rate: 14.7% of 6,401 applications, a binomial error (it ignores
+#     clustering by chain, so if anything it is too small).
+#   Doleac and Hansen 2020, Table 2: -3.4 points (SE 1.49), scaled to the -7% hires target.
+CALIBRATION_STANDARD_ERRORS = {
+    "start_rate_no_record": 0.0034,
+    "offer_share_minor_misd": 0.00090,
+    "offer_share_serious_misd": 0.00132,
+    "offer_share_felony": 0.00051,
+    "start_ratio_minor_misd": 0.044,
+    "start_ratio_serious_misd": 0.0297,
+    "start_ratio_felony": 0.077,
+    "applicant_to_interview": 0.0044,
+    "record_effect": 0.146,
+    "race_gap_R1": 0.125,
+    "race_gap_R0": 0.131,
+    "group_b_hires_change": 0.0305,
+    "offer_change_any_record": 0.0089,
+    "offer_change_any_record_max": 0.0089,
+}

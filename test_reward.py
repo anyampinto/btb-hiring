@@ -43,6 +43,16 @@ def test_vacancy_value():
     assert reward.vacancy_value(0.7, coverage=1.0) < 0     # covering loses money when omega > 2/3
 
 
+def test_vacancy_value_reads_coverage_and_overtime_when_called(monkeypatch):
+    """The coverage default used to be read once, when the module loaded, so a later change did nothing."""
+    monkeypatch.setattr(config, "COVERAGE_SHARE", 0.5)
+    assert reward.vacancy_value(0.5) == pytest.approx(0.5 * (1 - 0.5 * 0.5 / 0.5))
+    monkeypatch.setattr(config, "OVERTIME_PREMIUM", 2.0)
+    assert reward.vacancy_value(0.5) == pytest.approx(0.5 * (1 - 1.0 * 0.5 / 0.5))
+    sector = reward.load_sector("Retail trade")
+    assert reward.sector_rewards(sector)["vacancy"] == pytest.approx(reward.vacancy_value(sector["omega"])) != 0
+
+
 def test_daily_separation_uses_multipliers():
     assert reward.daily_separation("none", "good", 0.03, 0.01) == pytest.approx(0.04 / 30)
     expected = (0.03 * config.QUIT_MULTIPLIER_RECORD
@@ -82,23 +92,58 @@ def test_employed_value_matches_worked_example():
 
 def test_employed_value_adds_refill_value():
     """A constant V_new is worth its value times the chance of leaving."""
-    surplus = np.zeros((2, reward.TENURE_STATES))
+    surplus = np.zeros((2, reward.tenure_states()))
     separation = np.full((2, len(config.RECORD_LEVELS)), 0.01)
     values = reward.employed_values(np.full(101, 10.0), surplus, separation)
     assert values[100, 0, 0, 0] == pytest.approx(10 * (1 - 0.99**100))
 
 
-def test_new_opening_value():
-    applied = np.full((2, config.RESUME_GROUPS), 10.0)
-    assert reward.new_opening_value(50, applied, vacancy=0.0) == pytest.approx(10.0)
-    assert reward.new_opening_value(50, applied, vacancy=0.5) == pytest.approx(
-        10.0 + 0.5 * config.DAYS_TO_NEXT_APPLICANT)
-    assert reward.new_opening_value(1, np.zeros_like(applied), vacancy=0.5) == pytest.approx(0.5)
-    assert reward.new_opening_value(0, applied, vacancy=0.5) == 0.0
+@pytest.mark.parametrize("lam", [0.2, 3.0, 40.0])
+def test_pile_probs_are_poisson_with_the_tail_folded_in(lam):
+    """SPEC.md Change #17: N ~ Poisson(lambda), the tail beyond N_max added to N_max."""
+    p = reward.pile_probs(lam)
+    assert p.sum() == pytest.approx(1.0)
+    assert p @ np.arange(len(p)) == pytest.approx(lam, rel=1e-6)
+    assert p[0] == pytest.approx(np.exp(-lam))
 
 
-def test_new_opening_weights_groups_and_resume():
-    applied = np.zeros((2, config.RESUME_GROUPS))
-    applied[1, 0] = 1.0                      # group B, resume group 1
-    expected = config.SHARE_GROUP_B / config.RESUME_GROUPS
-    assert reward.new_opening_value(50, applied, vacancy=0.0) == pytest.approx(expected)
+def test_sector_rewards_carry_applications_per_day():
+    sector = reward.load_sector("Retail trade")
+    assert reward.sector_rewards(sector)["applicants_per_day"] == config.APPLICANTS_PER_DAY["Retail trade"]
+
+
+def test_sector_rewards_include_daily_quit_chance():
+    """flows.py splits separations into quits and firings."""
+    sector = reward.load_sector("Retail trade")
+    r = reward.sector_rewards(sector)
+    q = sector["quit_rate_monthly"] / 30
+    np.testing.assert_allclose(r["quit"][:, 0], q)
+    np.testing.assert_allclose(r["quit"][:, 3], q * config.QUIT_MULTIPLIER_RECORD)
+    assert np.all(r["quit"] <= r["separation"])
+
+
+# --- Sensitivity settings (SPEC.md, "Sensitivity tests", Change #24) ---------------------------
+
+def test_linear_ramp_rises_from_rho_2_to_one(monkeypatch):
+    """K = 340 with a straight line from rho_2 (day 15) to 1 (day K + 1)."""
+    monkeypatch.setattr(config, "RAMP_LAST_DAY", 340)
+    monkeypatch.setattr(config, "RAMP_SHAPE", "linear")
+    k1 = config.RAMP_1_LAST_DAY
+    assert reward.ramp(k1) == config.RAMP_1
+    assert reward.ramp(k1 + 1) == pytest.approx(config.RAMP_2)
+    assert reward.ramp(341) == 1.0
+    rises = np.diff([reward.ramp(k) for k in range(k1 + 1, 342)])
+    assert np.all(rises > 0)
+
+
+def test_tenure_states_follow_the_last_ramp_day(monkeypatch):
+    monkeypatch.setattr(config, "RAMP_LAST_DAY", 42)
+    assert reward.tenure_states() == 43
+    assert reward.daily_surplus_table(0.6, PERF_BAD).shape == (2, 43)
+
+
+def test_quit_override_sets_every_sector(monkeypatch):
+    monkeypatch.setattr(config, "QUIT_RATE_MONTHLY", 0.02)
+    for name in ["Retail trade", "Accommodation and food services"]:
+        r = reward.sector_rewards(reward.load_sector(name))
+        assert r["quit"][0, 0] == pytest.approx(0.02 / config.DAYS_PER_SEPARATION_MONTH)
