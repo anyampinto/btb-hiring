@@ -1164,18 +1164,23 @@ start-work ratio (1.00 against 0.86). Their values differ moderately (κ
 stall at the same 6-of-9 point. The policy results barely move across them
 (R2's real first-year cost −$26 to −$38 per opening; group B hires −8% to
 −11% under R1 and −28% to −30% under R2), so the conclusions hold even
-though the values are only pinned to a range.
+though the values are only pinned to a range. The reported fit (the clean
+run of Change #38) gives up time to fill: two of its four starts meet 8 of 9
+at the same values (τ_screen 0.74, κ 1.69); the starts at 0.5 and 2 stall
+at 4 and 6 of 9.
 
-**Retail has no exact fit either.** Its best fits meet 7 of 9: with d_x at
-its upper bound, time to fill (28.7 days against 29.8) and the callback rate
-(about 15.0% against 14.7%, inside Agan and Starr's error) cannot both be
-met. Two starts of a polish run straight from its best fit (no rounds) reach
-the same two misses at nearby values (τ_screen 0.89–0.98, κ 1.98–2.04, λ
-4.3–5.3); a third stalls at 4 of 9. The policy results agree within about 5%
-(R2's real first-year cost $456–476 per opening, long run −$64 to −$68 a
-year; group B hires −15% under R1 and +9% to +10% under R2). In a full run
-(rounds first), retail's rounds moved it away from that fit and every start
-then stalled (best 4 of 9). Action item (Anya decided; ask Spurti).
+**Retail has no exact fit either.** In the clean run (Change #38) the start
+at τ_screen 0.5 met 8 of 9 (τ_screen 1.11, κ 2.07, λ 8.1), missing only time
+to fill (28.5 days against 29.8); the saved start and the start at 1 met 7
+of 9 at nearby values (τ_screen 0.98–0.99, κ 2.04–2.05, λ 5.2–5.4), also
+missing the callback rate (about 15.0% against 14.7%, inside Agan and
+Starr's error); the start at 2 stalled at 5 of 9 (λ at its cap of 40). d_x
+sits at its upper bound in all of them, so time to fill and the callback
+rate trade against λ along a ridge. The policy results agree within about
+10% (R2's real first-year cost $456–501 per opening, long run −$64 to −$70
+a year; group B hires −15% to −16% under R1 and +9% to +11% under R2).
+Before Change #38, retail's rounds moved it away from its best fit and every
+start then stalled (best 4 of 9). Action item (Anya decided; ask Spurti).
 
 **A target that cannot be met** within the bounds leaves its value at the
 nearest bound and is reported as unreachable, with how far off it is. No

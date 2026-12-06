@@ -1,0 +1,7 @@
+run_id,time,type,label,commit,config,status
+20261206-012115_solver_baseline,2026-12-06 01:21:15,solver,baseline,e51cada-dirty,1aef7e616b79,stale
+20261206-012116_solver_baseline,2026-12-06 01:21:16,solver,baseline,e51cada-dirty,1aef7e616b79,stale
+20261206-020100_calibration_baseline,2026-12-06 02:01:00,calibration,baseline,e51cada-dirty,1e4855927fba,stale
+20261206-020241_outcomes_baseline,2026-12-06 02:02:41,outcomes,baseline,e51cada-dirty,1e4855927fba,stale
+20261206-064648_calibration_baseline,2026-12-06 06:46:48,calibration,baseline,e51cada-dirty,36933b576965,stale
+20261206-132217_calibration_baseline,2026-12-06 13:22:17,calibration,baseline,19efdbf,040ce8a965cc,current
