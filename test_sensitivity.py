@@ -15,7 +15,7 @@ HEALTH = "Health care and social assistance"
 
 def test_cases_match_the_spec_ranges():
     cases = {(setting, end): changes for setting, end, changes in sensitivity.CASES}
-    assert len(cases) == 17
+    assert len(cases) == 24
     assert cases[("ramp_last_day", "low")] == {"RAMP_LAST_DAY": 42}
     assert cases[("ramp_last_day", "high")] == {"RAMP_LAST_DAY": 340, "RAMP_SHAPE": "linear"}
     assert cases[("ramp_1", "low")] == {"RAMP_1": 0.53} and cases[("ramp_1", "high")] == {"RAMP_1": 0.80}
@@ -34,6 +34,14 @@ def test_cases_match_the_spec_ranges():
     assert sensitivity.ONLY_IN == {"fire_multiplier_bad": (HEALTH,)}
     assert cases[("admit_rate", "0.8")] == {"ADMIT_RATE": 0.8}
     assert cases[("admit_rate", "0.5")] == {"ADMIT_RATE": 0.5}
+    assert cases[("days_to_interview", "7")] == {"DAYS_TO_INTERVIEW": 7}
+    assert cases[("days_to_interview", "14")] == {"DAYS_TO_INTERVIEW": 14}
+    assert cases[("screen_fixed", "0.67")] == {"SCREEN_LOGIT_SCALE": 0.67}
+    assert cases[("screen_fixed", "1.11")] == {"SCREEN_LOGIT_SCALE": 1.11}
+    assert sensitivity.NOT_FITTED == {"screen_fixed": ("screen_logit_scale",)}
+    assert cases[("check_false_alarm", "0.01")] == {"CHECK_FALSE_ALARM_RATE": 0.01}
+    assert cases[("check_false_alarm", "0.05")] == {"CHECK_FALSE_ALARM_RATE": 0.05}
+    assert cases[("check_false_alarm", "0.10")] == {"CHECK_FALSE_ALARM_RATE": 0.10}
 
 
 def test_override_restores_config_including_dicts_in_place():
@@ -71,8 +79,25 @@ def test_run_case_refits_inside_the_override(monkeypatch):
     assert row["outside_error"] == ["applicant_to_interview"]          # beyond the study's own margin of error
     assert config.RAMP_LAST_DAY == 84 and config.RAMP_SHAPE == "step"
     for key in ("cost_first_year_R1", "cost_first_year_R2", "cost_long_run_R1", "cost_long_run_R2",
-                "hires_with_record_R0", "hires_with_record_R2", "group_b_hires_change_R1", "group_b_hires_change_R2"):
+                "hires_with_record_R0", "hires_with_record_R2", "group_b_hires_change_R1", "group_b_hires_change_R2",
+                "record_effect_R0"):
         assert key in row and row[key] == row[key], key                 # present and not NaN
+
+
+def test_the_fixed_screen_case_holds_tau_screen_and_fits_the_rest(monkeypatch):
+    """tau_screen stays at the case's value: it is dropped from the start and from the fitted names."""
+    monkeypatch.setattr(config, "WINDOW_DAYS", 20)
+    seen = []
+    def fit(sector, start=None, names=None, verbose=True, **kwargs):
+        seen.append({"names": names, "start": start, "tau": config.SCREEN_LOGIT_SCALE})
+        return {"values": {**calibration.current(sector), **(start or {})}, "rounds": 1, "best_round": 1,
+                "misses": {}}
+    monkeypatch.setattr(calibration, "fit", fit)
+    row = sensitivity.run_case("screen_fixed", "0.67", {"SCREEN_LOGIT_SCALE": 0.67}, SECTOR,
+                               {"bias_kappa": 2.0, "screen_logit_scale": 1.11})
+    assert seen[0]["tau"] == 0.67 and seen[0]["start"] == {"bias_kappa": 2.0}
+    assert "screen_logit_scale" not in seen[0]["names"] and len(seen[0]["names"]) == len(calibration.SPEC) - 1
+    assert row["values"]["screen_logit_scale"] == 0.67
 
 
 def current_fit(tmp_path, monkeypatch):

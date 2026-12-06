@@ -47,8 +47,16 @@ CASES = [
     ("fire_multiplier_bad", "low", {"FIRE_MULTIPLIER_BAD_BY_SECTOR": {HEALTH: 1.0}}),   # 1.5, the top, is the base
     ("admit_rate", "0.8", {"ADMIT_RATE": 0.8}),     # h: no data anchors it; truthful (1.0) is the base (Change #31)
     ("admit_rate", "0.5", {"ADMIT_RATE": 0.5}),
+    ("days_to_interview", "7", {"DAYS_TO_INTERVIEW": 7}),      # t_int: 3 is the base, the fast end (Change #39)
+    ("days_to_interview", "14", {"DAYS_TO_INTERVIEW": 14}),
+    ("screen_fixed", "0.67", {"SCREEN_LOGIT_SCALE": 0.67}),    # tau_screen fixed, not fitted (Change #39):
+    ("screen_fixed", "1.11", {"SCREEN_LOGIT_SCALE": 1.11}),    # the lowest and highest sector fits
+    ("check_false_alarm", "0.01", {"CHECK_FALSE_ALARM_RATE": 0.01}),   # phi: 0.03 is the base (Change #40)
+    ("check_false_alarm", "0.05", {"CHECK_FALSE_ALARM_RATE": 0.05}),
+    ("check_false_alarm", "0.10", {"CHECK_FALSE_ALARM_RATE": 0.10}),   # stress case: breaks Weiss's 6.7% flagged
 ]
 ONLY_IN = {"fire_multiplier_bad": (HEALTH,)}       # the other sectors are at 1.0 already
+NOT_FITTED = {"screen_fixed": ("screen_logit_scale",)}   # held at the case's value; its target becomes a check
 
 
 def sectors():
@@ -90,14 +98,19 @@ def summary(sector):
     for regime, r in res.items():
         row[f"hires_with_record_{regime}"] = sum(r["outputs"]["hires_with_record_true"].values())
     row["long_run_surplus_R0"] = res["R0"]["outputs"]["long_run_per_year"] * rewards["s"]
+    row["record_effect_R0"] = res["R0"]["calibration"]["record_effect"]     # a check when tau_screen is fixed
     return row
 
 
 def run_case(setting, end, changes, sector, start):
-    """Refit one sector with the changes made, then summarize it."""
+    """Refit one sector with the changes made, then summarize it. The values NOT_FITTED names for
+    this setting stay at the case's value (dropped from the start and from the fit)."""
+    fixed = NOT_FITTED.get(setting, ())
+    names = [n for n in calibration.SPEC if n not in fixed]
+    start = {k: v for k, v in start.items() if k not in fixed}
     with override(changes):
         settings = {k: copy.deepcopy(getattr(config, k)) for k in changes}
-        fitted = calibration.fit(sector, start=start, verbose=False, with_checks=False)
+        fitted = calibration.fit(sector, start=start, names=names, verbose=False, with_checks=False)
         with calibration.use(sector, fitted["values"]):
             row = summary(sector)
     misses = fitted["misses"]
@@ -157,6 +170,7 @@ def format_run(rows, heading):
                   "record hires R0/R1/R2 %": "/".join(f"{100 * r[f'hires_with_record_{g}']:.1f}"
                                                      for g in ("R0", "R1", "R2")),
                   "B hires R1/R2 %": "/".join(f"{100 * r[f'group_b_hires_change_{g}']:+.0f}" for g in ("R1", "R2")),
+                  "record effect R0 %": f"{100 * r['record_effect_R0']:+.0f}",
                   "targets met": f"{len(r['met'])}/{len(r['met']) + len(r['unreachable']) + len(r['missed'])}"
                                  if r["setting"] != "base" else "",
                   "unreachable or missed": ", ".join(r["unreachable"] + r["missed"]),

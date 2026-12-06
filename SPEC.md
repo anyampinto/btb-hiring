@@ -849,8 +849,8 @@ year rather than everyone ever convicted.
   table's 23–29%. **Decided (Spurti, Nov 30, 2026):** RR_g = 6 for felonies,
   3 for misdemeanors **[Change #12]**. In the code.
 - α_apply is held fixed across regimes, even though the box may keep some
-  record holders from applying; this is a stated limitation, tested by
-  lowering record holders' applications under R0.
+  record holders from applying; this is a stated limitation (Section 6),
+  not yet tested.
 - Group B's any-record rate is 63% (group A 16.5%). More than half of it
   (57%) is misdemeanors, where RR_g = 3 is applied without a source that
   measures shares of people. RR_g must be settled before κ is calibrated: κ
@@ -865,7 +865,7 @@ year rather than everyone ever convicted.
 |---|---|---|---|---|---|
 | Chance a record holder admits it when asked | h | **1.0: everyone answers truthfully** **[Change #20]** | 0.8 and 0.5 as sensitivity tests **[Change #31]** | Modeling lying adds little and complicates every belief (Spurti decided). 1.0 matches audit studies, including Agan and Starr's, and isolates the law's effect. No study measures how often applicants lie on the box, so h is tested, not fitted | Assumption |
 | Chance the check finds a real conviction | δ | 0.64 | Beta(60, 34) | Lageson and Stewart 2024: 59 of 92, NJ | Strong |
-| Chance the check flags someone with no record | φ | 0.03 | 0.01–0.05 **[Change #14]** | No study tested clean applicants; low end = strong identifiers, high end = name-only matching. Capped at 0.05 because Weiss et al. found 6.7% of offer recipients flagged in total: at φ above about 0.067, false alarms alone would exceed that (see Section 4) | Gap |
+| Chance the check flags someone with no record | φ | 0.03 | 0.01–0.05 **[Change #14]** **[Change #40]** | No study tested clean applicants; low end = strong identifiers, high end = name-only matching. Capped at 0.05 because Weiss et al. found 6.7% of offer recipients flagged in total: at φ above about 0.067, false alarms alone would exceed that (see Section 4). Lageson and Stewart 2024 (the source of δ) show that check errors are common among people with records: 60% of their NJ participants had a charge on a private report that was missing from the state record, and 32% had such a conviction, rising with the size of a person's own record. Everyone in that study had a record, so it cannot measure φ: a clean applicant can only be flagged by a mismatch with someone else, while "orphan" charges also include real out-of-state, municipal and sealed records. Extrapolating their rate to zero charges (0.13–0.21) leaves the data and contradicts Weiss's 6.7%. Tested at 0.01, 0.05, and 0.10 (a stress case for cheap name-only checks) | Gap |
 | Days for the check | t_chk | 4 | 3–5 | Vendor data: full reports take 3–5 business days | Proxy |
 
 ### Resume and interview
@@ -883,7 +883,7 @@ $$d = \frac{2\rho}{\sqrt{1 - \rho^2}}$$
 
 | Parameter | Symbol | Value | Range | Source | Status |
 |---|---|---|---|---|---|
-| Days from application to interview | t_int | **3 (fixed)** **[Change #32]** | 3–14 | t_int, t_off, and λ all move time to fill, which cannot tell them apart; λ now takes it (each sector's JOLTS vacant days per hire), and t_int sits at the bottom of its range. SHRM's 39-day first fill is a check | Assumption |
+| Days from application to interview | t_int | **3 (fixed)** **[Change #32]** **[Change #39]** | 3–14 | t_int, t_off, and λ all move time to fill, which cannot tell them apart; λ now takes it (each sector's JOLTS vacant days per hire), and t_int is fixed. 3 is the fast end: home-care benchmarks put the interview within about 2–4 days of applying (Augusta, Q1 2026, via Home Health Care News), while CareerPlug's restaurant data put first contact at 3.5–6.5 days (2023–2024 data), so the interview itself is likely 5–7 days in food services and retail. No source found supports 14. Tested at 7 and 14 (Sensitivity tests). SHRM's 39-day first fill is a check | Assumption |
 | Days from interview to offer | t_off | 3 (fixed) **[Change #19]** | 1–7 | t_int and t_off both only add waiting time, so the time-to-fill targets cannot tell them apart; t_off stays at 3 and t_int is fitted | Assumption |
 | Qualified applications per day while the job is open | λ | Tuned by sector; **0.5 until calibrated** (about the old one applicant every 2 days) **[Change #17]** | 0.2–40 | Matches each sector's JOLTS time to fill (vacant days per hire: 30, 33, 59 days) **[Change #32]**. Qualified applicants per hire (retail 17.4, restaurant and food service 27.2, health care 26.2; Change #22) is now a check | Calibrated |
 | Chance an offered applicant starts | a | **0.56 until calibrated** **[Change #5]** | 0.5–0.9 | Calibrated to UTMB's 54.2% start-work rate for offer recipients without a record (Weiss et al. 2025). Starting work requires accepting, so a ≥ 0.542; 0.56 sits just above. With daily withdrawal removed, a covers all drop-off after the offer. Ashby Q1 2026's 82% (tech-heavy vendor data) is the high-end sensitivity | Calibrated |
@@ -1312,7 +1312,7 @@ Both are gone. Action item (Anya decided; ask Spurti).
   Fitting τ_screen to the +63% fixed both in health care (κ = 1.09, record
   effect 63%).
 
-### Sensitivity tests **[Changes #24, #31]**
+### Sensitivity tests **[Changes #24, #31, #39, #40]**
 
 `sensitivity.py` changes one Section 3 value at a time to each end of its
 range (or, for h, to a tested value), refits every sector (starting from the
@@ -1332,9 +1332,13 @@ is saved to the run index as `<setting>_<end>` (Change #35).
 | Spread of managers' dislike σ **[Change #26]** | 0.1 | 0.4 | No study; 0.2 is today's value |
 | Bad-worker firing multiplier m_bad, health care only **[Change #9]** | 1.0 | — | No source; 1.5, the top of the range, is today's value. The other sectors are at 1.0 already, so only health care is refit |
 | Truthful answers h **[Change #31]** | 0.5 | 0.8 | No data anchors it; 1.0 (everyone truthful) is the base. Below 1, a "no" no longer settles the record, so the check matters again under R0 and R1 |
+| Days from application to interview t_int **[Change #39]** | 7 | 14 | 3, the fast end, is the base. 7 is about what CareerPlug's restaurant data suggest for food services and retail; 14 is the top of the range. A longer wait makes each interview use more of the opening's days, so employers can afford fewer and should be less picky; λ refits to keep time to fill |
+| False-alarm rate φ **[Change #40]** | 0.01 | 0.05, and 0.10 as a stress case | 0.03 is the base; 0.01–0.05 is the range Weiss's 6.7% flagged allows. 0.10 stands for cheap name-only checks, the low end of what extrapolating Lageson and Stewart's error rates to people without a record suggests (0.13–0.21); it breaks Weiss's 6.7% (false alarms alone flag about 9%), so it is labeled a stress case. φ matters most under R2, where the check is the only record information, and in the h < 1 cases: a higher φ means more wrongful screen-outs |
+| τ_screen fixed, not fitted **[Change #39]** | 0.67 | 1.11 | The lowest (health care) and highest (retail) sector fits, so the pair brackets all three. τ_screen is held at the case's value in every sector and the other eight values are refit with the plain rounds (no polish starts); the +63% record effect becomes a check, reported as "record effect R0". Tests whether the results depend on fitting τ_screen |
 
-Results: `results/sensitivity.json` and a readable table appended to
-`results/sensitivity_runs.txt`.
+Every case also reports the R0 record effect, so a case that moves the
+screen's strictness shows it. Results: `results/sensitivity.json` and a
+readable table appended to `results/sensitivity_runs.txt`.
 
 ### From the NJ population to UTMB's offer stage
 
@@ -1437,6 +1441,74 @@ employer rescinds and loses the 14 days already spent.
 
 ---
 
+## 6. Limitations **[Change #39]**
+
+What the model leaves out or assumes without data, and where each is tested.
+
+**Hiring process**
+- **The rest of the pile is dropped at an interview (Change #33).** Real
+  employers often interview several people from one batch. Dropping the rest
+  makes each interview costlier (it gives up the other applicants), which may
+  make employers pickier at the resume stage. It is partly offset because
+  applications keep arriving while the employer is busy (a pile of λ × d after
+  d busy days). Keeping the remaining pile would mean carrying its size through
+  the interviewed and offered states. Not tested.
+- **Days to interview t_int is fixed at 3, the fast end (Changes #32, #39).**
+  Time to fill cannot separate t_int, t_off and λ, so one has to be fixed. The
+  evidence suggests about 2–4 days in home care and 5–7 in food services and
+  retail (Section 3). t_int sets how many interviews an opening can afford, so
+  it changes the λ the fit needs and how picky employers can be. Tested at 7
+  and 14.
+- **One employer, one opening at a time.** Applicants an employer rejects do
+  not go elsewhere in the model, and other employers' policies do not change
+  who applies. The law is applied to this employer alone.
+
+**Applicants**
+- **α_apply is fixed across regimes (Change #30).** The box may keep some
+  record holders from applying, which the model leaves out; Weiss's survival
+  result after the offer supports one π_r, not one α_apply. Not yet tested.
+- **Everyone answers ASK truthfully, h = 1 (Change #31).** No data anchors
+  it. Tested at h = 0.8 and 0.5.
+- **The check's errors on clean applicants are unmeasured (Change #40).**
+  φ = 0.03 is bounded by Weiss's 6.7% flagged but not measured; Lageson and
+  Stewart studied only people with records. Tested at 0.01, 0.05 and 0.10.
+- **The check never makes a record look worse than it is.** A real record
+  is found with chance δ and reported at its true level. Lageson and Stewart
+  found private reports carrying charges missing from the state record, so a
+  misdemeanor could show up alongside, or as, a felony. The model leaves this
+  out, which may understate the check's harm to people with minor records.
+  Not tested.
+- **Charges stand in for people** in the NJ record shares (Section 3,
+  Applicant pool): one person can carry several charges, and the court data
+  cover one year.
+
+**Employers**
+- **π_r and β_B are pure tastes (the key assumption, Change #34).** The real
+  delay cost leaves them out and the perceived cost includes them, so the
+  gap between the two rests on this assumption.
+- **τ_screen is fitted to a single audit number (Change #36),** Agan and
+  Starr's +63% record effect. It also moves the callback rate and both race
+  gaps. Tested by fixing it at 0.67 and 1.11 and treating the +63% as a check.
+- **Box attention was removed (Change #28):** no study measured it.
+
+**Targets and fit**
+- **Targets are borrowed across sectors.** The race gaps, the record effect
+  and the callback rate come from Agan and Starr's NJ and NYC audit of
+  entry-level jobs, and the start-work ratios from Weiss's one Texas health
+  system. All three sectors use them, so the sectors differ mainly through
+  their own wages, turnover and time to fill.
+- **Food services and retail have no exact fit.** Each meets 8 of 9 targets
+  and misses time to fill (30.6 days against 33.0; 28.5 against 29.8), with
+  d_x at its upper bound in retail. Their policy results barely move across
+  the near-fits (Section 4).
+- **Checks the model misses.** Weiss's offer change: the model gives +5 to +8
+  points for record holders reaching the offer, R0 → R2, against −0.5 (partly
+  structural, since UTMB also limited rescinding offers). Weiss's offer
+  shares come out about twice the published ones (expected: UTMB's applicants
+  are not NJ's population). Health care needs about 53–55 applicants per hire
+  against CareerPlug's 26. The employer's belief that a group B applicant has
+  a record comes out at 65–78% against the 87% used to set κ.
+
 ## Changes from the PDF
 
 Places where this spec departs from, or fills a gap in, the PDF version. They
@@ -1482,6 +1554,8 @@ are marked **[Change #n]** above. Log future changes here.
 | 36 | τ_screen | Fixed at τ = 0.1 (Change #24) | Fitted per sector to Agan and Starr's +63% record effect (bounds 0.05–300 days) | Without box attention and with τ_screen = 0.1, people with a felony got almost no callbacks with the box on the form (record effect +205% to billions of percent), which made R0 unrealistic and pushed κ below 1 in every sector. With τ_screen fitted, health care met all 9 targets with κ = 1.09. Action item (Anya decided; ask Spurti) |
 | 37 | How τ_screen is fitted | One value at a time with the others (Change #19), polish only if targets were missed (Change #27) | The rounds fit the other eight values with τ_screen held; then the joint polish frees all nine from three starts (τ_screen 0.5, 1, 2 days; first run 0.3, 1, 3), in parallel, keeps the best, and saves every start's solution | τ_screen moves nearly every target, so the rounds circled (0–2 of 9 met for 10 rounds) and left the polish a bad start (5 of 9). From good starts the polish met all 9 in health care; two starts agreeing is evidence the fit is unique. Action item (Anya decided; ask Spurti) |
 | 38 | Starting from a saved fit | The rounds always ran first, even from a saved fit (Change #37) | A start that gives all nine values skips the rounds; the polish runs from the saved τ_screen and the three usual starts (`CALIBRATION_SKIP_ROUNDS_FROM_SAVED`) | The rounds walked retail off its 7-of-9 fit (the polish then reached 4 of 9); polishing straight from it reached 7 of 9. New sectors still run the rounds. Action item (Anya decided; ask Spurti) |
+| 39 | Limitations; t_int and τ_screen sensitivity cases | Limitations scattered through the text; no t_int case; τ_screen always fitted | A Limitations section (Section 6); sensitivity cases t_int = 7 and 14, and τ_screen fixed at 0.67 and 1.11 (the lowest and highest sector fits) with the other eight values refit and the +63% as a check; every case reports the R0 record effect | Raised in review (Spurti): t_int = 3 sits at the fast end without a stated reason, and the dropped pile and the fitted τ_screen are choices the results may depend on. A source search found about 2–4 days to interview in home care and 5–7 in food services and retail. Action item (Anya decided; ask Spurti) |
+| 40 | False-alarm rate φ: source note and sensitivity cases | 0.03, range 0.01–0.05, Gap, no case | Same value and range; Lageson and Stewart 2024 cited as evidence of check errors among people with records (not a measure of φ); cases at 0.01, 0.05 and a 0.10 stress case | Their participants all had records, so extrapolating to clean applicants (0.13–0.21) goes outside the data, and any φ above about 0.067 contradicts Weiss's 6.7% flagged. The stress case covers cheap name-only checks. Action item (Anya decided; ask Spurti) |
 
 ---
 
