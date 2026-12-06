@@ -6,7 +6,7 @@ output minus pay, s dollars. Dollar costs are divided by s.
     1. Surplus unit, vacancy, and the ramp:  surplus_per_day, vacancy_value, daily_surplus
     2. Separations:                          daily_separation
     3. Value of an employed worker:          employed_value_step
-    4. Value of a fresh opening:             pile_probs (the daily pile; the solver counts it down)
+    4. Value of a fresh opening:             pile_probs, restart_piles (the pile; the solver counts it down)
 
 Parts 3 and 4 are one-day steps of the backward induction. The solver
 (next step) calls them for t = 1, ..., H, together with the hiring-stage
@@ -166,7 +166,7 @@ def employed_values(new_opening, surplus, separation):
 # --- 4. Value of a fresh opening: the daily pile -----------------------------------------
 
 def pile_probs(lam):
-    """P(N) for a day's pile of applications, N ~ Poisson(lam), N = 0, ..., N_max, where N_max
+    """P(N) for a pile of applications, N ~ Poisson(lam), N = 0, ..., N_max, where N_max
     is the smallest N with P(N >= N_max) < config.PILE_TAIL; that tail is put on N_max.
     (SPEC.md, Change #17.) The solver counts the pile down: W(t, n), n applications unread."""
     probs = [math.exp(-lam)]
@@ -176,6 +176,24 @@ def pile_probs(lam):
         total += probs[-1]
     probs.append(max(1 - total, 0.0))
     return np.array(probs)
+
+
+def restart_delays():
+    """Days since the pile was last read when the job goes back to it (SPEC.md, Change #33).
+    A fresh opening (the first, after a quit or firing, or after a day with no pile left) finds one
+    day's applications; after REJECT at the interviewed stage, a declined offer, or RESCIND, the
+    applications that came in while the employer was busy with one applicant have piled up.
+    Read from config when called, so sensitivity runs can change the days."""
+    t_int, t_off, t_chk = config.DAYS_TO_INTERVIEW, config.DAYS_TO_OFFER, config.DAYS_FOR_CHECK
+    return {"fresh": 1, "reject": t_int, "declined": t_int + t_off, "rescind": t_int + t_off + t_chk}
+
+
+def restart_piles(lam):
+    """P(N) of each restart's pile, Poisson(lam x d) for its delay d, all padded with zeros to one
+    length: N_max + 1 for the largest pile, so its tail is below config.PILE_TAIL."""
+    probs = {name: pile_probs(lam * d) for name, d in restart_delays().items()}
+    size = max(len(p) for p in probs.values())
+    return {name: np.pad(p, (0, size - len(p))) for name, p in probs.items()}
 
 
 # --- Summary --------------------------------------------------------------------------

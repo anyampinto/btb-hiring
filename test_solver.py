@@ -27,6 +27,12 @@ def employer(kappa=1.0):
     return solver.make_view(kappa, planning=True)
 
 
+def restarts(rewards, result):
+    """The value of going back to the pile after each restart's delay, at days left t (Change #33)."""
+    piles = reward.restart_piles(rewards["applicants_per_day"])
+    return lambda t, name: piles[name] @ result["pile"][t]
+
+
 # --- Hand checks of the recursion ---------------------------------------------------
 
 def test_one_day_left_hire_is_worth_one_day_of_surplus(rewards):
@@ -47,28 +53,30 @@ def test_interviewed_value_is_best_of_its_action_values(rewards, t):
     x = 3, score medium, not asked) from the solver's own stored values."""
     view = truth()
     result = solver.solve(rewards, "R1", view, tau=0, horizon=SHORT)
-    off, new = result["values"]["offered"], result["new_opening"]
+    off, restart = result["values"]["offered"], restarts(rewards, result)
     g, x, y = 1, 2, 1
     d = config.DAYS_TO_OFFER + config.DAYS_FOR_CHECK
     back = lambda s: max(s, 0)
 
     accepted = -rewards["check_cost"] + view["check_forecast"][0, g] @ off[back(t - d)][0, g, x, y]
-    declined = new[back(t - config.DAYS_TO_OFFER)]
+    declined = restart(back(t - config.DAYS_TO_OFFER), "declined")
     offer = config.OFFER_ACCEPT_RATE * accepted + (1 - config.OFFER_ACCEPT_RATE) * declined
-    reject = new[t]
+    reject = restart(t, "reject")
     ask = view["answer_forecast"][g] @ result["values"]["interviewed"][t][solver.KNOWN, g, x, y]
     assert result["values"]["interviewed"][t][0, g, x, y] == pytest.approx(max(offer, reject, ask))
+    assert result["no_ask_value"]["interviewed"][t][g, x, y] == pytest.approx(max(offer, reject))
 
 
 def test_solver_returns_ask_and_no_ask_values(rewards):
     """SPEC.md, "Outcomes and value of asking": Q(ASK) and V_no-ask at not-asked states."""
     t, g, x, y = SHORT, 1, 2, 1
     result = solver.solve(rewards, "R1", truth(), tau=0, horizon=SHORT)
-    view, off, new = truth(), result["values"]["offered"], result["new_opening"]
+    view, off, restart = truth(), result["values"]["offered"], restarts(rewards, result)
     d = config.DAYS_TO_OFFER + config.DAYS_FOR_CHECK
     accepted = -rewards["check_cost"] + view["check_forecast"][0, g] @ off[t - d][0, g, x, y]
-    offer = config.OFFER_ACCEPT_RATE * accepted + (1 - config.OFFER_ACCEPT_RATE) * new[t - config.DAYS_TO_OFFER]
-    assert result["no_ask_value"]["interviewed"][t][g, x, y] == pytest.approx(max(offer, new[t]))
+    offer = (config.OFFER_ACCEPT_RATE * accepted
+             + (1 - config.OFFER_ACCEPT_RATE) * restart(t - config.DAYS_TO_OFFER, "declined"))
+    assert result["no_ask_value"]["interviewed"][t][g, x, y] == pytest.approx(max(offer, restart(t, "reject")))
     ask = view["answer_forecast"][g] @ result["values"]["interviewed"][t][solver.KNOWN, g, x, y]
     assert result["ask_value"]["interviewed"][t][g, x, y] == pytest.approx(ask)
 
@@ -307,9 +315,8 @@ def test_when_hiring_never_pays_the_gain_is_the_vacancy_value(rewards):
     assert r["g"] == pytest.approx(rewards["vacancy"], abs=1e-9)
 
 
-def test_no_root_in_the_bracket_raises_instead_of_searching_forever(rewards, monkeypatch):
-    monkeypatch.setattr(solver, "LONG_RUN_HALF_WIDTH", 1e-9)
-    monkeypatch.setattr(solver, "LONG_RUN_MAX_EXPANSIONS", 0)
+def test_a_solve_that_does_not_settle_raises_instead_of_searching_forever(rewards, monkeypatch):
+    monkeypatch.setattr(solver, "LONG_RUN_MAX_STEPS", 0)
     with pytest.raises(RuntimeError):
         solver.solve_long_run(rewards, "R1", truth(), 0.1)
 
@@ -319,7 +326,7 @@ def test_long_run_employer_asks_where_allowed(rewards):
     assert np.all(r["policy"]["applied"][0, ..., solver.ASK] == 1)
     r = solver.solve_long_run(rewards, "R2", employer(), 0.1)
     assert np.all(r["policy"]["applied"][0, ..., solver.ASK] == 0)
-    assert np.all(r["policy"]["offered"][0, ..., solver.ASK] == 1)
+    assert np.all(r["policy"]["offered"][0, ..., solver.ASK] == 0)          # never at the offer (Change #29)
 
 
 def test_policy_at_reads_both_kinds_of_policy(rewards):
@@ -362,94 +369,120 @@ def test_benchmark_file_is_stale_when_the_solver_code_changes(tmp_path, monkeypa
     assert "re-solved" in solver.load_or_solve_benchmark([SECTOR], path)[1]
 
 
-# --- Box attention (SPEC.md, Change #24) -------------------------------------------------------
+# --- No ASK at the offered stage (SPEC.md, Change #29) ----------------------------------------
 
 def felony_penalty(monkeypatch, days=20.0):
     monkeypatch.setitem(config.RECORD_PENALTY, "felony", days)
 
 
-def test_without_attention_every_regime_is_the_same(rewards, monkeypatch):
-    """omega = 0: every pre-offer answer is skipped, so R0 and R1 learn the record when R2 does."""
+def test_no_regime_asks_at_the_offered_stage():
+    assert not any(config.ASK_ALLOWED[r]["offered"] for r in solver.REGIMES)
+    assert config.ASK_ALLOWED["R1"] == {"applied": False, "interviewed": True, "offered": False}
+    assert not any(config.ASK_ALLOWED["R2"].values())                    # R2 learns only from the check
+
+
+def test_r2_learns_the_record_only_from_the_check(rewards, monkeypatch):
+    """With a felony penalty, the R2 employer rescinds more after a felony flag than after a clean check."""
     felony_penalty(monkeypatch)
-    g = [solver.solve_long_run(rewards, r, employer(), 0.1, attention=0.0)["g"] for r in solver.REGIMES]
-    assert g[0] == pytest.approx(g[2], abs=1e-9) and g[1] == pytest.approx(g[2], abs=1e-9)
+    p = solver.solve_long_run(rewards, "R2", employer(), 0.1)["policy"]["offered"][solver.NOT_ASKED]
+    hire_clean, hire_felony = p[..., 0, 0], p[..., beliefs.CHECK_RESULTS.index("felony"), 0]
+    assert hire_felony.mean() < hire_clean.mean()
 
 
-@pytest.mark.parametrize("regime", ["R0", "R1"])
-def test_more_attention_never_hurts_a_strict_unbiased_employer(rewards, regime):
-    g = [solver.solve_long_run(rewards, regime, truth(), 0, attention=w)["g"] for w in (0.0, 0.5, 1.0)]
-    assert g[0] <= g[1] + 1e-12 and g[1] <= g[2] + 1e-12
+# --- Applications pile up while the employer is busy (SPEC.md, Change #33) ---------------------
+
+def one_day_delays(monkeypatch):
+    monkeypatch.setattr(reward, "restart_delays",
+                        lambda: {"fresh": 1, "reject": 1, "declined": 1, "rescind": 1})
 
 
-def test_a_skipped_answer_waits_for_the_offer(rewards, monkeypatch):
-    felony_penalty(monkeypatch)
-    r = solver.solve_long_run(rewards, "R0", employer(), 0.1, attention=0.5)
-    p, v = r["policy"], r["values"]
-    assert np.all(p["applied"][solver.SKIPPED, ..., solver.ASK] == 0)
-    assert np.all(p["interviewed"][solver.SKIPPED, ..., solver.ASK] == 0)
-    np.testing.assert_allclose(p["offered"][solver.SKIPPED, ..., solver.ASK], 1.0)
-    np.testing.assert_allclose(v["offered"][solver.SKIPPED], v["offered"][solver.NOT_ASKED])
+@pytest.mark.parametrize("regime", solver.REGIMES)
+def test_each_restart_is_worth_its_pile_at_the_solution(rewards, regime):
+    r = solver.solve_long_run(rewards, regime, employer(), 0.1)
+    piles = reward.restart_piles(rewards["applicants_per_day"])
+    for name in solver.RESTARTS:
+        assert r["restart"][name] == pytest.approx(piles[name] @ r["pile"], abs=1e-9)
+    assert np.max(np.abs(r["error"])) <= solver.LONG_RUN_TOLERANCE
 
 
-def test_asking_before_the_offer_mixes_the_answer_and_the_skip(rewards, monkeypatch):
-    """Q(ASK) = omega sum_u P(u) V(u) + (1 - omega) V(skipped), at R1's interviewed stage."""
-    felony_penalty(monkeypatch)
-    w = 0.3
-    r = solver.solve_long_run(rewards, "R1", employer(), 0.1, attention=w)
-    view, known = employer(), r["values"]["interviewed"][solver.KNOWN]
-    told = np.einsum("gu,ugxy->gxy", view["answer_forecast"], known)
-    expected = w * told + (1 - w) * r["values"]["interviewed"][solver.SKIPPED]
-    np.testing.assert_allclose(r["ask_value"]["interviewed"], expected, atol=1e-12)
-    np.testing.assert_allclose(r["values"]["interviewed"][solver.NOT_ASKED], expected, atol=1e-12)
+def test_with_one_day_delays_every_restart_is_a_fresh_opening(rewards, monkeypatch):
+    """d = 1 everywhere is the model before Change #33: every restart is worth 0, and g is the root
+    of V_new(g) with restarts at 0, found here by bisection."""
+    one_day_delays(monkeypatch)
+    r = solver.solve_long_run(rewards, "R1", employer(), 0.1)
+    assert all(abs(r["restart"][name]) < 1e-8 for name in solver.RESTARTS)
+    piles = reward.restart_piles(rewards["applicants_per_day"])
+    zero = dict.fromkeys(solver.RESTARTS, 0.0)
+    v_new = lambda g: solver._long_run_pass(g, zero, rewards, "R1", employer(), 0.1, 0.1, None, piles)["new_opening"]
+    low, high = rewards["vacancy"] - 1, rewards["vacancy"] + 1
+    for _ in range(60):
+        mid = (low + high) / 2
+        low, high = (mid, high) if v_new(mid) > 0 else (low, mid)
+    assert r["g"] == pytest.approx((low + high) / 2, abs=1e-10)
 
 
-def test_r2_does_not_depend_on_attention(rewards, monkeypatch):
-    felony_penalty(monkeypatch)
-    g = [solver.solve_long_run(rewards, "R2", employer(), 0.1, attention=w)["g"] for w in (0.0, 1.0)]
-    assert g[0] == pytest.approx(g[1], abs=1e-12)
+def test_with_one_day_delays_the_days_left_restarts_are_fresh_openings(rewards, monkeypatch):
+    one_day_delays(monkeypatch)
+    r = solver.solve(rewards, "R1", truth(), 0, horizon=SHORT)
+    restart = restarts(rewards, r)
+    for name in solver.RESTARTS:
+        assert restart(SHORT, name) == pytest.approx(r["new_opening"][SHORT])
 
 
-def test_attention_defaults_to_config(rewards, monkeypatch):
-    felony_penalty(monkeypatch)
-    monkeypatch.setattr(config, "BOX_ATTENTION", 0.4)
-    assert (solver.solve_long_run(rewards, "R0", employer(), 0.1)["g"]
-            == solver.solve_long_run(rewards, "R0", employer(), 0.1, attention=0.4)["g"])
+def test_longer_delays_find_bigger_piles_and_are_worth_more(rewards):
+    """A strict employer can always toss an application, so a bigger pile is never worth less:
+    W(N) rises with N, and each later restart finds a bigger pile than the one before."""
+    r = solver.solve_benchmark(rewards, "R1")
+    assert np.all(np.diff(r["pile"]) >= -1e-12)
+    values = [0.0] + [r["restart"][name] for name in solver.RESTARTS]         # fresh first, worth 0
+    assert all(later >= earlier - 1e-12 for earlier, later in zip(values, values[1:]))
+    assert values[-1] > 0
 
 
-def test_benchmark_ignores_attention(rewards, monkeypatch):
-    felony_penalty(monkeypatch)
-    before = solver.solve_benchmark(rewards, "R0")["g"]
-    monkeypatch.setattr(config, "BOX_ATTENTION", 0.2)
-    assert solver.solve_benchmark(rewards, "R0")["g"] == before
-    assert "BOX_ATTENTION" in solver.EMPLOYER_INPUTS
+def test_the_pile_covers_the_biggest_restart(rewards):
+    r = solver.solve_long_run(rewards, "R1", employer(), 0.1)
+    biggest = rewards["applicants_per_day"] * max(reward.restart_delays().values())
+    assert len(r["pile"]) == len(reward.pile_probs(biggest))
 
 
-def test_long_run_gain_is_the_limit_of_a_long_plan_with_partial_attention(rewards, monkeypatch):
+def test_long_run_gain_is_the_limit_of_a_long_plan_with_a_record_penalty(rewards, monkeypatch):
+    """The days-left recursion and the long run agree on the restarts after a busy stretch."""
     felony_penalty(monkeypatch)
     rw = fast_turnover(rewards)
-    lr = solver.solve_long_run(rw, "R0", employer(), 0.1, attention=0.4)
+    lr = solver.solve_long_run(rw, "R2", employer(), 0.1)
     H = LONG_PLAN
-    days = solver.solve(rw, "R0", truth(), None, policy=lr["policy"], horizon=H, attention=0.4)
-    evaluation = solver.solve_long_run(rw, "R0", truth(), None, policy=lr["policy"], attention=0.4)
+    days = solver.solve(rw, "R2", truth(), None, policy=lr["policy"], horizon=H)
+    evaluation = solver.solve_long_run(rw, "R2", truth(), None, policy=lr["policy"])
     assert (days["new_opening"][H] - days["new_opening"][H - 365]) / 365 == pytest.approx(evaluation["g"], abs=1e-8)
 
 
-def test_days_left_plan_with_attention_matches_the_long_run_far_from_its_end(rewards, monkeypatch):
+def test_days_left_plan_matches_the_long_run_far_from_its_end_with_a_record_penalty(rewards, monkeypatch):
     felony_penalty(monkeypatch)
     rw = fast_turnover(rewards)
-    lr = solver.solve_long_run(rw, "R1", employer(), 0.1, attention=0.4)
-    days = solver.solve(rw, "R1", employer(), 0.1, horizon=LONG_PLAN, attention=0.4)
+    lr = solver.solve_long_run(rw, "R2", employer(), 0.1)
+    days = solver.solve(rw, "R2", employer(), 0.1, horizon=LONG_PLAN)
     for stage in solver.STAGES:
         assert np.max(np.abs(days["policy"][stage][LONG_PLAN] - lr["policy"][stage])) < 1e-4, stage
+
+
+def test_first_year_as_the_employer_sees_it_includes_its_tastes(rewards, monkeypatch):
+    """SPEC.md, Change #34: the perceived first-year value counts the employer's penalties."""
+    monkeypatch.setattr(config, "WINDOW_DAYS", 60)
+    felony_penalty(monkeypatch)
+    plan, _ = solver.solve_employer(rewards, "R2")
+    real = solver.first_year(rewards, "R2", plan["policy"])
+    perceived = solver.first_year(rewards, "R2", plan["policy"], planning=True)
+    direct = solver.solve(rewards, "R2", employer(), None, policy=plan["policy"], horizon=60)["J"]
+    assert perceived == pytest.approx(direct, rel=1e-12) and perceived < real
 
 
 # --- A spread of tastes at the cancel-or-keep choice (SPEC.md, Change #26) ---------------------
 
 def test_the_spread_scales_with_the_dislike_at_stake():
-    penalty = np.zeros((4, 2, 4))
+    penalty = np.zeros((3, 2, 4))
     penalty[:, :, 3] = 60.0                                  # [u, g, z]: only a felony flag carries a dislike
     scale = solver.offered_scale(0.1, 0.2, penalty)
-    assert scale.shape == (4, 2, 1, 1, 4, 1)
+    assert scale.shape == (3, 2, 1, 1, 4, 1)
     assert np.all(scale[..., :3, :] == 0.1) and np.allclose(scale[..., 3, :], 12.0)
     assert solver.offered_scale(0.1, 0.0, penalty) == 0.1    # no spread: one manager, as before
     assert solver.offered_scale(0, 0.2, penalty) == 0        # a strict employer (the benchmark) has none

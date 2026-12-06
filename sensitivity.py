@@ -1,13 +1,13 @@
-"""One-at-a-time sensitivity tests (SPEC.md, "Sensitivity tests", Change #24).
+"""One-at-a-time sensitivity tests (SPEC.md, "Sensitivity tests", Changes #24, #31).
 
-    python3 sensitivity.py                 # the audit and hiring_max worlds
-    python3 sensitivity.py audit           # one world
+    python3 sensitivity.py
 
-Each case moves one Section 3 value to one end of its range, refits every sector in that world
-(or only the sectors ONLY_IN names), starting from the world's own fit, and records what the law
-costs the employer and who gets hired. Every (world, case, sector) runs in its own task in a process pool; the config changes are
-made inside the task, so each worker process sees them. Writes results/sensitivity_<world>.json
-and appends a readable table to results/sensitivity_runs.txt.
+Each case moves one Section 3 value to one end of its range (or, for h, to a tested value),
+refits every sector (or only the sectors ONLY_IN names), starting from the current fit, and
+records what the law costs the employer and who gets hired. Every (case, sector) runs in its own
+task in a process pool; the config changes are made inside the task, so each worker process sees
+them. Writes RESULTS_PATH, appends a readable table to LOG_PATH, and saves each case as a run in
+the run index (runs.py), labeled <setting>_<end> ("baseline" for the current fit).
 """
 
 import contextlib
@@ -24,9 +24,9 @@ import calibration
 import config
 import outcomes
 import reward
+import runs
 
-WORLDS = ("audit", "hiring_max")           # hiring has every cost at 0 by construction (omega = 0)
-RESULTS_PATH = "results/sensitivity_{world}.json"
+RESULTS_PATH = "results/sensitivity.json"
 LOG_PATH = "results/sensitivity_runs.txt"
 HEALTH = "Health care and social assistance"
 CASES = [
@@ -45,6 +45,8 @@ CASES = [
     ("penalty_spread", "low", {"PENALTY_SPREAD": 0.1}),                  # Change #26: no study, so both ends
     ("penalty_spread", "high", {"PENALTY_SPREAD": 0.4}),
     ("fire_multiplier_bad", "low", {"FIRE_MULTIPLIER_BAD_BY_SECTOR": {HEALTH: 1.0}}),   # 1.5, the top, is the base
+    ("admit_rate", "0.8", {"ADMIT_RATE": 0.8}),     # h: no data anchors it; truthful (1.0) is the base (Change #31)
+    ("admit_rate", "0.5", {"ADMIT_RATE": 0.5}),
 ]
 ONLY_IN = {"fire_multiplier_bad": (HEALTH,)}       # the other sectors are at 1.0 already
 
@@ -91,15 +93,15 @@ def summary(sector):
     return row
 
 
-def run_case(world, setting, end, changes, sector, start):
-    """Refit one sector in one world with the changes made, then summarize it."""
+def run_case(setting, end, changes, sector, start):
+    """Refit one sector with the changes made, then summarize it."""
     with override(changes):
         settings = {k: copy.deepcopy(getattr(config, k)) for k in changes}
-        fitted = calibration.fit(sector, start=start, world=world, verbose=False)
+        fitted = calibration.fit(sector, start=start, verbose=False, with_checks=False)
         with calibration.use(sector, fitted["values"]):
             row = summary(sector)
     misses = fitted["misses"]
-    return {"world": world, "setting": setting, "end": end, "sector": sector, "settings": settings,
+    return {"setting": setting, "end": end, "sector": sector, "settings": settings,
             "values": fitted["values"], "rounds": fitted["rounds"], **row,
             "met": [t for t, m in misses.items() if m["met"]],
             "unreachable": [t for t, m in misses.items() if m["unreachable"]],
@@ -107,25 +109,24 @@ def run_case(world, setting, end, changes, sector, start):
             "outside_error": [t for t, m in misses.items() if not m["within_error"]]}
 
 
-def run_base(world, sector, start):
-    """The world's own fit, summarized (no refit)."""
+def run_base(sector, start):
+    """The current fit, summarized (no refit)."""
     with calibration.use(sector, start):
         row = summary(sector)
-    return {"world": world, "setting": "base", "end": "", "sector": sector, "settings": {}, "values": start,
+    return {"setting": "base", "end": "", "sector": sector, "settings": {}, "values": start,
             "rounds": 0, **row, "met": [], "unreachable": [], "missed": []}
 
 
-def start_values(world):
-    """Each sector's fitted values in the world's results file. Exits if the file is missing or
-    stale: the base row and every refit start from it, so placeholders would make the whole run
-    meaningless."""
-    path = calibration.path(world)
+def start_values(path=None):
+    """Each sector's fitted values in the results file. Exits if the file is missing or stale: the
+    base row and every refit start from it, so placeholders would make the whole run meaningless."""
+    path = path or config.CALIBRATION_PATH
     if not os.path.exists(path):
-        sys.exit(f"{path} is missing: run python3 calibration.py {world} first")
+        sys.exit(f"{path} is missing: run python3 calibration.py first")
     with open(path) as f:
         record = json.load(f)
-    if record["inputs"] != calibration.inputs_fingerprint(world):
-        sys.exit(f"{path} is stale (fitted with other inputs): rerun python3 calibration.py {world}")
+    if record["inputs"] != calibration.inputs_fingerprint():
+        sys.exit(f"{path} is stale (fitted with other inputs): rerun python3 calibration.py")
     return {name: res["values"] for name, res in record["sectors"].items()}
 
 
@@ -134,14 +135,18 @@ def attempt(f, args):
     try:
         return f(*args)
     except Exception as error:                                   # recorded, then reported in the table
-        world, sector = args[0], args[-2] if f is run_case else args[1]
-        setting, end = (args[1], args[2]) if f is run_case else ("base", "")
-        return {"world": world, "setting": setting, "end": end, "sector": sector,
-                "error": f"{type(error).__name__}: {error}"}
+        sector = args[-2] if f is run_case else args[0]
+        setting, end = (args[0], args[1]) if f is run_case else ("base", "")
+        return {"setting": setting, "end": end, "sector": sector, "error": f"{type(error).__name__}: {error}"}
 
 
-def format_run(world, rows, when):
-    lines = ["=" * 100, f"Sensitivity {when:%Y-%m-%d %H:%M:%S}, {world} world (SPEC.md, Change #24)",
+def label(setting, end):
+    """A case's label in the run index: "baseline" for the base, else <setting>_<end>."""
+    return "baseline" if setting == "base" else f"{setting}_{end}"
+
+
+def format_run(rows, heading):
+    lines = ["=" * 100, f"Sensitivity {heading} (SPEC.md, \"Sensitivity tests\")",
              "Dollars per opening: first year, and per year in the long run (R0 minus the regime). "
              "Hires with a true record, and the change in group B hires vs. R0, in percent.", ""]
     for sector in dict.fromkeys(r["sector"] for r in rows):
@@ -163,16 +168,14 @@ def format_run(world, rows, when):
     return "\n".join(lines)
 
 
-def main(worlds=WORLDS, results_path=RESULTS_PATH, log_path=LOG_PATH, workers=None):
-    """Every case in every world. workers 0 runs the tasks in this process (tests)."""
+def main(results_path=RESULTS_PATH, log_path=LOG_PATH, workers=None, calibration_path=None, runs_root=None):
+    """Every case. workers 0 runs the tasks in this process (tests)."""
     names = sectors()
     order = {("base", ""): 0, **{(s, e): i + 1 for i, (s, e, _) in enumerate(CASES)}}
-    tasks = []
-    for world in worlds:
-        start = start_values(world)
-        tasks += [(run_base, (world, name, start.get(name, {}))) for name in names]
-        tasks += [(run_case, (world, setting, end, changes, name, start.get(name, {})))
-                  for setting, end, changes in CASES for name in names if name in ONLY_IN.get(setting, names)]
+    start = start_values(calibration_path)
+    tasks = [(run_base, (name, start.get(name, {}))) for name in names]
+    tasks += [(run_case, (setting, end, changes, name, start.get(name, {})))
+              for setting, end, changes in CASES for name in names if name in ONLY_IN.get(setting, names)]
     rows = []
     if workers == 0:
         rows = [attempt(f, args) for f, args in tasks]
@@ -182,25 +185,27 @@ def main(worlds=WORLDS, results_path=RESULTS_PATH, log_path=LOG_PATH, workers=No
             for done, future in enumerate(as_completed(futures), 1):
                 row = future.result()
                 rows.append(row)
-                print(f"[{done}/{len(tasks)}] {row['world']} {row['sector']} {row['setting']} {row['end']}: "
+                print(f"[{done}/{len(tasks)}] {row['sector']} {row['setting']} {row['end']}: "
                       + (row["error"] if "error" in row else
                          f"R2 costs ${row['cost_first_year_R2']:,.0f} first year, "
                          f"${row['cost_long_run_R2']:,.0f} a year long run"), flush=True)
     when = datetime.datetime.now()
-    texts = []
-    for world in worlds:
-        mine = sorted((r for r in rows if r["world"] == world),
-                      key=lambda r: (names.index(r["sector"]), order[(r["setting"], r["end"])]))
-        path = results_path.format(world=world)
-        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-        with open(path, "w") as f:
-            json.dump({"date": f"{when:%Y-%m-%d %H:%M:%S}", "world": world, "rows": mine}, f, indent=2, default=float)
-        texts.append(format_run(world, mine, when))
-    text = "\n".join(texts)
+    rows = sorted(rows, key=lambda r: (names.index(r["sector"]), order[(r["setting"], r["end"])]))
+    run_ids = []
+    for setting, end in order:                                   # one run in the index per case
+        mine = [r for r in rows if (r["setting"], r["end"]) == (setting, end)]
+        run = runs.start("sensitivity", label(setting, end), root=runs_root, when=when)
+        runs.save(run, {"sensitivity.json": {"date": f"{when:%Y-%m-%d %H:%M:%S}", "rows": mine},
+                        "summary.txt": format_run(mine, run["run_id"])})
+        run_ids.append(run["run_id"])
+    os.makedirs(os.path.dirname(results_path) or ".", exist_ok=True)
+    with open(results_path, "w") as f:
+        json.dump({"date": f"{when:%Y-%m-%d %H:%M:%S}", "runs": run_ids, "rows": rows}, f, indent=2, default=float)
+    text = format_run(rows, f"{when:%Y-%m-%d %H:%M:%S}, runs {run_ids[0]} to {run_ids[-1]}")
     with open(log_path, "a") as f:
         f.write(text + "\n")
     print(text)
 
 
 if __name__ == "__main__":
-    main(tuple(sys.argv[1:]) or WORLDS)
+    main()

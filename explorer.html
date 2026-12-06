@@ -146,7 +146,6 @@ td:first-child { font-family: var(--sans); font-weight: 600; }
 <header class="top">
   <span class="brand">Hiring Model Explorer</span>
   <div class="seg" id="sectors" role="group" aria-label="Industry"></div>
-  <div class="seg" id="worlds" role="group" aria-label="Starting fit"></div>
   <span class="spacer"></span>
   <span class="status" id="status" aria-live="polite"><i></i><span>Loading</span></span>
   <button class="btn" id="reset" disabled>Reset all</button>
@@ -191,7 +190,7 @@ td:first-child { font-family: var(--sans); font-weight: 600; }
 
 <script>
 const $ = (s, el = document) => el.querySelector(s);
-const state = { cat: null, world: "audit", sector: null, kind: "all", settings: {}, start: {}, startResult: null,
+const state = { cat: null, sector: null, kind: "all", settings: {}, start: {}, startResult: null,
                 result: null, running: false, pending: false, timer: null };
 const knobs = {};            // id -> knob meta
 const views = {};            // id -> {el, range, val, tick}
@@ -308,7 +307,7 @@ function paintKnob(id) {
   r.textContent = "↺ " + fmt(start, k.fmt, k.integer);
   r.title = "Back to the starting value";
   if (k.kind === "learned") {
-    const t = k.targets[state.world], meta = state.cat.targets[t];
+    const t = k.target, meta = state.cat.targets[t];
     $("[data-t]", v.el).textContent = "Tuned to: " + (meta ? meta.label : t);
   }
 }
@@ -348,7 +347,7 @@ function schedule() {
 
 async function call(settings) {
   const res = await fetch("/api/run", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ world: state.world, sector: state.sector, settings }) });
+    body: JSON.stringify({ sector: state.sector, settings }) });
   const body = await res.json();
   if (!res.ok) throw new Error(body.error || res.statusText);
   return body;
@@ -358,10 +357,10 @@ async function go() {
   if (state.running) { state.pending = true; return; }
   state.running = true; state.pending = false;
   setStatus("busy", "Running the model");
-  const key = state.world + "|" + state.sector;
+  const key = state.sector;
   try {
     const out = await call({ ...state.settings });
-    if (key === state.world + "|" + state.sector) { state.result = out; paintResults(); setStatus("", "Up to date"); }
+    if (key === state.sector) { state.result = out; paintResults(); setStatus("", "Up to date"); }
   } catch (e) {
     setStatus("err", "Couldn't run: " + e.message);
   } finally {
@@ -370,19 +369,18 @@ async function go() {
   }
 }
 
-async function load(world, sector) {
-  state.world = world; state.sector = sector;
-  state.start = { ...state.cat.defaults[world][sector] };
+async function load(sector) {
+  state.sector = sector;
+  state.start = { ...state.cat.defaults[sector] };
   state.settings = { ...state.start };
-  seg($("#sectors"), state.cat.sectors, sector, id => load(state.world, id));
-  seg($("#worlds"), state.cat.worlds, world, id => load(id, state.sector));
+  seg($("#sectors"), state.cat.sectors, sector, id => load(id));
   for (const id in knobs) paintKnob(id);
   paintChrome();
   state.startResult = null;
   setStatus("busy", "Running the model");
   try {
     const out = await call({ ...state.start });
-    if (world !== state.world || sector !== state.sector) return;
+    if (sector !== state.sector) return;
     state.startResult = out;
     if (Object.keys(state.settings).every(id => same(state.settings[id], state.start[id]))) {
       state.result = out; paintResults(); setStatus("", "Up to date");
@@ -391,7 +389,7 @@ async function load(world, sector) {
 }
 
 // --- Results ---------------------------------------------------------------------
-const RULES = [["R1", "NJ law", "asks after interview"], ["R2", "Strict law", "learns from the check"]];
+const RULES = [["R1", "NJ law", "asks after interview"], ["R2", "Strict law", "never asks; learns from the check"]];
 
 function paintResults() {
   const r = state.result, s0 = state.startResult;
@@ -459,7 +457,7 @@ $("#reset").onclick = () => { for (const id in knobs) setValue(id, state.start[i
   try {
     state.cat = await (await fetch("/api/catalogue")).json();
     buildKnobs();
-    await load("audit", state.cat.sectors[0].id);
+    await load(state.cat.sectors[0].id);
   } catch (e) { setStatus("err", "Couldn't load: " + e.message + ". Is explorer.py running?"); }
 })();
 </script>

@@ -36,15 +36,14 @@ def _knob(id, label, hint, kind, low, high, fmt, attr=None, key=None, step=None,
         attr = id.split(".")[0]
     return {"id": id, "label": label, "hint": hint, "kind": kind, "min": low, "max": high, "fmt": fmt,
             "attr": attr, "key": key, "step": step or (1 if integer else None), "log": log, "integer": integer,
-            "choices": choices, "targets": None}
+            "choices": choices, "target": None}
 
 
 def _learned(name, label, hint, fmt, step=None):
     low, high = calibration.bounds(name)
     s = calibration.SPEC[name]
-    k = _knob(name, label, hint, "learned", low, high, fmt, attr=s["attribute"], step=step, log=s["log"],
-              integer=s["integer"])
-    k["targets"] = {world: calibration.spec(name, world)["target"] for world in calibration.WORLDS}
+    k = _knob(name, label, hint, "learned", low, high, fmt, attr=s["attribute"], step=step, log=s["log"])
+    k["target"] = s["target"]
     return k
 
 
@@ -56,25 +55,24 @@ def groups():
     """The knobs, in the order the page shows them."""
     return [
         {"id": "employer", "title": "The employer",
-         "blurb": "What the manager dislikes, believes, and notices. Tastes steer choices but never count as money.",
+         "blurb": "What the manager dislikes and believes. Tastes steer choices but never count as money.",
          "knobs": [
              _learned("record_penalty_minor_misd", "Dislike of a minor misdemeanor", "Days of profit they act as if it costs", "days"),
              _learned("record_penalty_serious_misd", "Dislike of a serious misdemeanor", "Days of profit they act as if it costs", "days"),
              _learned("record_penalty_felony", "Dislike of a felony", "Days of profit they act as if it costs", "days"),
              _learned("bias_kappa", "Race bias", "Times the true odds they think a Black applicant has a record", "times"),
              _learned("group_b_penalty", "Direct penalty on Black applicants", "Days of profit, record or not", "days"),
-             _learned("box_attention", "Reads the box", "Share of record answers acted on before the offer", "pct"),
              _knob("PENALTY_SPREAD", "How much managers differ", "Spread of the dislike when a check flags a record", "assumed", 0.0, 0.6, "pct", step=0.01),
              _knob("LOGIT_SCALE", "Randomness in offers and hires", "Bigger means sloppier choices", "assumed", 0.05, 0.5, "num", step=0.01),
-             _knob("SCREEN_LOGIT_SCALE", "Randomness in the resume screen", "Bigger means sloppier screening", "assumed", 0.05, 20.0, "num", log=True),
+             _learned("screen_logit_scale", "Randomness in the resume screen", "Bigger means sloppier screening", "num"),
          ]},
         {"id": "applicants", "title": "The applicants",
          "blurb": "Who applies, how many, and who says yes to an offer.",
          "knobs": [
              _learned("applicants_per_day", "Applications per day", "Qualified applications while the job is open", "num"),
-             _learned("apply_rate_minor_misd", "Applying with a minor misdemeanor", "How often, compared with no record (1 = as often)", "rel"),
-             _learned("apply_rate_serious_misd", "Applying with a serious misdemeanor", "How often, compared with no record", "rel"),
-             _learned("apply_rate_felony", "Applying with a felony", "How often, compared with no record", "rel"),
+             _knob("APPLY_RATE.minor_misd", "Applying with a minor misdemeanor", "How often, compared with no record (1 = as often)", "assumed", 0.05, 1.0, "rel", key="minor_misd", step=0.01),
+             _knob("APPLY_RATE.serious_misd", "Applying with a serious misdemeanor", "How often, compared with no record", "assumed", 0.05, 1.0, "rel", key="serious_misd", step=0.01),
+             _knob("APPLY_RATE.felony", "Applying with a felony", "How often, compared with no record", "assumed", 0.05, 1.0, "rel", key="felony", step=0.01),
              _learned("offer_accept_rate", "Offers accepted", "Share of offers that turn into a start", "pct"),
              _knob("SHARE_GROUP_B", "Black share of applicants", "New Jersey population share", "assumed", 0.05, 0.5, "pct", step=0.001),
              _knob("FELONY_SHARE", "Adults with a felony", "New Jersey, all groups", "assumed", 0.06, 0.09, "pct", step=0.001),
@@ -97,7 +95,7 @@ def groups():
         {"id": "process", "title": "The hiring process",
          "blurb": "The days and dollars each step takes.",
          "knobs": [
-             _learned("days_to_interview", "Days from application to interview", "Whole days", "days"),
+             _knob("DAYS_TO_INTERVIEW", "Days from application to interview", "Whole days", "assumed", 3, 14, "days", integer=True),
              _knob("DAYS_TO_OFFER", "Days from interview to offer", "Whole days", "assumed", 1, 7, "days", integer=True),
              _knob("DAYS_FOR_CHECK", "Days for the background check", "Whole days", "assumed", 1, 10, "days", integer=True),
              _knob("INTERVIEW_COST", "Cost of an interview", "Staff time", "assumed", 20, 150, "usd", step=1),
@@ -144,7 +142,7 @@ NOT_KNOBS = {
     "RECORD_LEVELS": "the model's structure",
     "RESUME_GROUPS": "the model's structure (read when modules load)",
     "ASK_ALLOWED": "the three rules themselves",
-    "APPLY_RATE": "learned (one knob per record level; no record is always 1)",
+    "APPLY_RATE": "one knob per record level; no record is always 1",
     "RECORD_PENALTY": "learned (one knob per record level; no record is always 0)",
     "APPLICANTS_PER_DAY": "learned",
     "SERIOUS_SHARE_OF_MISDEMEANORS": "set to 1 minus the minor share",
@@ -180,9 +178,13 @@ NOT_KNOBS = {
     "QUALIFIED_CALLBACK_RATE": "a study's number (target)",
     "CAREERPLUG": "a study's numbers (targets)",
     "CALIBRATION_PATH": "a file path",
-    "CALIBRATION_HIRING_MAX_PATH": "a file path",
+    "RUNS_DIR": "a file path",
+    "RUNS_INDEX": "a file path",
     "CALIBRATION_LOG_PATH": "a file path",
     "CALIBRATION_MAX_ROUNDS": "the tuner's settings",
+    "CALIBRATION_POLISH_STARTS": "the tuner's settings",
+    "CALIBRATION_START_WORKERS": "the tuner's settings",
+    "CALIBRATION_SKIP_ROUNDS_FROM_SAVED": "the tuner's settings",
     "CALIBRATION_POLISH_STEPS": "the tuner's settings",
     "CALIBRATION_BOUNDS": "the tuner's settings (the learned knobs' slider ends)",
     "CALIBRATION_RELATIVE_TOLERANCE": "the tuner's settings",
@@ -190,14 +192,12 @@ NOT_KNOBS = {
     "CALIBRATION_STANDARD_ERRORS": "the studies' own error bars (they judge a fit, they are not inputs)",
 }
 
-WORLDS = [{"id": "audit", "label": "Audit version"},
-          {"id": "hiring_max", "label": "Real hiring, upper bound"}]
 SECTOR_LABELS = {"Retail trade": "Retail", "Accommodation and food services": "Food service",
                  "Health care and social assistance": "Health care"}
 
 # Each target in plain words: label, how to show it, and where it comes from.
 TARGETS = {
-    "applicants_per_hire": ("Applicants per hire", "num", "CareerPlug"),
+    "applicants_per_hire": ("Applicants per hire", "num", "Agan & Starr × CareerPlug"),
     "applicant_to_interview": ("Callback rate", "pct", "Agan & Starr"),
     "start_rate_no_record": ("Offers that start work, no record", "pct", "Weiss"),
     "offer_share_minor_misd": ("Offers to minor misdemeanor", "pct2", "Weiss"),
@@ -211,23 +211,27 @@ TARGETS = {
     "race_gap_R1": ("Race callback gap, box removed", "pct", "Agan & Starr"),
     "vacant_days_per_hire": ("Days empty per hire", "d", "BLS JOLTS"),
     "offer_change_any_record": ("Offers to records, strict vs. none", "points", "Weiss"),
-    "offer_change_any_record_max": ("Offers to records, strict vs. none", "points", "Weiss, top of range"),
     "group_b_hires_change": ("Black hires, NJ law vs. none", "pctchange", "Doleac & Hansen"),
+    "group_b_hires_change_northeast": ("Black hires, NJ law vs. none", "pctchange", "Doleac & Hansen, Northeast"),
+    "hires_with_record": ("Hires with a record (flagged)", "pct", "Weiss"),
+    "days_to_fill": ("Days to the first hire", "d", "SHRM"),
+    "employer_belief_b": ("Belief a Black applicant has a record", "pct", "Agan & Starr"),
 }
-# Outside checks: the studies a world is not tuned to, measured the way the other worlds tune to them.
-CHECKS = [calibration.SPEC["box_attention"], calibration.SPEC["bias_kappa"],
-          {**calibration.SPEC["box_attention"], **calibration.WEISS},
-          {**calibration.SPEC["bias_kappa"], **calibration.DOLEAC_HANSEN}]
+# Outside checks: calibration's CHECKS, never tuned (SPEC.md, Change #32). Days to fill needs the
+# first-fill pass, which the page's quick runs skip.
+CHECKS = [c for c in calibration.CHECKS if not c["full"]]
 
 
 # --- Defaults ---------------------------------------------------------------------------
 
-def _fit(world, sector):
-    path = calibration.path(world)
+def _fit(sector):
+    """The sector's fitted values in the current fit file (only values calibration still fits)."""
+    path = config.CALIBRATION_PATH
     if not os.path.exists(path):
         return {}
     with open(path) as f:
-        return json.load(f).get("sectors", {}).get(sector, {}).get("values", {})
+        values = json.load(f).get("sectors", {}).get(sector, {}).get("values", {})
+    return {name: v for name, v in values.items() if name in calibration.SPEC}
 
 
 def _config_value(knob, sector):
@@ -237,9 +241,9 @@ def _config_value(knob, sector):
     return value[knob["key"]] if knob["key"] else value
 
 
-def defaults(world, sector):
-    """Every knob's starting value: the world's fit for learned knobs, config and the sector table otherwise."""
-    fit = {**calibration.current(sector), **_fit(world, sector)}
+def defaults(sector):
+    """Every knob's starting value: the fit for learned knobs, config and the sector table otherwise."""
+    fit = {**calibration.current(sector), **_fit(sector)}
     row = reward.load_sector(sector)
     out = {}
     for k in all_knobs():
@@ -254,9 +258,9 @@ def defaults(world, sector):
 
 def catalogue():
     sectors = list(pd.read_csv(config.SECTOR_OUTPUT_PATH)["sector"])
-    return {"groups": groups(), "worlds": WORLDS,
+    return {"groups": groups(),
             "sectors": [{"id": s, "label": SECTOR_LABELS.get(s, s)} for s in sectors],
-            "defaults": {w["id"]: {s: defaults(w["id"], s) for s in sectors} for w in WORLDS},
+            "defaults": {s: defaults(s) for s in sectors},
             "targets": {t: {"label": label, "fmt": fmt, "source": source} for t, (label, fmt, source) in TARGETS.items()}}
 
 
@@ -309,45 +313,40 @@ def _row(s, results, goal):
     se = config.CALIBRATION_STANDARD_ERRORS.get(t)
     scale = 2 * se if se else calibration.tolerance(t, goal[t])
     label, fmt, source = TARGETS[t]
-    return {"target": t, "label": label, "fmt": fmt, "source": source, "knob": s["name"], "goal": goal[t],
+    return {"target": t, "label": label, "fmt": fmt, "source": source, "knob": s.get("name"), "goal": goal[t],
             "reached": reached, "scale": scale, "has_se": bool(se), "gap": (reached - goal[t]) / scale,
             "met": calibration.within_error(t, goal[t], reached)}
 
 
-def run(world, sector, settings):
+def run(sector, settings):
     """The model for one sector with these knob values, under all three rules. Learned values not
-    given come from the world's fit (config's untuned ones only when there is no fit); the rest
-    as config and the sector table hold them."""
-    if world not in calibration.WORLDS:
-        raise ValueError(f"no world called {world!r}")
+    given come from the fit (config's untuned ones only when there is no fit); the rest as config
+    and the sector table hold them."""
+    if sector not in list(pd.read_csv(config.SECTOR_OUTPUT_PATH)["sector"]):
+        raise ValueError(f"no sector called {sector!r}")
     knobs = {k["id"]: k for k in all_knobs()}
     _check(knobs, settings)
     learned, changes, columns = _split(knobs, settings, sector)
-    learned = {**_fit(world, sector), **learned}
+    learned = {**_fit(sector), **learned}
     with sensitivity.override(changes), calibration.use(sector, learned):
         row = {**reward.load_sector(sector), **columns}
         rewards = reward.sector_rewards(row)
         s = rewards["s"]
         res = {g: outcomes.regime_results(rewards, g, lean=True) for g in REGIMES}
         per_year = {g: solver.solve_long_run(rewards, g, solver.make_view(1.0, planning=False), None,
-                                             policy=res[g]["plan"]["policy"], attention=config.BOX_ATTENTION)["per_year"]
+                                             policy=res[g]["plan"]["policy"])["per_year"]
                     for g in REGIMES}
         goal = calibration.targets(sector)
-        paired = [calibration.spec(n, world) for n in calibration.SPEC]
-        names = {p["target"] for p in paired}
-        weiss_tuned = names & {"offer_change_any_record", "offer_change_any_record_max"}
-        checks = [c for c in CHECKS if c["target"] not in names
-                  and not (c["target"] == "offer_change_any_record" and weiss_tuned)]
         return _clean({
-            "world": world, "sector": sector, "surplus_per_day": s, "surplus_per_year": per_year["R0"] * s,
+            "sector": sector, "surplus_per_day": s, "surplus_per_year": per_year["R0"] * s,
             "costs": {g: {"first_year": (res["R0"]["J_eval"] - res[g]["J_eval"]) * s,
                           "long_run": (per_year["R0"] - per_year[g]) * s} for g in ("R1", "R2")},
             "hires": {g: {"with_record": sum(res[g]["outputs"]["hires_with_record_true"].values()),
                           "black_hires_change": outcomes.ratio(res[g]["calibration"]["group_b_hires"],
                                                                res["R0"]["calibration"]["group_b_hires"]) - 1,
                           "days_empty_per_hire": res[g]["outputs"]["vacant_days_per_hire"]} for g in REGIMES},
-            "targets": [_row(p, res, goal) for p in paired],
-            "checks": [_row(c, res, goal) for c in checks],
+            "targets": [_row(p, res, goal) for p in calibration.SPECS],
+            "checks": [_row(c, res, goal) for c in CHECKS],
         })
 
 
@@ -391,7 +390,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, {"error": f"nothing at {self.path}"})
         try:
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
-            out = run(body.get("world"), body.get("sector"), body.get("settings", {}))
+            out = run(body.get("sector"), body.get("settings", {}))
         except ValueError as error:
             return self._send(400, {"error": str(error)})
         except Exception as error:                       # the page shows it instead of hanging

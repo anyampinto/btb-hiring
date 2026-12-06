@@ -57,23 +57,6 @@ def test_audit_under_r0_uses_the_truthful_answer(rewards):
     assert results["audit"]["callback"][("A", "none")] == pytest.approx(by_hand)
 
 
-def test_audit_mixes_read_and_skipped_boxes(rewards, monkeypatch):
-    """R0 with box attention omega (SPEC.md, Change #24): after asking, the callback is
-    omega P(INTERVIEW | answer) + (1 - omega) P(INTERVIEW | skipped)."""
-    penalize_records(monkeypatch)
-    monkeypatch.setattr(config, "BOX_ATTENTION", 0.3)
-    results = outcomes.regime_results(rewards, "R0")
-    p = results["plan"]["policy"]["applied"]
-    w = results["flow"]["arrivals_by_tn"].sum(axis=0) / results["flow"]["arrivals_by_tn"].sum()
-    px = flows.truth_tables()["resume"]
-    yes = solver.ANSWER_STATES.index("yes")
-    after = 0.3 * p[yes, 1, :, :, 0] + 0.7 * p[solver.SKIPPED, 1, :, :, 0]
-    by_hand = sum(w[n] * px @ after[:, n] for n in range(len(w)))
-    assert results["audit"]["callback"][("B", "felony")] == pytest.approx(by_hand)
-    assert results["audit"]["record_effect"] < outcomes.regime_results(
-        rewards, "R0", attention=1.0)["audit"]["record_effect"]
-
-
 def test_offer_share_with_any_record_is_the_flagged_share(rewards):
     c = outcomes.regime_results(rewards, "R2")["calibration"]
     assert c["offer_share_any_record"] == pytest.approx(sum(c[f"offer_share_{l}"] for l in LEVELS))
@@ -87,13 +70,13 @@ def test_every_spec_row_is_reported(rewards):
         "days_to_fill", "p_no_hire", "vacant_days_per_hire", "quits", "firings", "refills",
         "ramp_loss", "hires_with_record_true", "hires_with_record_flagged", "group_gap_good",
         "legal_exposure_per_1000", "wrongful_per_1000", "interview_hours_per_hire", "value_of_asking",
-        "long_run_per_year"}                                            # Change #23
+        "long_run_per_year", "long_run_per_year_perceived"}             # Changes #23, #34
     assert set(results["calibration"]) == (
         {f"offer_share_{l}" for l in LEVELS} | {f"start_ratio_{l}" for l in LEVELS}
         | {"start_rate_no_record", "hires_with_record", "applicants_per_hire", "applicant_to_interview",
            "interview_to_hire", "race_gap", "record_effect",
            "days_to_fill", "vacant_days_per_hire", "group_b_hires", "employer_belief_b",
-           "offer_share_any_record"})                                   # Change #24
+           "offer_share_any_record"})                                   # Weiss's change (a check)
 
 
 def test_hires_with_a_record_by_check_result_at_each_level(rewards):
@@ -231,27 +214,6 @@ def test_stale_calibration_is_not_used(tmp_path, monkeypatch, capsys):
     assert "config placeholders" in retail and "kappa 1 |" in retail
 
 
-def test_each_world_reads_its_own_fit(tmp_path, monkeypatch):
-    """SPEC.md Change #24: a hiring_max fit is current only for the hiring_max world."""
-    import calibration
-    monkeypatch.setattr(config, "WINDOW_DAYS", 20)
-    fit, log = str(tmp_path / "calibration_hiring_max.json"), str(tmp_path / "outcomes.txt")
-    write_fit(fit, calibration.inputs_fingerprint("hiring_max"), {"box_attention": 0.25})
-    outcomes.main(log, fit, world="hiring_max")
-    text = open(log).read()
-    assert "hiring_max world" in text and "omega 0.25" in text.split("Retail trade")[1].split("Accommodation")[0]
-    outcomes.main(log, fit, world="audit")
-    assert "config placeholders" in open(log).read().split("Run ")[-1].split("Accommodation")[0]
-
-
-def test_the_offer_change_row_shows_both_worlds_targets(monkeypatch):
-    """Final review: the hiring_max log showed only the point estimate as the row's target."""
-    monkeypatch.setattr(config, "WINDOW_DAYS", 20)
-    table = outcomes.sector_tables(SECTOR)["calibration"]
-    target = table.loc["offer_change_any_record", "target"]
-    assert "-0.005" in target and "0.012" in target
-
-
 def test_the_employer_plans_with_the_spread_of_tastes(monkeypatch):
     """SPEC.md Change #26: only the employer's own plan has the spread; its evaluation and the
     strict benchmark do not."""
@@ -267,3 +229,19 @@ def test_the_employer_plans_with_the_spread_of_tastes(monkeypatch):
     outcomes.regime_results(reward.sector_rewards(reward.load_sector("Retail trade")), "R2")
     assert seen[0] == (config.LOGIT_SCALE, 0.25)
     assert all(spread == 0.0 for _, spread in seen[1:]) and len(seen) == 3
+
+
+def test_the_offer_change_row_shows_weisss_point_estimate(monkeypatch):
+    """Weiss's R0 -> R2 change is a check (SPEC.md, Change #32), shown with its point estimate."""
+    monkeypatch.setattr(config, "WINDOW_DAYS", 20)
+    table = outcomes.sector_tables(SECTOR)["calibration"]
+    assert "-0.005" in table.loc["offer_change_any_record", "target"]
+
+
+def test_perceived_delay_cost_uses_the_planning_values(rewards):
+    """SPEC.md, Change #34: the perceived cost is R0 minus this regime in the employer's own values."""
+    base = {"J_eval": 10.0, "J_plan": 12.0, "outputs": {"long_run_per_year": 100.0, "long_run_per_year_perceived": 120.0}}
+    res = {"J_eval": 9.0, "J_plan": 8.0, "outputs": {"long_run_per_year": 99.0, "long_run_per_year_perceived": 110.0}}
+    costs = outcomes.delay_costs(base, res)
+    assert costs == {"delay_cost": 1.0, "delay_cost_perceived": 4.0,
+                     "long_run_delay_cost": 1.0, "long_run_delay_cost_perceived": 10.0}

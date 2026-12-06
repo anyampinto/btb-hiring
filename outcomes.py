@@ -2,18 +2,16 @@
 asking"): the Section 1 outputs, the Section 4 calibration numbers, Agan and
 Starr's audit, and the value of asking, for each sector and regime.
 
-    python3 outcomes.py          # appends tables to config.OUTCOME_LOG_PATH (the audit world's fit)
-    python3 outcomes.py hiring_max   # with another world's fit (SPEC.md, Change #24)
+    python3 outcomes.py          # appends tables to config.OUTCOME_LOG_PATH and saves the run in the
+                                 # run index (runs.py), with each sector's fit when it is current
 
 Everything comes from flows.py (exact; no sampling). Values are per opening
 (one job over config.WINDOW_DAYS days) and in days of surplus unless named
 otherwise.
 """
 
-import datetime
 import json
 import os
-import sys
 
 import numpy as np
 import pandas as pd
@@ -22,6 +20,7 @@ import beliefs
 import config
 import flows
 import reward
+import runs
 import solver
 
 LEVELS = [r for r in config.RECORD_LEVELS if r != "none"]
@@ -39,17 +38,16 @@ def ratio(top, bottom):
 
 # --- Agan and Starr's audit ------------------------------------------------------------
 
-def audit(policy, arrivals_by_tn, attention=None):
+def audit(policy, arrivals_by_tn):
     """Callbacks of fictitious applicants who meet the employer's policy.
 
     Each has a group and either a felony or no record, answers ASK truthfully, draws
     quality from P(q) and a resume group from P(x | q), and arrives on a day and at a
     place in the pile drawn from the real applications read (arrivals_by_tn [t, n]).
     Callback = P(INTERVIEW) at the applied stage: directly, or after asking where the
-    regime allows it, where the box is read with chance omega and skipped otherwise (SPEC.md,
-    Change #24; attention None: config.BOX_ATTENTION). Answers are truthful (h = 1, Change #20).
+    regime allows it. The audit's answers are truthful, as in Agan and Starr's experiment,
+    whatever h the model's applicants have (Changes #20, #31).
     """
-    w = config.BOX_ATTENTION if attention is None else attention
     p = policy["applied"]                                  # [t, u, g, x, n, action], or no t (long run)
     total = arrivals_by_tn.sum()
     weights = arrivals_by_tn / total if total > 0 else arrivals_by_tn
@@ -60,8 +58,7 @@ def audit(policy, arrivals_by_tn, attention=None):
     for g_i, g in enumerate(solver.GROUPS):
         for record, u in ANSWER.items():
             direct = p[:, 0, g_i, :, :, INTERVIEW]                              # [t, x, n]
-            after_asking = p[:, 0, g_i, :, :, solver.ASK] * (w * p[:, u, g_i, :, :, INTERVIEW]
-                                                             + (1 - w) * p[:, solver.SKIPPED, g_i, :, :, INTERVIEW])
+            after_asking = p[:, 0, g_i, :, :, solver.ASK] * p[:, u, g_i, :, :, INTERVIEW]
             callback[(g, record)] = float(np.einsum("tn,x,txn->", weights, px, direct + after_asking))
     f, b = config.AUDIT_FELONY_SHARE, config.AUDIT_GROUP_B_SHARE
     by_group = {g: (1 - f) * callback[(g, "none")] + f * callback[(g, "felony")] for g in solver.GROUPS}
@@ -91,26 +88,26 @@ def value_of_asking(plan, benchmark, flow):
 
 # --- One sector and regime ---------------------------------------------------------------
 
-def regime_results(rewards, regime, lean=False, attention=None):
+def regime_results(rewards, regime, lean=False):
     """Every output and calibration number for one sector (its rewards) and regime.
 
-    lean: skip the benchmark, the first-fill pass, and the value of asking (calibration's
-    fast path); days to fill, P(no hire), refills, and value of asking are then NaN / None.
-    attention: box attention omega (None: config.BOX_ATTENTION; SPEC.md, Change #24).
+    lean: skip the evaluation, the benchmark, the first-fill pass, the employer's own first-year
+    value, and the value of asking (calibration's fast path); those outputs are then NaN / None.
     """
-    attention = config.BOX_ATTENTION if attention is None else attention
     horizon = config.WINDOW_DAYS                     # outputs count the first year of a new opening
     plan = solver.solve_long_run(rewards, regime, solver.make_view(config.BIAS_KAPPA, planning=True),
                                  config.LOGIT_SCALE, screen_tau=config.SCREEN_LOGIT_SCALE,   # Change #23
-                                 attention=attention, spread=config.PENALTY_SPREAD)          # Change #26
-    flow = flows.run(rewards, regime, plan["policy"], horizon, attention=attention)
-    the_audit = audit(plan["policy"], flow["arrivals_by_tn"], attention)
+                                 spread=config.PENALTY_SPREAD)                               # Change #26
+    flow = flows.run(rewards, regime, plan["policy"], horizon)
+    the_audit = audit(plan["policy"], flow["arrivals_by_tn"])
     benchmark = first = evaluation = None
+    J_plan = float("nan")
     if not lean:
         evaluation = solver.solve_long_run(rewards, regime, solver.make_view(1.0, planning=False), None,
-                                           policy=plan["policy"], attention=attention)
+                                           policy=plan["policy"])
         benchmark = solver.solve_benchmark(rewards, regime)
-        first = flows.run(rewards, regime, plan["policy"], horizon, first_fill=True, attention=attention)
+        first = flows.run(rewards, regime, plan["policy"], horizon, first_fill=True)
+        J_plan = solver.first_year(rewards, regime, plan["policy"], horizon, planning=True)   # Change #34
 
     hires = flow["hires"].sum()
     p_hire = first["hire_t"].sum() if first is not None else float("nan")
@@ -122,6 +119,7 @@ def regime_results(rewards, regime, lean=False, attention=None):
 
     outputs = {
         "long_run_per_year": evaluation["per_year"] if evaluation is not None else float("nan"),
+        "long_run_per_year_perceived": plan["per_year"],
         "days_to_fill": days_to_fill,
         "p_no_hire": 1 - p_hire,
         "vacant_days_per_hire": ratio(flow["vacant_days"], hires),
@@ -157,7 +155,7 @@ def regime_results(rewards, regime, lean=False, attention=None):
         "group_b_hires": flow["hires"][solver.GROUPS.index("B")].sum(),
         "employer_belief_b": 1 - beliefs.record_prior("B", config.BIAS_KAPPA)[NONE],
     }
-    return {"J_eval": flows.books(flow, rewards), "outputs": outputs, "calibration": calibration,
+    return {"J_eval": flows.books(flow, rewards), "J_plan": J_plan, "outputs": outputs, "calibration": calibration,
             "audit": the_audit, "plan": plan, "benchmark": benchmark, "flow": flow, "first_fill": first}
 
 
@@ -194,12 +192,10 @@ def sector_tables(name):
     output_rows = {}
     for regime, res in by_regime.items():
         out = res["outputs"]
-        long_run = base["outputs"]["long_run_per_year"] - out["long_run_per_year"]
-        rows = {"J_eval": res["J_eval"],
-                "delay_cost_days": base["J_eval"] - res["J_eval"],
-                "delay_cost_dollars": (base["J_eval"] - res["J_eval"]) * rewards["s"],
-                "long_run_delay_cost_days": long_run,
-                "long_run_delay_cost_dollars": long_run * rewards["s"]}
+        costs = delay_costs(base, res)
+        rows = {"J_eval": res["J_eval"], "J_plan": res["J_plan"]}
+        for cost, days in costs.items():
+            rows.update({f"{cost}_days": days, f"{cost}_dollars": days * rewards["s"]})
         for key, value in out.items():
             if key in ("hires_with_record_true", "hires_with_record_flagged"):
                 rows.update({f"{key}_{r}": v for r, v in value.items()})
@@ -222,9 +218,6 @@ def sector_tables(name):
                  "vacant_days_per_hire": {"R1": sector["time_to_fill_days"]}}
     targets = {k: {**config.CALIBRATION_TARGETS.get(k, {}), **by_sector.get(k, {})}
                for k in set(config.CALIBRATION_TARGETS) | set(by_sector)}
-    targets["offer_change_any_record"] = {**targets["offer_change_any_record"],        # hiring_max fits the
-                                          "R0->R2 max": config.CALIBRATION_TARGETS[      # top of Weiss's interval
-                                              "offer_change_any_record_max"]["R0->R2"]}
     calibration["target"] = [", ".join(f"{show(v)} ({r})" for r, v in targets[row].items())
                              if row in targets else "" for row in calibration.index]
     import calibration as fitting                          # calibration.py imports this module
@@ -232,25 +225,36 @@ def sector_tables(name):
             "values": fitting.current(name)}
 
 
-def format_run(tables, when, world="audit"):
+def delay_costs(base, res):
+    """What delaying ASK costs, R0 (base) minus this regime, in days (SPEC.md, Change #34): the real
+    cost (the policy scored with the truth: J_eval, g_eval) and the cost the employer perceives
+    (its own planning values, with its beliefs and tastes: J_plan, g_plan), first year and long run."""
+    long_run = lambda key: base["outputs"][key] - res["outputs"][key]
+    return {"delay_cost": base["J_eval"] - res["J_eval"],
+            "delay_cost_perceived": base["J_plan"] - res["J_plan"],
+            "long_run_delay_cost": long_run("long_run_per_year"),
+            "long_run_delay_cost_perceived": long_run("long_run_per_year_perceived")}
+
+
+def format_run(tables, run_id):
     lines = [
         "=" * 100,
-        f"Run {when:%Y-%m-%d %H:%M:%S}, {world} world",
-        f"tau (later decisions) {config.LOGIT_SCALE} | tau_screen {config.SCREEN_LOGIT_SCALE} | h {config.ADMIT_RATE}; "
-        "each sector's other values are listed below",
+        f"Run {run_id}",
+        f"tau (later decisions) {config.LOGIT_SCALE} | h {config.ADMIT_RATE} | "
+        f"t_int {config.DAYS_TO_INTERVIEW}; each sector's fitted values are listed below",
         f"Per opening over a {config.WINDOW_DAYS}-day window, in days of surplus unless named. "
-        "See SPEC.md, \"Outcomes and value of asking\".",
+        "See SPEC.md, \"Outcomes and value of asking\". Delay costs: real (the policy scored with the "
+        "truth) and perceived (the employer's own values, with its beliefs and tastes; Change #34).",
         "",
     ]
     for table in tables:
         lines.append(f"{table['sector']} (s = ${table['s']:.2f} a day)")
         v = table["values"]
         lines.append(f"Values: {table.get('source', 'config placeholders')}: kappa {v['bias_kappa']:.4g} | "
-                     f"beta_B {v['group_b_penalty']:.4g} | omega {v['box_attention']:.4g} | "
+                     f"beta_B {v['group_b_penalty']:.4g} | "
                      f"lambda {v['applicants_per_day']:.4g} | d_x {v['resume_separation']:.4g} | "
-                     f"t_int {v['days_to_interview']} | a {v['offer_accept_rate']:.4g} | pi_r "
-                     + ", ".join(f"{l} {v['record_penalty_' + l]:.4g}" for l in ("minor_misd", "serious_misd", "felony"))
-                     + " | alpha " + ", ".join(f"{l} {v['apply_rate_' + l]:.4g}" for l in ("minor_misd", "serious_misd", "felony")))
+                     f"a {v['offer_accept_rate']:.4g} | tau_screen {v['screen_logit_scale']:.4g} | pi_r "
+                     + ", ".join(f"{l} {v['record_penalty_' + l]:.4g}" for l in ("minor_misd", "serious_misd", "felony")))
         lines.append("Outputs")
         lines.append(table["outputs"].to_string())
         lines.append("Calibration numbers (target, with the regime it applies to)")
@@ -259,18 +263,18 @@ def format_run(tables, when, world="audit"):
     return "\n".join(lines)
 
 
-def main(log_path=None, calibration_path=None, world="audit"):
-    """Every sector's tables, each run with its fitted values from calibration_path (the world's
-    results file by default) when that fit is current (made with today's inputs, for this world),
-    else with config's placeholders."""
+def main(log_path=None, calibration_path=None, runs_root=None):
+    """Every sector's tables, each run with its fitted values from calibration_path
+    (config.CALIBRATION_PATH by default) when that fit is current (made with today's inputs),
+    else with config's placeholders. Appends to the log and saves the run in the run index."""
     import calibration as fitting                          # calibration.py imports this module
     log_path = log_path or config.OUTCOME_LOG_PATH
-    calibration_path = calibration_path or fitting.path(world)
+    calibration_path = calibration_path or config.CALIBRATION_PATH
     fitted, source = {}, "config placeholders"
     if os.path.exists(calibration_path):
         with open(calibration_path) as f:
             record = json.load(f)
-        if record["inputs"] == fitting.inputs_fingerprint(world):
+        if record["inputs"] == fitting.inputs_fingerprint():
             fitted = {name: res["values"] for name, res in record["sectors"].items()}
             source = f"fitted ({calibration_path}, {record['date']})"
         else:
@@ -281,13 +285,17 @@ def main(log_path=None, calibration_path=None, world="audit"):
     for name in names:
         with fitting.use(name, fitted.get(name, {})):
             tables.append({**sector_tables(name), "source": source if name in fitted else "config placeholders"})
-    text = format_run(tables, datetime.datetime.now(), world)
+    run = runs.start("outcomes", root=runs_root)
+    text = format_run(tables, run["run_id"])
     os.makedirs(os.path.dirname(log_path) or ".", exist_ok=True)
     with open(log_path, "a") as f:
         f.write(text + "\n")
+    data = {t["sector"]: {"source": t["source"], "values": t["values"], "outputs": t["outputs"].to_dict(),
+                          "calibration": t["calibration"].to_dict()} for t in tables}
+    runs.save(run, {"summary.txt": text, "outcomes.json": data})
     print(text)
-    print(f"Appended to {log_path}")
+    print(f"Appended to {log_path}; saved run {run['run_id']}")
 
 
 if __name__ == "__main__":
-    main(world=sys.argv[1] if len(sys.argv) > 1 else "audit")
+    main()
