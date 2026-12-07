@@ -1,0 +1,265 @@
+{
+  "date": "2026-12-07 04:17:52",
+  "rows": [
+    {
+      "setting": "days_to_interview",
+      "end": "7",
+      "sector": "Accommodation and food services",
+      "settings": {
+        "CALIBRATION_POLISH_STARTS": {
+          "screen_logit_scale": [
+            0.5185247802027411,
+            1.0370495604054821
+          ]
+        },
+        "CALIBRATION_BOUNDS": {
+          "applicants_per_day": [
+            0.2,
+            20.0
+          ],
+          "resume_separation": [
+            0.0,
+            "d"
+          ],
+          "offer_accept_rate": [
+            0.542,
+            1.0
+          ],
+          "record_penalty": [
+            0.0,
+            300.0
+          ],
+          "group_b_penalty": [
+            0.0,
+            100.0
+          ],
+          "bias_kappa": [
+            0.05,
+            50.0
+          ],
+          "screen_logit_scale": [
+            0.05,
+            300.0
+          ]
+        },
+        "DAYS_TO_INTERVIEW": 7
+      },
+      "values": {
+        "applicants_per_day": 5.356965308751332,
+        "resume_separation": 0.40684779311120967,
+        "offer_accept_rate": 0.6009406211443368,
+        "record_penalty_minor_misd": 18.08267756490105,
+        "record_penalty_serious_misd": 15.813249594561643,
+        "record_penalty_felony": 31.6593100826573,
+        "group_b_penalty": 1.2145060765098012,
+        "bias_kappa": 1.529234536977033,
+        "screen_logit_scale": 1.699625626404578
+      },
+      "rounds": 0,
+      "first_rounds": 0,
+      "rounds_first": false,
+      "starts": [
+        {
+          "start": {
+            "screen_logit_scale": 0.5185247802027411
+          },
+          "met": 2,
+          "seconds": 2275.7
+        },
+        {
+          "start": {
+            "screen_logit_scale": 0.7407496860039159
+          },
+          "met": 2,
+          "seconds": 928.0
+        },
+        {
+          "start": {
+            "screen_logit_scale": 1.0370495604054821
+          },
+          "met": 1,
+          "seconds": 1846.5
+        }
+      ],
+      "starts_agreeing": 1,
+      "starts_finished": 3,
+      "seconds": 2338,
+      "fit_seconds": 2286.2,
+      "machine": {
+        "platform": "Linux-4.19.0-gvisor-x86_64-with-glibc2.36",
+        "cores": 19,
+        "start_workers": 3
+      },
+      "cost_first_year_R1": 0.6088697748939377,
+      "cost_long_run_R1": -14.66422774888952,
+      "group_b_hires_change_R1": -0.08377923899715767,
+      "cost_first_year_R2": -12.722326126863399,
+      "cost_long_run_R2": -19.8735918103175,
+      "group_b_hires_change_R2": -0.24416335485398133,
+      "hires_with_record_R0": 0.09671194461023065,
+      "hires_with_record_R1": 0.1449867059765837,
+      "hires_with_record_R2": 0.18022181804456397,
+      "long_run_surplus_R0": 12001.949173331996,
+      "record_effect_R0": 0.6557638883495385,
+      "met": [
+        "race_gap_R0",
+        "race_gap_R1"
+      ],
+      "unreachable": [],
+      "missed": [
+        "vacant_days_per_hire",
+        "applicant_to_interview",
+        "start_rate_no_record",
+        "start_ratio_minor_misd",
+        "start_ratio_serious_misd",
+        "start_ratio_felony",
+        "record_effect"
+      ],
+      "outside_error": [
+        "vacant_days_per_hire",
+        "start_rate_no_record"
+      ],
+      "tries": [
+        {
+          "rounds_first": false,
+          "met": 2
+        },
+        {
+          "rounds_first": true,
+          "met": 2
+        }
+      ]
+    },
+    {
+      "setting": "days_to_interview",
+      "end": "7",
+      "sector": "Health care and social assistance",
+      "settings": {
+        "CALIBRATION_SKIP_ROUNDS_FROM_SAVED": false,
+        "CALIBRATION_POLISH_STARTS": {
+          "screen_logit_scale": [
+            0.6697440018506856,
+            0.46882080129547987,
+            0.9376416025909597
+          ]
+        },
+        "CALIBRATION_BOUNDS": {
+          "applicants_per_day": [
+            0.2,
+            20.0
+          ],
+          "resume_separation": [
+            0.0,
+            "d"
+          ],
+          "offer_accept_rate": [
+            0.542,
+            1.0
+          ],
+          "record_penalty": [
+            0.0,
+            300.0
+          ],
+          "group_b_penalty": [
+            0.0,
+            100.0
+          ],
+          "bias_kappa": [
+            0.05,
+            50.0
+          ],
+          "screen_logit_scale": [
+            0.05,
+            300.0
+          ]
+        },
+        "DAYS_TO_INTERVIEW": 7
+      },
+      "values": {
+        "applicants_per_day": 19.999999999999996,
+        "resume_separation": 0.353952121018409,
+        "offer_accept_rate": 0.5421133634311508,
+        "record_penalty_minor_misd": 61.366949881206615,
+        "record_penalty_serious_misd": 57.444687224386406,
+        "record_penalty_felony": 83.56006666067222,
+        "group_b_penalty": 4.8346983859182835,
+        "bias_kappa": 2.329155054053138,
+        "screen_logit_scale": 2.3019061885251757
+      },
+      "rounds": 3,
+      "first_rounds": 0,
+      "rounds_first": true,
+      "starts": [
+        {
+          "start": {
+            "screen_logit_scale": 0.46882080129547987
+          },
+          "met": 5,
+          "seconds": 2859.7
+        },
+        {
+          "start": {
+            "screen_logit_scale": 0.9376416025909597
+          },
+          "met": 3,
+          "seconds": 2207.3
+        },
+        {
+          "start": {
+            "screen_logit_scale": 0.6697440018506856
+          },
+          "met": 2,
+          "seconds": 2181.6
+        }
+      ],
+      "starts_agreeing": 1,
+      "starts_finished": 3,
+      "seconds": 3588,
+      "fit_seconds": 3478.3,
+      "machine": {
+        "platform": "Linux-4.19.0-gvisor-x86_64-with-glibc2.36",
+        "cores": 19,
+        "start_workers": 3
+      },
+      "cost_first_year_R1": 83.53251438525189,
+      "cost_long_run_R1": -3.2646877932461,
+      "group_b_hires_change_R1": -0.1578277660245202,
+      "cost_first_year_R2": 51.830727279155134,
+      "cost_long_run_R2": -49.87707412118579,
+      "group_b_hires_change_R2": -0.19463995966953496,
+      "hires_with_record_R0": 0.06678371466136447,
+      "hires_with_record_R1": 0.1172280718880408,
+      "hires_with_record_R2": 0.17308429487705243,
+      "long_run_surplus_R0": 10090.736586792187,
+      "record_effect_R0": 0.6296369852712249,
+      "met": [
+        "applicant_to_interview",
+        "start_rate_no_record",
+        "race_gap_R0",
+        "race_gap_R1",
+        "record_effect"
+      ],
+      "unreachable": [
+        "vacant_days_per_hire"
+      ],
+      "missed": [
+        "start_ratio_minor_misd",
+        "start_ratio_serious_misd",
+        "start_ratio_felony"
+      ],
+      "outside_error": [
+        "vacant_days_per_hire"
+      ],
+      "tries": [
+        {
+          "rounds_first": false,
+          "met": 3
+        },
+        {
+          "rounds_first": true,
+          "met": 5
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+====================================================================================================
+Sensitivity 20261207-041752_sensitivity_screen_fixed_1.11 (SPEC.md, "Sensitivity tests")
+Dollars per opening: first year, and per year in the long run (R0 minus the regime). Hires with a true record, and the change in group B hires vs. R0, in percent.
+
+Accommodation and food services
+     setting  end  1st yr R1 $  1st yr R2 $  long run R1 $  long run R2 $ record hires R0/R1/R2 % B hires R1/R2 % record effect R0 % starts agree  min targets met  unreachable or missed    outside study error
+screen_fixed 1.11           27          -37             -4            -34           7.9/11.3/17.2         -13/-34                +55                42         7/8 applicant_to_interview applicant_to_interview
+
+Health care and social assistance
+     setting  end  1st yr R1 $  1st yr R2 $  long run R1 $  long run R2 $ record hires R0/R1/R2 % B hires R1/R2 % record effect R0 % starts agree  min targets met               unreachable or missed    outside study error
+screen_fixed 1.11           89           23             10             -7          12.7/13.5/18.0         -12/-19                +21                27         6/8 applicant_to_interview, race_gap_R1 applicant_to_interview

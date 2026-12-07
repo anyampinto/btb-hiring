@@ -4,4 +4,12 @@ run_id,time,type,label,commit,config,status
 20261206-020100_calibration_baseline,2026-12-06 02:01:00,calibration,baseline,e51cada-dirty,1e4855927fba,stale
 20261206-020241_outcomes_baseline,2026-12-06 02:02:41,outcomes,baseline,e51cada-dirty,1e4855927fba,stale
 20261206-064648_calibration_baseline,2026-12-06 06:46:48,calibration,baseline,e51cada-dirty,36933b576965,stale
-20261206-132217_calibration_baseline,2026-12-06 13:22:17,calibration,baseline,19efdbf,040ce8a965cc,current
+20261206-132217_calibration_baseline,2026-12-06 13:22:17,calibration,baseline,19efdbf,040ce8a965cc,stale
+20261207-041752_sensitivity_baseline,2026-12-07 04:17:52,sensitivity,baseline,c7145e9,53bf70df1f50,current
+20261207-041752_sensitivity_apply_rate_weiss,2026-12-07 04:17:52,sensitivity,apply_rate_weiss,c7145e9,53bf70df1f50,current
+20261207-041752_sensitivity_screen_fixed_0.67,2026-12-07 04:17:52,sensitivity,screen_fixed_0.67,c7145e9,53bf70df1f50,current
+20261207-041752_sensitivity_screen_fixed_1.11,2026-12-07 04:17:52,sensitivity,screen_fixed_1.11,c7145e9,53bf70df1f50,current
+20261207-041752_sensitivity_days_to_interview_7,2026-12-07 04:17:52,sensitivity,days_to_interview_7,c7145e9,53bf70df1f50,current
+20261207-041752_sensitivity_check_false_alarm_0.05,2026-12-07 04:17:52,sensitivity,check_false_alarm_0.05,c7145e9,53bf70df1f50,current
+20261207-041752_sensitivity_admit_rate_0.5,2026-12-07 04:17:52,sensitivity,admit_rate_0.5,c7145e9,53bf70df1f50,current
+20261207-041752_sensitivity_record_rate_ratio_nj_low,2026-12-07 04:17:52,sensitivity,record_rate_ratio_nj_low,c7145e9,53bf70df1f50,current

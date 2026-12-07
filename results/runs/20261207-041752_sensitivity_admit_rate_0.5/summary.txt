@@ -1,0 +1,11 @@
+====================================================================================================
+Sensitivity 20261207-041752_sensitivity_admit_rate_0.5 (SPEC.md, "Sensitivity tests")
+Dollars per opening: first year, and per year in the long run (R0 minus the regime). Hires with a true record, and the change in group B hires vs. R0, in percent.
+
+Accommodation and food services
+   setting end  1st yr R1 $  1st yr R2 $  long run R1 $  long run R2 $ record hires R0/R1/R2 % B hires R1/R2 % record effect R0 % starts agree  min targets met               unreachable or missed outside study error
+admit_rate 0.5            8            1             -2            -11          14.3/15.8/17.8          -0/-23                +63          3/3   21         7/9 applicant_to_interview, race_gap_R0                    
+
+Health care and social assistance
+   setting end  1st yr R1 $  1st yr R2 $  long run R1 $  long run R2 $ record hires R0/R1/R2 % B hires R1/R2 % record effect R0 % starts agree  min targets met unreachable or missed outside study error
+admit_rate 0.5            5            2             -0            -10          15.2/16.8/18.6          -11/-4                +63          3/3   21         8/9           race_gap_R0                    
