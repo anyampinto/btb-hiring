@@ -16,7 +16,9 @@ import copy
 import datetime
 import json
 import os
+import platform
 import sys
+import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
 import pandas as pd
@@ -29,6 +31,7 @@ import runs
 
 RESULTS_PATH = "results/sensitivity.json"
 LOG_PATH = "results/sensitivity_runs.txt"
+PARTIAL_PATH = "results/sensitivity_partial.json"   # the rows so far, rewritten as each task ends (Change #45)
 HEALTH = "Health care and social assistance"
 CASES = [
     ("apply_rate", "weiss", {}),          # alpha_apply fitted to Weiss's R2 offer shares (Change #41)
@@ -44,23 +47,69 @@ CASES = [
 ONLY_IN = {}                                        # setting: the only sectors it runs in (none at present)
 NOT_FITTED = {"screen_fixed": ("screen_logit_scale",)}   # held at the case's value; its target becomes a check
 EXTRA_FITTED = {"apply_rate": tuple(f"apply_rate_{level}" for level in calibration.LEVELS)}   # beyond SPEC
-# Every refit's polish starts from the saved tau_screen, 0.5 and 1.0 (Change #42). The 2.0 start never
-# won at the base fit (retail 5/9 targets with lambda at its cap, food 6/9, health a tie) and it is the
-# one that drifts to lambda's cap, where every solve is slowest.
-REFIT_SETTINGS = {"CALIBRATION_POLISH_STARTS": {"screen_logit_scale": (0.5, 1.0)}}
+
+def _tau_starts(start):
+    """The polish starts around the saved tau_screen (Change #45): the saved value times each of
+    config.SENSITIVITY_START_FACTORS, in its bounds. The saved value itself is added by the fit when the
+    rounds are skipped, and here when they are not. tau_screen is searched on a log scale, so the starts
+    sit evenly on either side of each sector's own fit. Without a saved value, 0.5 and 1.0 (Change #42)."""
+    tau = start.get("screen_logit_scale")
+    if not tau:
+        return (0.5, 1.0)
+    low, high = calibration.bounds("screen_logit_scale")
+    return tuple(min(max(tau * f, low), high) for f in config.SENSITIVITY_START_FACTORS)
+
+
+def _lambda_cap():
+    low, _ = config.CALIBRATION_BOUNDS["applicants_per_day"]
+    return {"CALIBRATION_BOUNDS": {"applicants_per_day": (low, config.SENSITIVITY_MAX_APPLICANTS_PER_DAY)}}
+
+
+def refit_settings(start):
+    """Every refit's settings (Changes #42, #45): the polish starts around the saved tau_screen, and
+    lambda capped at config.SENSITIVITY_MAX_APPLICANTS_PER_DAY (far starts stall at the calibration's cap
+    of 40, where every solve is slowest)."""
+    return {"CALIBRATION_POLISH_STARTS": {"screen_logit_scale": _tau_starts(start)}, **_lambda_cap()}
 
 
 def rounds_first_settings(start):
     """A second try (Change #43): the rounds run from the current fit, as for a fixed tau_screen, then the
-    polish from the current fit's tau_screen, 0.5 and 1.0. For a refit that met fewer targets than the
-    base fit: going straight to the polish from the base fit fails when a case moves the fit far."""
+    polish from the current fit's tau_screen and the starts around it. For a refit that met fewer targets
+    than the base fit: going straight to the polish from the base fit fails when a case moves the fit far."""
     tau = start.get("screen_logit_scale")
+    starts = tuple(dict.fromkeys([*([tau] if tau else []), *_tau_starts(start)]))
     return {"CALIBRATION_SKIP_ROUNDS_FROM_SAVED": False,
-            "CALIBRATION_POLISH_STARTS": {"screen_logit_scale": tuple(dict.fromkeys([*([tau] if tau else []), 0.5, 1.0]))}}
+            "CALIBRATION_POLISH_STARTS": {"screen_logit_scale": starts}, **_lambda_cap()}
+
+
+def starts_agreeing(starts, names):
+    """How many polish starts agree with the best one (Change #45): no error, as many targets met, and
+    every fitted value within config.SENSITIVITY_AGREE_TOLERANCE of its search range (calibration._scale:
+    log values on a log scale). Returns (agreeing, finished), or None without polish starts."""
+    done = [s for s in starts if "error" not in s]
+    if not done:
+        return None
+    best = done[0]                                               # starts come best first
+
+    def position(n, v):
+        forward, _, low, high = calibration._scale(n)
+        return (forward(max(v, calibration.bounds(n)[0])) - low) / (high - low)
+
+    same = lambda s: s["met"] == best["met"] and all(
+        abs(position(n, s["values"][n]) - position(n, best["values"][n])) <= config.SENSITIVITY_AGREE_TOLERANCE
+        for n in names)
+    return sum(same(s) for s in done), len(done)
+
+
+def machine():
+    """Where a task ran, for reading its time: the platform, its cores and the polish start processes."""
+    return {"platform": platform.platform(), "cores": os.cpu_count(),
+            "start_workers": config.CALIBRATION_START_WORKERS}
 
 
 def sectors():
-    return list(pd.read_csv(config.SECTOR_OUTPUT_PATH)["sector"])
+    """The sectors the tests run in (config.SENSITIVITY_SECTORS, in the sector table's order; Change #45)."""
+    return [n for n in pd.read_csv(config.SECTOR_OUTPUT_PATH)["sector"] if n in config.SENSITIVITY_SECTORS]
 
 
 @contextlib.contextmanager
@@ -107,27 +156,37 @@ def run_case(setting, end, changes, sector, start, rounds_first=False):
     this setting stay at the case's value (dropped from the start and from the fit). The values
     EXTRA_FITTED names are fitted first on their own, the rest held at the current fit; then
     everything is refitted together from there, so the rounds are skipped as for a saved fit.
-    rounds_first: the second try's settings (rounds_first_settings) instead of REFIT_SETTINGS."""
+    rounds_first: the second try's settings (rounds_first_settings) instead of refit_settings. The fit's
+    best so far is kept in a progress file as it goes, and the row records the seconds the task and each
+    polish start took, and how many starts agree (Change #45)."""
+    began = time.time()
     fixed = NOT_FITTED.get(setting, ())
     extra = list(EXTRA_FITTED.get(setting, ()))
     names = [n for n in calibration.SPEC if n not in fixed] + extra
     start = {k: v for k, v in start.items() if k not in fixed}
-    changes = {**(rounds_first_settings(start) if rounds_first else REFIT_SETTINGS), **changes}
+    changes = {**(rounds_first_settings(start) if rounds_first else refit_settings(start)), **changes}
+    progress = calibration.progress_path(sector, os.path.join(
+        "sensitivity", label(setting, end) + ("_rounds_first" if rounds_first else "")))
     with override(changes):
         settings = {k: copy.deepcopy(getattr(config, k)) for k in changes}
         first_rounds = 0
         if extra:
             first = calibration.fit(sector, start=start, names=extra, verbose=False, with_checks=False)
             start, first_rounds = {**start, **{n: first["values"][n] for n in extra}}, first["rounds"]
-        fitted = calibration.fit(sector, start=start, names=names, verbose=False, with_checks=False)
+        fitted = calibration.fit(sector, start=start, names=names, verbose=False, with_checks=False,
+                                 progress=progress)
         with calibration.use(sector, fitted["values"]):
             row = summary(sector)
     misses = fitted["misses"]
+    agree = starts_agreeing(fitted.get("starts", []), names)
     return {"setting": setting, "end": end, "sector": sector, "settings": settings,
             "values": fitted["values"], "rounds": fitted["rounds"], "first_rounds": first_rounds,
             "rounds_first": rounds_first,
-            "starts": [{"start": s["start"], "met": s["met"], **({"error": s["error"]} if "error" in s else {})}
-                       for s in fitted.get("starts", [])], **row,
+            "starts": [{"start": s["start"], "met": s["met"], "seconds": s.get("seconds"),
+                        **({"error": s["error"]} if "error" in s else {})} for s in fitted.get("starts", [])],
+            "starts_agreeing": agree[0] if agree else None, "starts_finished": agree[1] if agree else None,
+            "seconds": round(time.time() - began, 1), "fit_seconds": fitted.get("seconds"), "machine": machine(),
+            **row,
             "met": [t for t, m in misses.items() if m["met"]],
             "unreachable": [t for t, m in misses.items() if m["unreachable"]],
             "missed": [t for t, m in misses.items() if not (m["met"] or m["unreachable"])],
@@ -188,6 +247,9 @@ def format_run(rows, heading):
                                                      for g in ("R0", "R1", "R2")),
                   "B hires R1/R2 %": "/".join(f"{100 * r[f'group_b_hires_change_{g}']:+.0f}" for g in ("R1", "R2")),
                   "record effect R0 %": f"{100 * r['record_effect_R0']:+.0f}",
+                  "starts agree": f"{r['starts_agreeing']}/{r['starts_finished']}"
+                                  if r.get("starts_finished") else "",
+                  "min": r["seconds"] / 60 if r.get("seconds") is not None else float("nan"),
                   "targets met": f"{len(r['met'])}/{len(r['met']) + len(r['unreachable']) + len(r['missed'])}"
                                  if r["setting"] != "base" else "",
                   "unreachable or missed": ", ".join(r["unreachable"] + r["missed"]),
@@ -250,6 +312,7 @@ def main(results_path=RESULTS_PATH, log_path=LOG_PATH, workers=None, calibration
             for done, future in enumerate(as_completed(futures), 1):
                 rows.append(future.result())
                 report(rows[-1], done, len(jobs))
+                calibration.save_progress(PARTIAL_PATH, {"final": False, "rows": rows})   # the rows so far
     save(rows, results_path, log_path, runs_root)
 
 

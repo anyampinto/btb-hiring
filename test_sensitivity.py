@@ -1,4 +1,4 @@
-"""Tests for sensitivity.py (SPEC.md, "Sensitivity tests", Changes #24, #31, #39-#42)."""
+"""Tests for sensitivity.py (SPEC.md, "Sensitivity tests", Changes #24, #31, #39-#45)."""
 
 import json
 
@@ -30,7 +30,33 @@ def test_cases_are_the_six_agreed_tests():
     assert sensitivity.NOT_FITTED == {"screen_fixed": ("screen_logit_scale",)}
     assert sensitivity.EXTRA_FITTED == {"apply_rate": ("apply_rate_minor_misd", "apply_rate_serious_misd",
                                                        "apply_rate_felony")}
-    assert sensitivity.REFIT_SETTINGS == {"CALIBRATION_POLISH_STARTS": {"screen_logit_scale": (0.5, 1.0)}}
+
+
+def test_the_tests_run_in_health_care_and_food_services_only():
+    """Change #45: retail's best fit is not reproduced by a second polish start."""
+    assert sensitivity.sectors() == ["Accommodation and food services", HEALTH]
+
+
+def test_refits_start_around_the_saved_tau_screen_with_lambda_capped():
+    """Change #45: polish starts at the saved tau_screen times 0.7 and 1.4 (the saved one is added by the
+    fit), lambda capped at 20; without a saved tau_screen, 0.5 and 1.0."""
+    got = sensitivity.refit_settings({"screen_logit_scale": 1.0})
+    assert got["CALIBRATION_POLISH_STARTS"] == {"screen_logit_scale": (0.7, 1.4)}
+    assert got["CALIBRATION_BOUNDS"] == {"applicants_per_day": (config.CALIBRATION_BOUNDS["applicants_per_day"][0], 20.0)}
+    assert sensitivity.refit_settings({})["CALIBRATION_POLISH_STARTS"] == {"screen_logit_scale": (0.5, 1.0)}
+    second = sensitivity.rounds_first_settings({"screen_logit_scale": 1.0})
+    assert second["CALIBRATION_POLISH_STARTS"] == {"screen_logit_scale": (1.0, 0.7, 1.4)}
+    assert second["CALIBRATION_SKIP_ROUNDS_FROM_SAVED"] is False and "CALIBRATION_BOUNDS" in second
+
+
+def test_starts_agree_when_they_meet_as_many_targets_at_nearly_the_same_values():
+    names = ["bias_kappa", "screen_logit_scale"]
+    best = {"met": 8, "values": {"bias_kappa": 1.69, "screen_logit_scale": 0.741}}
+    near = {"met": 8, "values": {"bias_kappa": 1.685, "screen_logit_scale": 0.738}}      # food's two good starts
+    ridge = {"met": 8, "values": {"bias_kappa": 1.69, "screen_logit_scale": 0.98}}       # same count, elsewhere
+    worse = {"met": 6, "values": dict(best["values"])}
+    assert sensitivity.starts_agreeing([best, near, ridge, worse, {"error": "x"}], names) == (2, 4)
+    assert sensitivity.starts_agreeing([], names) is None
 
 
 def test_the_false_alarm_case_stays_inside_weiss_flagged_share():
@@ -71,7 +97,11 @@ def test_run_case_refits_inside_the_override(monkeypatch):
     assert seen == [{"sector": SECTOR, "K": 340, "start": {"bias_kappa": 2.0},
                      "starts": {"screen_logit_scale": (0.5, 1.0)}}]             # the refit's polish starts
     assert config.CALIBRATION_POLISH_STARTS == {"screen_logit_scale": (0.5, 1.0, 2.0)}   # restored
-    assert row["settings"] == {"RAMP_LAST_DAY": 340, "RAMP_SHAPE": "linear", **sensitivity.REFIT_SETTINGS}
+    assert {k: row["settings"][k] for k in ("RAMP_LAST_DAY", "RAMP_SHAPE", "CALIBRATION_POLISH_STARTS")} == \
+        {"RAMP_LAST_DAY": 340, "RAMP_SHAPE": "linear", "CALIBRATION_POLISH_STARTS": {"screen_logit_scale": (0.5, 1.0)}}
+    assert row["settings"]["CALIBRATION_BOUNDS"]["applicants_per_day"][1] == 20.0          # lambda capped
+    assert config.CALIBRATION_BOUNDS["applicants_per_day"][1] == 40.0                     # restored
+    assert row["seconds"] >= 0 and row["machine"]["cores"] and row["starts_agreeing"] is None
     assert row["values"]["bias_kappa"] == 2.0
     assert row["met"] == ["record_effect"] and row["unreachable"] == ["applicant_to_interview"] and row["missed"] == []
     assert row["outside_error"] == ["applicant_to_interview"]          # beyond the study's own margin of error
@@ -213,7 +243,8 @@ def test_a_second_try_runs_the_rounds_and_starts_the_polish_from_the_current_tau
     monkeypatch.setattr(calibration, "fit", fit)
     start = {**calibration.current(SECTOR), "screen_logit_scale": 1.107}
     row = sensitivity.run_case("days_to_interview", "7", {"DAYS_TO_INTERVIEW": 7}, SECTOR, start, True)
-    assert seen == [(False, {"screen_logit_scale": (1.107, 0.5, 1.0)})] and row["rounds_first"] is True
+    assert seen == [(False, {"screen_logit_scale": pytest.approx((1.107, 1.107 * 0.7, 1.107 * 1.4))})]
+    assert row["rounds_first"] is True
     assert config.CALIBRATION_SKIP_ROUNDS_FROM_SAVED is True
     assert config.CALIBRATION_POLISH_STARTS == {"screen_logit_scale": (0.5, 1.0, 2.0)}
     error = sensitivity.failed(sensitivity.run_case, ("x", "y", {}, SECTOR, {}, True), ValueError("boom"))

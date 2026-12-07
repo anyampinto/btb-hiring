@@ -1,4 +1,5 @@
-"""Shared test setup: every run a test makes is indexed in a temporary folder, never in results/runs."""
+"""Shared test setup: every run a test makes is indexed in a temporary folder, never in results/runs, and
+fits' best-so-far files go there too, never to results/progress."""
 
 import pytest
 
@@ -8,6 +9,7 @@ import config
 @pytest.fixture(autouse=True)
 def runs_in_a_temporary_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "RUNS_DIR", str(tmp_path / "runs"))
+    monkeypatch.setattr(config, "CALIBRATION_PROGRESS_PATH", str(tmp_path / "progress"))   # best-so-far files
 
 
 @pytest.fixture(autouse=True)

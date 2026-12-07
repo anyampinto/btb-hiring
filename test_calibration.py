@@ -1,6 +1,7 @@
 """Tests for calibration.py (SPEC.md Section 4, "How the calibration runs"). Short windows
 keep the fitting tests fast."""
 
+import json
 import math
 import os
 
@@ -437,6 +438,19 @@ def test_a_saved_fit_skips_the_rounds_and_is_one_of_the_polish_starts(monkeypatc
     starts = [s["start"]["screen_logit_scale"] for s in out["starts"]]
     assert sorted(starts) == sorted([0.8, *config.CALIBRATION_POLISH_STARTS["screen_logit_scale"]])
     assert all(m["met"] for m in out["misses"].values())
+
+
+def test_a_fit_keeps_its_best_so_far_in_a_progress_file_and_reports_its_time(tmp_path, monkeypatch):
+    """Change #45: the file is rewritten after every round and polish start, and marked final at the end;
+    the result and each polish start record their seconds."""
+    calls, kwargs = _tau_pair(monkeypatch)
+    path = str(tmp_path / "progress" / "fit.json")
+    out = calibration.fit(SECTOR, start={"offer_accept_rate": 0.59, "screen_logit_scale": 0.8}, progress=path, **kwargs)
+    saved = json.load(open(path))
+    assert saved["final"] and saved["stage"] == "done" and saved["met"] == 2 and saved["of"] == 2
+    assert saved["values"]["screen_logit_scale"] == out["values"]["screen_logit_scale"]
+    assert len(saved["starts"]) == len(out["starts"]) and not os.path.exists(path + ".tmp")
+    assert out["seconds"] >= 0 and all(s["seconds"] >= 0 for s in out["starts"])
 
 
 def test_a_partial_start_or_the_setting_off_still_runs_the_rounds(monkeypatch):

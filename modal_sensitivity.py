@@ -41,7 +41,8 @@ image = (modal.Image.debian_slim(python_version="3.13")
          .pip_install("numpy==2.3.1", "pandas==2.3.1")
          .env({"OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"})  # 1 per process
          .add_local_dir(".", remote_path="/root/btb",
-                        ignore=[".git", "**/__pycache__", "**/.pytest_cache", "results/runs", "explorer.html"]))
+                        ignore=[".git", "**/__pycache__", "**/.pytest_cache", "results/runs", "results/progress",
+                                "explorer.html", ".bea_api_key", ".bls_api_key", "explanations.md"]))
 
 
 def _in_project():

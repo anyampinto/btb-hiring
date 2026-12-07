@@ -287,6 +287,7 @@ CAREERPLUG = {
 # is appended to CALIBRATION_LOG_PATH.
 CALIBRATION_PATH = "results/calibration.json"     # the current fit (one world since Change #32)
 CALIBRATION_LOG_PATH = "results/calibration_runs.txt"
+CALIBRATION_PROGRESS_PATH = "results/progress"   # each fit's best so far, rewritten as it goes (Change #45)
 CALIBRATION_POLISH_STEPS = 16         # Jacobians per pass of the joint polish after the rounds (SPEC.md,
                                       # Changes #27, #37: 8 left a far start short); 0 turns it off
 CALIBRATION_MAX_ROUNDS = 10
@@ -299,6 +300,15 @@ CALIBRATION_START_WORKERS = 3          # the starts run in parallel processes; 0
 # from the saved tau_screen as well as the starts above (Change #38): the one-at-a-time rounds can walk
 # off a point where the values fit together. False runs the rounds anyway.
 CALIBRATION_SKIP_ROUNDS_FROM_SAVED = True
+# Sensitivity refits (sensitivity.py, Change #45); none of these touch the saved fit or its fingerprint.
+# Only the sectors whose polish starts agree at the base fit: retail's best fit is not reproduced by a
+# second start, so its refits could not be told apart from landing on another near-fit.
+SENSITIVITY_SECTORS = ("Health care and social assistance", "Accommodation and food services")
+SENSITIVITY_START_FACTORS = (0.7, 1.4)    # polish starts: the saved tau_screen times each, and the saved one
+SENSITIVITY_MAX_APPLICANTS_PER_DAY = 20.0   # lambda's cap in a refit (40 in the calibration): the best fits
+                                            # are 1.3-8.1, and far starts stall at the cap, where solves are slowest
+SENSITIVITY_AGREE_TOLERANCE = 0.01        # two starts agree if they meet as many targets and every value is
+                                          # within this share of its search range (log range for log values)
 CALIBRATION_BOUNDS = {                 # "d": the interview's score separation (d_x must stay below it)
     "applicants_per_day": (0.2, 40.0),
     "resume_separation": (0.0, "d"),

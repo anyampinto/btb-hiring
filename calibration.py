@@ -31,6 +31,7 @@ import itertools
 import json
 import math
 import os
+import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
 import numpy as np
@@ -165,7 +166,9 @@ MODEL_FUNCTIONS = [outcomes.ratio, outcomes.audit, outcomes.regime_results, outc
 # measurements), and the raw target tables, which enter through targets(sector) instead.
 FINGERPRINT_IGNORES = {"INTERVIEW_HOURS", "BENCHMARK_LOGIT_SCALE", "CALIBRATION_TARGETS", "CAREERPLUG",
                        "QUALIFIED_CALLBACK_RATE", "CALIBRATION_STANDARD_ERRORS",   # the last only judges a fit
-                       "RUNS_DIR", "RUNS_INDEX", "CALIBRATION_START_WORKERS"}   # how many processes, not what they fit
+                       "RUNS_DIR", "RUNS_INDEX", "CALIBRATION_START_WORKERS",   # how many processes, not what they fit
+                       "SENSITIVITY_SECTORS", "SENSITIVITY_START_FACTORS",     # the sensitivity refits only (Change #45)
+                       "SENSITIVITY_MAX_APPLICANTS_PER_DAY", "SENSITIVITY_AGREE_TOLERANCE"}
 
 
 def _unfitted_keys():
@@ -485,12 +488,39 @@ def _score(misses, goal):
     return sum(m["met"] for m in misses.values()), -err
 
 
+def save_progress(path, record):
+    """Write a fit's best-so-far record to path (Change #45): to a temporary file first, then renamed,
+    so a run stopped mid-write never leaves a broken file. No path, no file."""
+    if not path:
+        return
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path + ".tmp", "w") as f:
+        json.dump(record, f, indent=2, default=float)
+    os.replace(path + ".tmp", path)
+
+
+def progress_path(sector, label="calibration"):
+    """Where a fit's best-so-far record goes: config.CALIBRATION_PROGRESS_PATH/<label>/<sector>.json."""
+    return os.path.join(config.CALIBRATION_PROGRESS_PATH, label, sector.lower().replace(" ", "_") + ".json")
+
+
+def _progress(sector, stage, began, values, misses, starts=None, final=False):
+    return {"sector": sector, "final": final, "stage": stage, "seconds": round(time.time() - began, 1),
+            "met": sum(m["met"] for m in misses.values()), "of": len(misses),
+            "missed": [t for t, m in misses.items() if not m["met"]], "values": values,
+            **({"starts": [{"start": s["start"], "met": s["met"], "seconds": s.get("seconds"),
+                            **({"error": s["error"]} if "error" in s else {})} for s in starts]}
+               if starts is not None else {})}
+
+
 def _polish_start(sector, values, goal, pairing, start, unreachable):
-    """The joint polish from one start of the held values; returns its solution."""
+    """The joint polish from one start of the held values; returns its solution, with the seconds it took."""
+    began = time.time()
     joint, frozen = _polish(sector, {**values, **start}, goal, pairing)
     flags = {t: s["name"] in frozen or unreachable.get(t, False) for t, s in pairing.items()}
     misses = _misses(sector, joint, goal, pairing, flags)
-    return {"start": start, "values": joint, "misses": misses, "met": sum(m["met"] for m in misses.values())}
+    return {"start": start, "values": joint, "misses": misses, "met": sum(m["met"] for m in misses.values()),
+            "seconds": round(time.time() - began, 1)}
 
 
 def _polish_start_in_process(settings, *args):
@@ -501,18 +531,28 @@ def _polish_start_in_process(settings, *args):
     return _polish_start(*args)
 
 
-def _polish_from_starts(sector, values, goal, pairing, held, unreachable, verbose, saved=None):
+def _polish_from_starts(sector, values, goal, pairing, held, unreachable, verbose, saved=None,
+                        progress=None, began=None):
     """The joint polish once from each start of the held values (config.CALIBRATION_POLISH_STARTS),
     the others at the rounds' values (Change #37), and first from saved (a saved fit's held values,
     Change #38) when given. The starts run in parallel processes (config.CALIBRATION_START_WORKERS;
-    0 runs them here). Returns every solution, best first."""
+    0 runs them here). After each start, the best solution so far is written to progress (Change #45).
+    Returns every solution, best first."""
     grid = [dict(zip(held, combo)) for combo in
             itertools.product(*(config.CALIBRATION_POLISH_STARTS[n] for n in held))]
     if saved and saved not in grid:
         grid.insert(0, saved)
     args = [(sector, values, goal, pairing, start, unreachable) for start in grid]
-    report = lambda sol: verbose and print(f"[{sector}] joint polish from {sol['start']}: "
-                                           f"{sol['met']}/{len(pairing)} targets met", flush=True)
+    began = began or time.time()
+    rank = lambda s: (-1, 0) if "error" in s else _score(s["misses"], goal)
+
+    def report(sol):
+        if verbose:
+            print(f"[{sector}] joint polish from {sol['start']}: {sol['met']}/{len(pairing)} targets met", flush=True)
+        best = max(solutions, key=rank)
+        if "error" not in best:
+            save_progress(progress, _progress(sector, f"polish, {len(solutions)} of {len(grid)} starts done",
+                                              began, best["values"], best["misses"], solutions))
     failed = lambda a, error: {"start": a[4], "values": {**values, **a[4]}, "misses": {}, "met": 0,
                                "error": f"{type(error).__name__}: {error}"}
     solutions = []
@@ -535,7 +575,7 @@ def _polish_from_starts(sector, values, goal, pairing, held, unreachable, verbos
             report(solutions[-1])
     if all("error" in s for s in solutions):
         raise RuntimeError(f"[{sector}] every polish start failed: {solutions[0]['error']}")
-    return sorted(solutions, key=lambda s: (-1, 0) if "error" in s else _score(s["misses"], goal), reverse=True)
+    return sorted(solutions, key=rank, reverse=True)
 
 
 def _best_round(history):
@@ -545,13 +585,17 @@ def _best_round(history):
     return max(range(len(history)), key=lambda i: (-open_targets[i], i))
 
 
-def fit(sector, start=None, targets=None, names=None, max_rounds=None, verbose=True, with_checks=True):
+def fit(sector, start=None, targets=None, names=None, max_rounds=None, verbose=True, with_checks=True,
+        progress=None):
     """Fit the named values (all of them by default) for one sector. targets overrides
     published targets (e.g. synthetic ones in tests). Returns values, reached, targets,
     misses ({target: gap, met, unreachable}), rounds, best_round, polished, and checks (each
     check's number beside its published value; empty without with_checks). If the rounds run out
     before every target is met or unreachable, the best round's values are kept
-    (_best_round), not the last round's. names may include OPTIONAL_SPECS (Change #41)."""
+    (_best_round), not the last round's. names may include OPTIONAL_SPECS (Change #41). progress: a
+    file that holds the best fit so far after every round and polish start, marked final at the end,
+    and the result's "seconds" is the fit's wall-clock time (Change #45)."""
+    began = time.time()
     names = list(names or SPEC)
     max_rounds = max_rounds or config.CALIBRATION_MAX_ROUNDS
     values = {**current(sector, list(dict.fromkeys([*SPEC, *names]))), **(start or {})}
@@ -586,6 +630,7 @@ def fit(sector, start=None, targets=None, names=None, max_rounds=None, verbose=T
             print(f"[{sector}] round {round_number}: {len(fitted) - len(missed)}/{len(fitted)} targets met"
                   + (f"; missing {', '.join(missed)}" if missed else ""), flush=True)
         history.append({"values": dict(values), "misses": misses})
+        save_progress(progress, _progress(sector, f"round {round_number}", began, dict(values), misses))
         if all(m["met"] or m["unreachable"] for m in misses.values()):
             break
     best = _best_round(history)
@@ -593,7 +638,8 @@ def fit(sector, start=None, targets=None, names=None, max_rounds=None, verbose=T
     polished, solutions = False, []
     if held:
         saved = {n: values[n] for n in held} if from_saved else None
-        solutions = _polish_from_starts(sector, values, goal, pairing, held, unreachable, verbose, saved)
+        solutions = _polish_from_starts(sector, values, goal, pairing, held, unreachable, verbose, saved,
+                                        progress, began)
         values, misses, polished = solutions[0]["values"], solutions[0]["misses"], True
     elif config.CALIBRATION_POLISH_STEPS and any(not m["met"] for m in misses.values()):
         joint, frozen = _polish(sector, dict(values), goal, pairing)
@@ -604,9 +650,11 @@ def fit(sector, start=None, targets=None, names=None, max_rounds=None, verbose=T
         if verbose:
             print(f"[{sector}] joint polish: {sum(m['met'] for m in joint_misses.values())}/{len(fitted)} targets met"
                   + ("" if polished else "; kept the rounds' fit"), flush=True)
+    save_progress(progress, _progress(sector, "done", began, values, misses, solutions or None, final=True))
     return {"values": values, "reached": {t: m["reached"] for t, m in misses.items()},
             "targets": {t: goal[t] for t in pairing}, "misses": misses, "rounds": round_number,
             "best_round": 0 if from_saved else best + 1, "polished": polished, "starts": solutions,
+            "seconds": round(time.time() - began, 1),
             "checks": checks(sector, values, goal) if with_checks else {}}
 
 
@@ -614,7 +662,7 @@ def fit(sector, start=None, targets=None, names=None, max_rounds=None, verbose=T
 
 def fit_sector(name):
     """One sector's fit (a top-level function, so sectors can run in parallel processes)."""
-    return name, fit(name)
+    return name, fit(name, progress=progress_path(name))
 
 
 def format_run(record):
@@ -624,7 +672,8 @@ def format_run(record):
     for name, res in record["sectors"].items():
         best = res.get("best_round", res["rounds"])
         lines.append(f"{name}: {res['rounds']} round(s)" + (f"; kept round {best}, the best" if best != res["rounds"] else "")
-                     + ("; joint polish kept" if res.get("polished") else ""))
+                     + ("; joint polish kept" if res.get("polished") else "")
+                     + (f"; {res['seconds'] / 60:.1f} min" if "seconds" in res else ""))
         # "at bound": pinned at a bound with its target not met (a met value can sit on a bound)
         rows = [{"value": n, "fitted": v, "bounds": "{} to {}".format(*bounds(n)),
                  "at bound": v in bounds(n) and not res["misses"].get(SPEC[n]["target"], {"met": True})["met"]}
@@ -639,6 +688,7 @@ def format_run(record):
         if res.get("starts"):
             lines.append("Joint polish from each start (best first; Change #37):")
             rows = [{"start": ", ".join(f"{k} {v:g}" for k, v in s["start"].items()), "met": s["met"],
+                     "min": s["seconds"] / 60 if s.get("seconds") is not None else float("nan"),
                      **{n: v for n, v in s["values"].items() if n in s["start"] or n in ("bias_kappa", "resume_separation")},
                      "missed": s.get("error") or ", ".join(t for t, m in s["misses"].items() if not m["met"])}
                     for s in res["starts"]]

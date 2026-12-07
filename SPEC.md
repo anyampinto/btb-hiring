@@ -1315,25 +1315,61 @@ Both are gone. Action item (Anya decided; ask Spurti).
   Fitting τ_screen to the +63% fixed both in health care (κ = 1.09, record
   effect 63%).
 
-### Sensitivity tests **[Changes #24, #31, #39, #40, #41, #42, #43, #44]**
+### Sensitivity tests **[Changes #24, #31, #39, #40, #41, #42, #43, #44, #45]**
 
-`sensitivity.py` makes one change at a time, refits every sector (starting
-from the current fit), and records the delay costs (first year and long run,
+`sensitivity.py` makes one change at a time, refits health care and food
+services (starting from the current fit; Change #45), and records the delay costs (first year and long run,
 R1 and R2 vs. R0), hires with a true record, the change in group B hires, and
 which targets the refit met. There is one calibration world (Change #32).
 Since Change #42 there are six tests, seven refits per sector (τ_screen fixed
-at both ends is one test). Every refit's joint polish starts from the saved
-τ_screen, 0.5 and 1.0 (Change #42). Each case is saved to the run index as
+at both ends is one test). Each case is saved to the run index as
 `<setting>_<end>` (Change #35).
+
+**Health care and food services only (Change #45).** The refits run in the
+two sectors whose polish starts agree at the base fit (`SENSITIVITY_SECTORS`):
+all four of health care's starts reach the same 9-of-9 fit, and two of food
+services' reach the same 8-of-9 fit. Retail's best fit (8 of 9) is not
+reproduced by a second start (two others meet 7 of 9 at λ 5.3 against 8.1),
+so a change in a retail refit could not be told apart from landing on another
+near-fit. Retail's base results are reported as a range across its near-fits
+(Section 4) but not stress-tested. Each sector is fitted on its own, so
+leaving retail out changes nothing in the other two.
+
+**Refit settings (Change #45).** Every refit's joint polish starts from the
+saved τ_screen and from it times 0.7 and 1.4 (`SENSITIVITY_START_FACTORS`):
+τ_screen is searched on a log scale, so the starts sit evenly around each
+sector's own fit (Change #42 used 0.5 and 1.0 in every sector). λ is capped
+at 20 in a refit (`SENSITIVITY_MAX_APPLICANTS_PER_DAY`; 40 in the
+calibration): the best fits are 1.3–8.1, and far starts stall at the cap,
+where solves are slowest. Each row reports how many polish starts agree with
+the best one (as many targets met, every value within 1% of its search range,
+`SENSITIVITY_AGREE_TOLERANCE`); a food services case whose starts do not
+agree is flagged rather than trusted.
+
+**Progress and timing (Change #45).** Every fit, in the calibration and in
+the refits, keeps its best values so far in a file under `results/progress/`
+(`calibration/<sector>.json`, `sensitivity/<case>/<sector>.json`), rewritten
+after every round and polish start and marked `"final": true` at the end
+(written to a temporary file, then renamed, so a stopped run never leaves a
+broken file). `python3 sensitivity.py` also rewrites
+`results/sensitivity_partial.json` with the rows so far after every task.
+The calibration's results record each fit's seconds and each polish start's;
+each sensitivity row records the task's seconds, the fit's, each start's,
+and the machine (platform, cores, polish start processes), since the same fit
+takes very different times on a laptop, Sherlock or Modal. On Modal the
+progress files live in the container and are lost with it; the finished rows
+are kept (Change #44).
 
 **Second tries (Change #43).** A refit that goes straight to the polish from
 the base fit can get stuck when the case moves the fit far. So a refit that
 meets fewer targets than the base fit did (counting the case's own extra or
 dropped targets) is run again: the rounds first, starting from the current
-fit, then the polish from the current fit's τ_screen, 0.5 and 1.0. Of the two
-tries, the one meeting more targets is kept (the first on a tie), and both
-counts are reported. The fixed-τ_screen cases run the rounds already, so they
-get no second try.
+fit, then the polish from the current fit's τ_screen and the starts around it
+(Change #45). Of the two tries, the one meeting more targets is kept (the first
+on a tie), and both counts are reported. The fixed-τ_screen cases run the
+rounds already, so they get no second try. Second tries run only through
+`modal_sensitivity.py --retry`; `python3 sensitivity.py` runs one try per
+refit.
 
 **Running on Modal (Change #44).** `modal_sensitivity.py` runs every task in
 its own Modal container: 3 cores (one per polish start), 4 GiB, the same
@@ -1589,6 +1625,7 @@ are marked **[Change #n]** above. Log future changes here.
 | 42 | Sensitivity tests cut to six; the refits' polish starts | 24 cases (Changes #24, #31, #39, #40); every refit's polish started from 0.5, 1.0, 2.0 and the saved τ_screen | Six tests, seven refits per sector: α_apply to Weiss, τ_screen fixed at 0.67 and 1.11, t_int = 7, φ = 0.05, h = 0.5, RR_g at NJ's low end (felony 4.0 replaces 1.2, misdemeanors 2.0). The refits' polish starts from the saved τ_screen, 0.5 and 1.0; the calibration itself keeps 2.0 | Spurti's six-test list, 2026-12-06: the least-supported values and the modeling choices the results may depend on, and few enough to run. Anya agreed to NJ values for RR_g (1.2 is national, NLSY97). At the base fit the 2.0 start never won (retail 5/9 targets with λ at its cap of 40, food 6/9, health a tie) and was the slowest: a retail solve takes about 2.3 s at λ = 8.1 and 8.7 s at λ = 40. Action item (Spurti decided; ask Anya) |
 | 43 | Second tries for refits short of the base fit | One try per refit; since Change #42 a refit with every value in its start goes straight to the polish from the base fit | A refit meeting fewer targets than the base fit (counting the case's own extra or dropped targets) is run again with the rounds first, from the current fit, then the polish from the current fit's τ_screen, 0.5 and 1.0 (`sensitivity.rounds_first_settings`); the try meeting more targets is kept, the first on a tie, and both counts are reported. Fixed-τ_screen cases already run the rounds, so they get none | Going straight to the polish gets stuck when a case moves the fit far: t_int = 7 left food at 2 of 9 targets and health at 3, while the fixed-τ_screen cases at 0.67, which run the rounds, met every target. Spurti decided 2026-12-06. Action item (Spurti decided; ask Anya) |
 | 44 | Sensitivity tests on Modal | One process pool on the laptop (`python3 sensitivity.py`) | `modal_sensitivity.py`: every task in its own Modal container (3 cores, 4 GiB, numpy and pandas 2.3.1, one math thread per process, a 4-hour limit per task); detached runs store each row in a Modal Dict; `--resume`, `--retry` and `--collect`; `python3 sensitivity.py --rows` saves the rows as `main()` does. A task over the limit returns no row and is reported as not finished; a preempted container restarts its task | 21 refits of 20 minutes to over 4 hours each. On the laptop the disk filled mid-run (macOS swap) and the tasks in flight were lost. The containers check the saved fit's fingerprint themselves, and their base rows matched the laptop's to four decimals |
+| 45 | Sensitivity sectors, refit starts, progress and timing | Refits in all three sectors; polish starts at the saved τ_screen, 0.5 and 1.0 (Change #42); λ capped at 40; no record of a fit until it ends, and no times | Refits in health care and food services only (`SENSITIVITY_SECTORS`); polish starts at the saved τ_screen times 0.7, 1 and 1.4; λ capped at 20 in refits; each row reports how many starts agree; every fit keeps its best so far in `results/progress/`, and the sensitivity rows so far go to `results/sensitivity_partial.json`; each fit and polish start records its seconds, each row the machine. The Modal image no longer uploads the API key files | Retail's best fit is not reproduced by a second start, so its refits could not be told apart from landing on another near-fit. Starts relative to each sector's own fit replace one set for all, and the cap keeps far starts out of the slowest solves. Long runs on shared machines need the best so far on disk and their times. Action item (Anya decided; ask Spurti) |
 
 ---
 
