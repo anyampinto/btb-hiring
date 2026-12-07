@@ -67,6 +67,19 @@ SPECS = [
 SPEC = {s["name"]: s for s in SPECS}
 ATTRIBUTES = sorted({s["attribute"] for s in SPECS})
 
+# Optional pairings (Change #41), fitted only when a caller names them: the sensitivity case that
+# matches Weiss's applicant pool fits alpha_apply at each level to Weiss's R2 offer share of that
+# level, the pairing used before Change #30. They are not in SPEC, so the default fit, the saved
+# results and inputs_fingerprint() never see them. Their bounds live here, not in config's
+# CALIBRATION_BOUNDS: config is part of the fingerprint, and adding to it would make every saved
+# fit stale.
+OPTIONAL_SPECS = [
+    *[_spec(f"apply_rate_{level}", "APPLY_RATE", f"offer_share_{level}", "R2", +1, key=level, log=True,
+            bound="apply_rate") for level in LEVELS],
+]
+OPTIONAL_BOUNDS = {"apply_rate": (1e-4, 1.0)}
+ALL_SPEC = {**SPEC, **{s["name"]: s for s in OPTIONAL_SPECS}}
+
 
 def _check(target, measure, regime, change=None, full=False):
     return {"target": target, "measure": measure, "regime": regime, "change": change, "full": full}
@@ -110,19 +123,22 @@ def _set(spec, sector, value):
         getattr(config, spec["attribute"])[key] = value
 
 
-def current(sector):
-    """Every calibrated value for one sector, as config holds it now."""
-    return {s["name"]: _get(s, sector) for s in SPECS}
+def current(sector, names=None):
+    """Every calibrated value for one sector (or the named ones, optional pairings included), as
+    config holds it now."""
+    return {n: _get(ALL_SPEC[n], sector) for n in (names or SPEC)}
 
 
 @contextlib.contextmanager
 def use(sector, values):
-    """Set the given values in config for one sector, and restore config afterwards."""
-    originals = {attribute: getattr(config, attribute) for attribute in ATTRIBUTES}
+    """Set the given values in config for one sector, and restore config afterwards (an optional
+    pairing's attribute too, when values name one)."""
+    attributes = sorted(set(ATTRIBUTES) | {ALL_SPEC[n]["attribute"] for n in values})
+    originals = {attribute: getattr(config, attribute) for attribute in attributes}
     saved = {attribute: copy.deepcopy(value) for attribute, value in originals.items()}
     try:
         for name, value in values.items():
-            _set(SPEC[name], sector, value)
+            _set(ALL_SPEC[name], sector, value)
         yield
     finally:
         for attribute, value in saved.items():
@@ -136,7 +152,8 @@ def use(sector, values):
 
 def bounds(name):
     """A value's bounds; "d" stands for the score separation."""
-    low, high = config.CALIBRATION_BOUNDS[SPEC[name]["bound"]]
+    bound = ALL_SPEC[name]["bound"]
+    low, high = OPTIONAL_BOUNDS[bound] if bound in OPTIONAL_BOUNDS else config.CALIBRATION_BOUNDS[bound]
     return low, simulate.score_separation() if high == "d" else high
 
 
@@ -329,14 +346,14 @@ def _bracket(name, value, first_round):
     low, high = bounds(name)
     if first_round:
         return low, high
-    if SPEC[name]["log"]:
+    if ALL_SPEC[name]["log"]:
         return max(low, value / 1.5), min(high, value * 1.5)
     width = 0.1 * (high - low)
     return max(low, value - width), min(high, value + width)
 
 
 def _fit_one(sector, name, values, goal, first_round):
-    spec_ = SPEC[name]
+    spec_ = ALL_SPEC[name]
     f = lambda v: reached(sector, {**values, name: v}, spec_)
     target = goal[spec_["target"]]
     tol = tolerance(spec_["target"], target)
@@ -393,7 +410,7 @@ def _misses(sector, values, goal, pairing, unreachable):
 def _scale(name):
     """A value's position on its search scale (log or linear over its bounds), and back."""
     low, high = bounds(name)
-    if SPEC[name]["log"]:
+    if ALL_SPEC[name]["log"]:
         return math.log, math.exp, math.log(low), math.log(high)
     return (lambda v: (v - low) / (high - low)), (lambda z: low + z * (high - low)), 0.0, 1.0
 
@@ -534,15 +551,15 @@ def fit(sector, start=None, targets=None, names=None, max_rounds=None, verbose=T
     misses ({target: gap, met, unreachable}), rounds, best_round, polished, and checks (each
     check's number beside its published value; empty without with_checks). If the rounds run out
     before every target is met or unreachable, the best round's values are kept
-    (_best_round), not the last round's."""
+    (_best_round), not the last round's. names may include OPTIONAL_SPECS (Change #41)."""
     names = list(names or SPEC)
     max_rounds = max_rounds or config.CALIBRATION_MAX_ROUNDS
-    values = {**current(sector), **(start or {})}
+    values = {**current(sector, list(dict.fromkeys([*SPEC, *names]))), **(start or {})}
     goal = {**_sector_targets(sector), **(targets or {})}
-    pairing = {SPEC[n]["target"]: SPEC[n] for n in names}
+    pairing = {ALL_SPEC[n]["target"]: ALL_SPEC[n] for n in names}
     held = [n for n in names if n in config.CALIBRATION_POLISH_STARTS]      # fitted only in the polish
     in_rounds = [n for n in names if n not in held]
-    round_pairing = {SPEC[n]["target"]: SPEC[n] for n in in_rounds}
+    round_pairing = {ALL_SPEC[n]["target"]: ALL_SPEC[n] for n in in_rounds}
     fitted = list(round_pairing)
     unreachable = {}
     misses = {}
@@ -558,11 +575,11 @@ def fit(sector, start=None, targets=None, names=None, max_rounds=None, verbose=T
         first = round_number == 1
         if all(n in in_rounds for n in FUNNEL):
             for n, (v, flag) in _fit_funnel(sector, values, goal, first).items():
-                values[n], unreachable[SPEC[n]["target"]] = v, flag
+                values[n], unreachable[ALL_SPEC[n]["target"]] = v, flag
         for n in in_rounds:
             if n in FUNNEL and all(m in in_rounds for m in FUNNEL):
                 continue
-            values[n], unreachable[SPEC[n]["target"]] = _fit_one(sector, n, values, goal, first)
+            values[n], unreachable[ALL_SPEC[n]["target"]] = _fit_one(sector, n, values, goal, first)
         misses = _misses(sector, values, goal, round_pairing, unreachable)
         if verbose:
             missed = [t for t, m in misses.items() if not m["met"]]

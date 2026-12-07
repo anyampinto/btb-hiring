@@ -170,8 +170,8 @@ adds nothing to its decision (it still costs c_chk and t_chk days), so a
 false alarm does not change its mind about a clean applicant there. Under
 R2 the check is the only record information, so false alarms (φ) and missed
 records (1 − δ) now matter: a clean applicant flagged by mistake can lose the
-offer, and wrongful screen-outs under R2 are no longer near zero. h = 0.8 and
-0.5 are sensitivity tests (Change #31).
+offer, and wrongful screen-outs under R2 are no longer near zero. h = 0.5 is a
+sensitivity test (Changes #31, #42).
 
 ### Observations and transitions
 
@@ -555,7 +555,7 @@ compared without scrolling the terminal.
 `calibration.py`, and `sensitivity.py` also saves its files (JSON and a
 readable summary) to `results/runs/<YYYYmmdd-HHMMSS>_<type>_<label>/` and adds
 a row to `results/runs/index.csv`: run id, time, type, label ("baseline", or
-a sensitivity case like `check_cost_low`), git commit (with "-dirty" when
+a sensitivity case like `admit_rate_0.5`), git commit (with "-dirty" when
 tracked code has uncommitted changes), a short hash of `config.py`, and a
 status ("current" for the newest run of each type and label made with
 today's config, else "superseded"). Nothing is overwritten, so any earlier
@@ -795,8 +795,8 @@ days. Hiring costs weigh about twice as much in the two lower-surplus sectors.
 | NJ adults with a felony | — | 7–8% (438,000–533,000 in 2010); code uses 7.5% | 6–9% | Shannon et al. 2017, Online Resource 1, Table S9 | Strong |
 | NJ adults whose most serious conviction is a misdemeanor | — | About 15% (1.94 × 7.5% = 14.55%); code uses 15% | 8–23% | NJ municipal courts, July 2023–June 2024: 340,972 disorderly persons and petty disorderly persons charges vs. 175,677 indictable charges, a ratio of 1.94. Treats the charge ratio as a ratio of people. The ±50% range (8–23%) covers turning charges into people, the one-year window, and misdemeanor records clearing sooner | Derived |
 | Split within misdemeanors (minor / serious) | — | 31% / 69% | ±50% | Weiss et al. Table 1 ratio, 1.9% : 4.2%. NJ court data combine both in one column | Proxy |
-| Relative chance a record holder applies, by level | α_apply,r | **1.0 at every level (fixed)** **[Change #30]** | lower values as a later sensitivity | Applicants match NJ's population. Weiss's offer-stage shares are checks: his health-system workforce is far better educated, so far less likely to have a record, than entry-level applicants | Assumption |
-| Record rate in group B ÷ group A | RR_g | **6.0 for felonies, 3.0 for misdemeanors** **[Change #12]** | felonies 1.2–6; misdemeanors 2.0–4.0 | Felonies: Shannon et al. 2017, Table S9, NJ Black adults 23–29% vs. 7–8% overall, the same table as the 7.5% felony share. Low end 1.2: NLSY97 convictions by age 22, 18.5% Black vs. 15.7% white men (cited by Agan and Starr 2018). Misdemeanors: Shannon et al.'s 33% of Black adult men vs. about 13% of all men with a felony, since no source measures misdemeanors as a share of people. These gaps reflect differences in punishment, not behavior | Proxy |
+| Relative chance a record holder applies, by level | α_apply,r | **1.0 at every level (fixed)** **[Change #30]** | fitted to Weiss's offer shares as a sensitivity case **[Change #41]** | Applicants match NJ's population. Weiss's offer-stage shares are checks: his health-system workforce is far better educated, so far less likely to have a record, than entry-level applicants | Assumption |
+| Record rate in group B ÷ group A | RR_g | **6.0 for felonies, 3.0 for misdemeanors** **[Change #12]** | felonies 1.2–6; misdemeanors 2.0–4.0; tested at NJ's low end, felony 4.0 and misdemeanors 2.0 **[Change #42]** | Felonies: Shannon et al. 2017, Table S9, NJ Black adults 23–29% vs. 7–8% overall, the same table as the 7.5% felony share. Low end 1.2: NLSY97 convictions by age 22, 18.5% Black vs. 15.7% white men (cited by Agan and Starr 2018). Misdemeanors: Shannon et al.'s 33% of Black adult men vs. about 13% of all men with a felony, since no source measures misdemeanors as a share of people. These gaps reflect differences in punishment, not behavior | Proxy |
 | Share of good workers | P(q = good) | 0.5 | 0.3–0.7 | Centered so the interview has real sorting to do | Assumption |
 | Quality independent of record and group | — | Yes | test a 0.1 correlation | Supported for screened felons by Lundquist et al. 2018 (felony waivers promoted faster) | Assumption |
 
@@ -817,8 +817,10 @@ Any record: group A 16.5%, group B 63.3%. Each level is then weighted by
 supports 3.0 for misdemeanors, within the 2.0–4.0 range. For felonies the
 spec uses NJ's own counts (about 6; see "Checks before calibrating"). The
 gap is likely much smaller among young applicants with a high school diploma
-(Agan and Starr's footnote 43 and the NLSY97 figures above), so the low end,
-1.2, is a real sensitivity case, not a formality.
+(Agan and Starr's footnote 43 and the NLSY97 figures above). The sensitivity
+test uses New Jersey's own low end instead, felony 4.0 and misdemeanors 2.0
+(Change #42): 1.2 comes from national NLSY97 convictions by age 22, not NJ.
+Shannon et al.'s 23% for Black NJ adults against 8% overall gives about 4.
 
 NJ law uses different names. Disorderly persons offenses (up to 6 months in
 jail) and petty disorderly persons offenses (up to 30 days) are
@@ -863,9 +865,9 @@ year rather than everyone ever convicted.
 
 | Parameter | Symbol | Value | Range | Source | Status |
 |---|---|---|---|---|---|
-| Chance a record holder admits it when asked | h | **1.0: everyone answers truthfully** **[Change #20]** | 0.8 and 0.5 as sensitivity tests **[Change #31]** | Modeling lying adds little and complicates every belief (Spurti decided). 1.0 matches audit studies, including Agan and Starr's, and isolates the law's effect. No study measures how often applicants lie on the box, so h is tested, not fitted | Assumption |
+| Chance a record holder admits it when asked | h | **1.0: everyone answers truthfully** **[Change #20]** | 0.5 as a sensitivity test **[Changes #31, #42]** | Modeling lying adds little and complicates every belief (Spurti decided). 1.0 matches audit studies, including Agan and Starr's, and isolates the law's effect. No study measures how often applicants lie on the box, so h is tested, not fitted | Assumption |
 | Chance the check finds a real conviction | δ | 0.64 | Beta(60, 34) | Lageson and Stewart 2024: 59 of 92, NJ | Strong |
-| Chance the check flags someone with no record | φ | 0.03 | 0.01–0.05 **[Change #14]** **[Change #40]** | No study tested clean applicants; low end = strong identifiers, high end = name-only matching. Capped at 0.05 because Weiss et al. found 6.7% of offer recipients flagged in total: at φ above about 0.067, false alarms alone would exceed that (see Section 4). Lageson and Stewart 2024 (the source of δ) show that check errors are common among people with records: 60% of their NJ participants had a charge on a private report that was missing from the state record, and 32% had such a conviction, rising with the size of a person's own record. Everyone in that study had a record, so it cannot measure φ: a clean applicant can only be flagged by a mismatch with someone else, while "orphan" charges also include real out-of-state, municipal and sealed records. Extrapolating their rate to zero charges (0.13–0.21) leaves the data and contradicts Weiss's 6.7%. Tested at 0.01, 0.05, and 0.10 (a stress case for cheap name-only checks) | Gap |
+| Chance the check flags someone with no record | φ | 0.03 | 0.01–0.05 **[Change #14]** **[Change #40]** | No study tested clean applicants; low end = strong identifiers, high end = name-only matching. Capped at 0.05 because Weiss et al. found 6.7% of offer recipients flagged in total: at φ above about 0.067, false alarms alone would exceed that (see Section 4). Lageson and Stewart 2024 (the source of δ) show that check errors are common among people with records: 60% of their NJ participants had a charge on a private report that was missing from the state record, and 32% had such a conviction, rising with the size of a person's own record. Everyone in that study had a record, so it cannot measure φ: a clean applicant can only be flagged by a mismatch with someone else, while "orphan" charges also include real out-of-state, municipal and sealed records. Extrapolating their rate to zero charges (0.13–0.21) leaves the data and contradicts Weiss's 6.7%. Tested at 0.05, the most Weiss's 6.7% allows (Change #42) | Gap |
 | Days for the check | t_chk | 4 | 3–5 | Vendor data: full reports take 3–5 business days | Proxy |
 
 ### Resume and interview
@@ -883,7 +885,7 @@ $$d = \frac{2\rho}{\sqrt{1 - \rho^2}}$$
 
 | Parameter | Symbol | Value | Range | Source | Status |
 |---|---|---|---|---|---|
-| Days from application to interview | t_int | **3 (fixed)** **[Change #32]** **[Change #39]** | 3–14 | t_int, t_off, and λ all move time to fill, which cannot tell them apart; λ now takes it (each sector's JOLTS vacant days per hire), and t_int is fixed. 3 is the fast end: home-care benchmarks put the interview within about 2–4 days of applying (Augusta, Q1 2026, via Home Health Care News), while CareerPlug's restaurant data put first contact at 3.5–6.5 days (2023–2024 data), so the interview itself is likely 5–7 days in food services and retail. No source found supports 14. Tested at 7 and 14 (Sensitivity tests). SHRM's 39-day first fill is a check | Assumption |
+| Days from application to interview | t_int | **3 (fixed)** **[Change #32]** **[Change #39]** | 3–14 | t_int, t_off, and λ all move time to fill, which cannot tell them apart; λ now takes it (each sector's JOLTS vacant days per hire), and t_int is fixed. 3 is the fast end: home-care benchmarks put the interview within about 2–4 days of applying (Augusta, Q1 2026, via Home Health Care News), while CareerPlug's restaurant data put first contact at 3.5–6.5 days (2023–2024 data), so the interview itself is likely 5–7 days in food services and retail. No source found supports 14. Tested at 7 (Sensitivity tests, Change #42). SHRM's 39-day first fill is a check | Assumption |
 | Days from interview to offer | t_off | 3 (fixed) **[Change #19]** | 1–7 | t_int and t_off both only add waiting time, so the time-to-fill targets cannot tell them apart; t_off stays at 3 and t_int is fitted | Assumption |
 | Qualified applications per day while the job is open | λ | Tuned by sector; **0.5 until calibrated** (about the old one applicant every 2 days) **[Change #17]** | 0.2–40 | Matches each sector's JOLTS time to fill (vacant days per hire: 30, 33, 59 days) **[Change #32]**. Qualified applicants per hire (retail 17.4, restaurant and food service 27.2, health care 26.2; Change #22) is now a check | Calibrated |
 | Chance an offered applicant starts | a | **0.56 until calibrated** **[Change #5]** | 0.5–0.9 | Calibrated to UTMB's 54.2% start-work rate for offer recipients without a record (Weiss et al. 2025). Starting work requires accepting, so a ≥ 0.542; 0.56 sits just above. With daily withdrawal removed, a covers all drop-off after the offer. Ashby Q1 2026's 82% (tech-heavy vendor data) is the high-end sensitivity | Calibrated |
@@ -1274,7 +1276,8 @@ screen them out; it assumes employers act on every box answer, and it leaves
 out record holders who do not apply while the box is there. Weiss's null
 result could mean real employers acted on the box much less than the model
 assumes. So the comparison is a rough check, not a test. Box attention, fixed
-at a few values and refit, is a later sensitivity that would test the
+at a few values and refit, is a later sensitivity (not among the six tests,
+Change #42) that would test the
 "acts on every answer" assumption (it cannot be fitted alongside τ_screen,
 since both would take the +63%).
 
@@ -1312,29 +1315,52 @@ Both are gone. Action item (Anya decided; ask Spurti).
   Fitting τ_screen to the +63% fixed both in health care (κ = 1.09, record
   effect 63%).
 
-### Sensitivity tests **[Changes #24, #31, #39, #40]**
+### Sensitivity tests **[Changes #24, #31, #39, #40, #41, #42, #43, #44]**
 
-`sensitivity.py` changes one Section 3 value at a time to each end of its
-range (or, for h, to a tested value), refits every sector (starting from the
-current fit), and records the delay costs (first year and long run, R1 and
-R2 vs. R0), hires with a true record, the change in group B hires, and which
-targets the refit met. There is one calibration world (Change #32). Each case
-is saved to the run index as `<setting>_<end>` (Change #35).
+`sensitivity.py` makes one change at a time, refits every sector (starting
+from the current fit), and records the delay costs (first year and long run,
+R1 and R2 vs. R0), hires with a true record, the change in group B hires, and
+which targets the refit met. There is one calibration world (Change #32).
+Since Change #42 there are six tests, seven refits per sector (τ_screen fixed
+at both ends is one test). Every refit's joint polish starts from the saved
+τ_screen, 0.5 and 1.0 (Change #42). Each case is saved to the run index as
+`<setting>_<end>` (Change #35).
 
-| Value | Low | High | Note |
-|---|---|---|---|
-| Last ramp day K | 42 | 340, ρ rising in a straight line from ρ₂ (day 15) to 1 (day K + 1) | Section 3 |
-| First-weeks output ρ₁ | 0.53 | 0.80 | |
-| Monthly quit rate | 2.0% in every sector | 4.2% in every sector | The range spans the three sectors' JOLTS rates (health 2.0%, retail 2.6%, food 4.2%), so both ends set every sector |
-| Days from interview to offer t_off | 1 | 7 | |
-| Check price c_chk | $30 | $95 | |
-| Group B ÷ group A record rate RR_g | felony 1.2, misdemeanors 2.0 | felony 6.0, misdemeanors 4.0 | Felony 6.0 is today's value |
-| Spread of managers' dislike σ **[Change #26]** | 0.1 | 0.4 | No study; 0.2 is today's value |
-| Bad-worker firing multiplier m_bad, health care only **[Change #9]** | 1.0 | — | No source; 1.5, the top of the range, is today's value. The other sectors are at 1.0 already, so only health care is refit |
-| Truthful answers h **[Change #31]** | 0.5 | 0.8 | No data anchors it; 1.0 (everyone truthful) is the base. Below 1, a "no" no longer settles the record, so the check matters again under R0 and R1 |
-| Days from application to interview t_int **[Change #39]** | 7 | 14 | 3, the fast end, is the base. 7 is about what CareerPlug's restaurant data suggest for food services and retail; 14 is the top of the range. A longer wait makes each interview use more of the opening's days, so employers can afford fewer and should be less picky; λ refits to keep time to fill |
-| False-alarm rate φ **[Change #40]** | 0.01 | 0.05, and 0.10 as a stress case | 0.03 is the base; 0.01–0.05 is the range Weiss's 6.7% flagged allows. 0.10 stands for cheap name-only checks, the low end of what extrapolating Lageson and Stewart's error rates to people without a record suggests (0.13–0.21); it breaks Weiss's 6.7% (false alarms alone flag about 9%), so it is labeled a stress case. φ matters most under R2, where the check is the only record information, and in the h < 1 cases: a higher φ means more wrongful screen-outs |
-| τ_screen fixed, not fitted **[Change #39]** | 0.67 | 1.11 | The lowest (health care) and highest (retail) sector fits, so the pair brackets all three. τ_screen is held at the case's value in every sector and the other eight values are refit with the plain rounds (no polish starts); the +63% record effect becomes a check, reported as "record effect R0". Tests whether the results depend on fitting τ_screen |
+**Second tries (Change #43).** A refit that goes straight to the polish from
+the base fit can get stuck when the case moves the fit far. So a refit that
+meets fewer targets than the base fit did (counting the case's own extra or
+dropped targets) is run again: the rounds first, starting from the current
+fit, then the polish from the current fit's τ_screen, 0.5 and 1.0. Of the two
+tries, the one meeting more targets is kept (the first on a tie), and both
+counts are reported. The fixed-τ_screen cases run the rounds already, so they
+get no second try.
+
+**Running on Modal (Change #44).** `modal_sensitivity.py` runs every task in
+its own Modal container: 3 cores (one per polish start), 4 GiB, the same
+numpy and pandas (2.3.1) as the laptop, one math thread per process, and a
+4-hour limit per task. Each container checks the saved fit's fingerprint
+itself. Run detached (`modal run --detach`), each container also stores its
+row in a Modal Dict, so a stopped laptop loses nothing:
+
+    modal run --detach modal_sensitivity.py            # every task
+    modal run --detach modal_sensitivity.py --resume   # tasks with no row, or an error row
+    modal run --detach modal_sensitivity.py --retry    # the second tries (Change #43)
+    modal run modal_sensitivity.py --collect           # every row; the better of two tries
+    python3 sensitivity.py --rows results/sensitivity_modal_rows.json   # save as main() does
+
+A task that hits the 4-hour limit returns no row and is reported as not
+finished. A container Modal takes back (preemption) restarts its task from
+the start. `python3 sensitivity.py` still runs everything on the laptop, in a
+process pool.
+
+| Test | Value tested | Note |
+|---|---|---|
+| α_apply matched to Weiss **[Change #41]** | α_apply,r fitted at each level to Weiss's R2 offer shares (1.9% minor misd., 4.2% serious misd., 0.6% felony) | The base sets α_apply = 1, so applicants match NJ's population, and the record checks miss. This case fits α_apply,r to Weiss's offer shares (the pairing used before Change #30): first α_apply alone with the rest at the current fit, then everything together from there. It asks whether the results hold if applicants look like Weiss's health-system pool. The fit is in `calibration.py`'s optional pairings, outside SPEC, so the default fit and the saved fit's fingerprint are unchanged |
+| τ_screen fixed, not fitted **[Change #39]** | 0.67 and 1.11 | The lowest (health care) and highest (retail) sector fits, so the pair brackets all three. τ_screen is held at the case's value in every sector and the other eight values are refit with the plain rounds (no polish starts); the +63% record effect becomes a check, reported as "record effect R0". Tests whether the results depend on fitting τ_screen |
+| Days from application to interview t_int **[Change #39]** | 7 | 3, the fast end, is the base. 7 is about what CareerPlug's restaurant data suggest for food services and retail. A longer wait makes each interview use more of the opening's days, so employers can afford fewer and should be less picky; λ refits to keep time to fill |
+| False-alarm rate φ **[Change #40]** | 0.05 | 0.03 is the base; 0.05 is the most Weiss's 6.7% flagged allows. φ matters most under R2, where the check is the only record information, and in the h < 1 case: a higher φ means more wrongful screen-outs |
+| Truthful answers h **[Change #31]** | 0.5 | No data anchors it; 1.0 (everyone truthful) is the base. Below 1, a "no" no longer settles the record, so the check matters again under R0 and R1 |
+| Group B ÷ group A record rate RR_g **[Change #12]** | felony 4.0, misdemeanors 2.0 | The low end of what New Jersey's numbers allow. Shannon et al.'s 23% for Black NJ adults vs. 8% overall gives a felony ratio of about 4 (29% vs. 7% gives about 7.7; 6.0 is the base). Misdemeanors 2.0 is the low end of their range (3.0 is the base) |
 
 Every case also reports the R0 record effect, so a case that moves the
 screen's strictness shows it. Results: `results/sensitivity.json` and a
@@ -1458,7 +1484,7 @@ What the model leaves out or assumes without data, and where each is tested.
   evidence suggests about 2–4 days in home care and 5–7 in food services and
   retail (Section 3). t_int sets how many interviews an opening can afford, so
   it changes the λ the fit needs and how picky employers can be. Tested at 7
-  and 14.
+  (Change #42).
 - **One employer, one opening at a time.** Applicants an employer rejects do
   not go elsewhere in the model, and other employers' policies do not change
   who applies. The law is applied to this employer alone.
@@ -1466,12 +1492,15 @@ What the model leaves out or assumes without data, and where each is tested.
 **Applicants**
 - **α_apply is fixed across regimes (Change #30).** The box may keep some
   record holders from applying, which the model leaves out; Weiss's survival
-  result after the offer supports one π_r, not one α_apply. Not yet tested.
+  result after the offer supports one π_r, not one α_apply. Its level is
+  tested by matching Weiss's offer shares (Change #41); a change across
+  regimes is not tested.
 - **Everyone answers ASK truthfully, h = 1 (Change #31).** No data anchors
-  it. Tested at h = 0.8 and 0.5.
+  it. Tested at h = 0.5 (Change #42).
 - **The check's errors on clean applicants are unmeasured (Change #40).**
   φ = 0.03 is bounded by Weiss's 6.7% flagged but not measured; Lageson and
-  Stewart studied only people with records. Tested at 0.01, 0.05 and 0.10.
+  Stewart studied only people with records. Tested at 0.05, the most Weiss's
+  6.7% allows (Change #42).
 - **The check never makes a record look worse than it is.** A real record
   is found with chance δ and reported at its true level. Lageson and Stewart
   found private reports carrying charges missing from the state record, so a
@@ -1546,7 +1575,7 @@ are marked **[Change #n]** above. Log future changes here.
 | 28 | Box attention ω (`BOX_ATTENTION`) | — (Change #24 added it) | Removed | No study measured it, and it made the R0 race gap unreachable. The record effect goes back to τ_screen (Change #36). Action item (Anya decided; ask Spurti) |
 | 29 | ASK at the offered stage (`ASK_ALLOWED`) | Allowed in every regime | Never allowed. R2 never asks and learns records only from the check | The check runs at the offer anyway, and R2 is meant to be "no question before the offer, the check only". R0 and R1 are unchanged (they always ask earlier). Under R2, false alarms and missed records now matter. Action item (Anya decided; ask Spurti) |
 | 30 | α_apply (`APPLY_RATE`) and Weiss's offer shares | Calibrated to Weiss's offer-stage shares (Change #3: 1.0 until then) | Fixed at 1.0: applicants match NJ's population; Weiss's shares and 5.4% become checks | Weiss's health-system workforce is far better educated, so far less likely to have records, than entry-level applicants. Lower values can be tested later as a sensitivity. Action item (Anya decided; ask Spurti) |
-| 31 | Truthful answers h as a sensitivity | 0.5–1.0 as an optional sensitivity (Change #20) | h = 1 stays the base; h = 0.8 and 0.5 are sensitivity cases | No data anchors how often applicants lie, so h is tested rather than fitted. h = 1 isolates the law's effect; below 1 the check's false positives and negatives matter in every regime. Action item (Anya decided; ask Spurti) |
+| 31 | Truthful answers h as a sensitivity | 0.5–1.0 as an optional sensitivity (Change #20) | h = 1 stays the base; h = 0.8 and 0.5 are sensitivity cases | No data anchors how often applicants lie, so h is tested rather than fitted. h = 1 isolates the law's effect; below 1 the check's false positives and negatives matter in every regime. Action item (Anya decided; ask Spurti) Partly superseded by Change #42: only h = 0.5 is run. |
 | 32 | Targets and checks; one calibration world; t_int | Two worlds (Change #24); λ to applicants per hire; t_int fitted to time to fill; Doleac and Hansen and Weiss fitted in `hiring_max` | One world. Fitted: π_r to Weiss's ratios, β_B to the 7% R0 gap, κ to the 43% R1 gap, a to 54.2%, d_x to 14.7%, λ to JOLTS time to fill, τ_screen to +63% (Change #36). Fixed: t_int = t_off = 3, τ, φ, σ. Checks: Doleac and Hansen (−7%, Northeast −10%), Weiss's offer change, offer shares, 5.4%, applicants per hire, SHRM's 39 days, the 87% belief | Doleac and Hansen's and Weiss's changes are the law's measured effects, the question itself, so fitting them builds in the answer. t_int, t_off, and λ all only move time to fill; λ takes it. The old fits ran 50% too long to fill. Action item (Anya decided; ask Spurti) |
 | 33 | Piles after busy days | Each restart starts with one day's pile (Change #17) | After d days busy with one applicant (an interview, an offer, a check) the next pile is Poisson(λ × d); the rest of a pile is dropped when an applicant goes to interview | Applications keep arriving while the employer interviews or waits on an offer. Claude's call; Anya agreed, to revisit if needed |
 | 34 | Perceived delay cost | Only the real cost (J^eval) | Both the real cost and the cost the employer perceives (J^plan: its beliefs and tastes), first year and long run | π_r and β_B are pure tastes (the key assumption), so the real cost leaves them out; the perceived cost shows what the employer feels the law costs. Action item (Anya decided; ask Spurti) |
@@ -1554,8 +1583,12 @@ are marked **[Change #n]** above. Log future changes here.
 | 36 | τ_screen | Fixed at τ = 0.1 (Change #24) | Fitted per sector to Agan and Starr's +63% record effect (bounds 0.05–300 days) | Without box attention and with τ_screen = 0.1, people with a felony got almost no callbacks with the box on the form (record effect +205% to billions of percent), which made R0 unrealistic and pushed κ below 1 in every sector. With τ_screen fitted, health care met all 9 targets with κ = 1.09. Action item (Anya decided; ask Spurti) |
 | 37 | How τ_screen is fitted | One value at a time with the others (Change #19), polish only if targets were missed (Change #27) | The rounds fit the other eight values with τ_screen held; then the joint polish frees all nine from three starts (τ_screen 0.5, 1, 2 days; first run 0.3, 1, 3), in parallel, keeps the best, and saves every start's solution | τ_screen moves nearly every target, so the rounds circled (0–2 of 9 met for 10 rounds) and left the polish a bad start (5 of 9). From good starts the polish met all 9 in health care; two starts agreeing is evidence the fit is unique. Action item (Anya decided; ask Spurti) |
 | 38 | Starting from a saved fit | The rounds always ran first, even from a saved fit (Change #37) | A start that gives all nine values skips the rounds; the polish runs from the saved τ_screen and the three usual starts (`CALIBRATION_SKIP_ROUNDS_FROM_SAVED`) | The rounds walked retail off its 7-of-9 fit (the polish then reached 4 of 9); polishing straight from it reached 7 of 9. New sectors still run the rounds. Action item (Anya decided; ask Spurti) |
-| 39 | Limitations; t_int and τ_screen sensitivity cases | Limitations scattered through the text; no t_int case; τ_screen always fitted | A Limitations section (Section 6); sensitivity cases t_int = 7 and 14, and τ_screen fixed at 0.67 and 1.11 (the lowest and highest sector fits) with the other eight values refit and the +63% as a check; every case reports the R0 record effect | Raised in review (Spurti): t_int = 3 sits at the fast end without a stated reason, and the dropped pile and the fitted τ_screen are choices the results may depend on. A source search found about 2–4 days to interview in home care and 5–7 in food services and retail. Action item (Anya decided; ask Spurti) |
-| 40 | False-alarm rate φ: source note and sensitivity cases | 0.03, range 0.01–0.05, Gap, no case | Same value and range; Lageson and Stewart 2024 cited as evidence of check errors among people with records (not a measure of φ); cases at 0.01, 0.05 and a 0.10 stress case | Their participants all had records, so extrapolating to clean applicants (0.13–0.21) goes outside the data, and any φ above about 0.067 contradicts Weiss's 6.7% flagged. The stress case covers cheap name-only checks. Action item (Anya decided; ask Spurti) |
+| 39 | Limitations; t_int and τ_screen sensitivity cases | Limitations scattered through the text; no t_int case; τ_screen always fitted | A Limitations section (Section 6); sensitivity cases t_int = 7 and 14, and τ_screen fixed at 0.67 and 1.11 (the lowest and highest sector fits) with the other eight values refit and the +63% as a check; every case reports the R0 record effect | Raised in review (Spurti): t_int = 3 sits at the fast end without a stated reason, and the dropped pile and the fitted τ_screen are choices the results may depend on. A source search found about 2–4 days to interview in home care and 5–7 in food services and retail. Action item (Anya decided; ask Spurti) Partly superseded by Change #42: t_int = 14 is dropped. |
+| 40 | False-alarm rate φ: source note and sensitivity cases | 0.03, range 0.01–0.05, Gap, no case | Same value and range; Lageson and Stewart 2024 cited as evidence of check errors among people with records (not a measure of φ); cases at 0.01, 0.05 and a 0.10 stress case | Their participants all had records, so extrapolating to clean applicants (0.13–0.21) goes outside the data, and any φ above about 0.067 contradicts Weiss's 6.7% flagged. The stress case covers cheap name-only checks. Action item (Anya decided; ask Spurti) Partly superseded by Change #42: only φ = 0.05 is run. |
+| 41 | α_apply matched to Weiss: sensitivity case | No case ("lower values as a later sensitivity") | A case fitting α_apply,r at each level to Weiss's R2 offer shares, first alone with the rest at the current fit, then all values together from there. The pairing lives in `calibration.py`'s optional pairings, outside SPEC and config, so the default fit and the saved fit's fingerprint are unchanged | Raised by Anya 2026-12-06: with α_apply = 1 every record check misses. Action item (Spurti decided; ask Anya) |
+| 42 | Sensitivity tests cut to six; the refits' polish starts | 24 cases (Changes #24, #31, #39, #40); every refit's polish started from 0.5, 1.0, 2.0 and the saved τ_screen | Six tests, seven refits per sector: α_apply to Weiss, τ_screen fixed at 0.67 and 1.11, t_int = 7, φ = 0.05, h = 0.5, RR_g at NJ's low end (felony 4.0 replaces 1.2, misdemeanors 2.0). The refits' polish starts from the saved τ_screen, 0.5 and 1.0; the calibration itself keeps 2.0 | Spurti's six-test list, 2026-12-06: the least-supported values and the modeling choices the results may depend on, and few enough to run. Anya agreed to NJ values for RR_g (1.2 is national, NLSY97). At the base fit the 2.0 start never won (retail 5/9 targets with λ at its cap of 40, food 6/9, health a tie) and was the slowest: a retail solve takes about 2.3 s at λ = 8.1 and 8.7 s at λ = 40. Action item (Spurti decided; ask Anya) |
+| 43 | Second tries for refits short of the base fit | One try per refit; since Change #42 a refit with every value in its start goes straight to the polish from the base fit | A refit meeting fewer targets than the base fit (counting the case's own extra or dropped targets) is run again with the rounds first, from the current fit, then the polish from the current fit's τ_screen, 0.5 and 1.0 (`sensitivity.rounds_first_settings`); the try meeting more targets is kept, the first on a tie, and both counts are reported. Fixed-τ_screen cases already run the rounds, so they get none | Going straight to the polish gets stuck when a case moves the fit far: t_int = 7 left food at 2 of 9 targets and health at 3, while the fixed-τ_screen cases at 0.67, which run the rounds, met every target. Spurti decided 2026-12-06. Action item (Spurti decided; ask Anya) |
+| 44 | Sensitivity tests on Modal | One process pool on the laptop (`python3 sensitivity.py`) | `modal_sensitivity.py`: every task in its own Modal container (3 cores, 4 GiB, numpy and pandas 2.3.1, one math thread per process, a 4-hour limit per task); detached runs store each row in a Modal Dict; `--resume`, `--retry` and `--collect`; `python3 sensitivity.py --rows` saves the rows as `main()` does. A task over the limit returns no row and is reported as not finished; a preempted container restarts its task | 21 refits of 20 minutes to over 4 hours each. On the laptop the disk filled mid-run (macOS swap) and the tasks in flight were lost. The containers check the saved fit's fingerprint themselves, and their base rows matched the laptop's to four decimals |
 
 ---
 

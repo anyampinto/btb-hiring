@@ -1,13 +1,14 @@
-"""One-at-a-time sensitivity tests (SPEC.md, "Sensitivity tests", Changes #24, #31).
+"""One-at-a-time sensitivity tests (SPEC.md, "Sensitivity tests", Changes #24, #31, #39-#42).
 
-    python3 sensitivity.py
+    python3 sensitivity.py                 # here, in a process pool
+    modal run modal_sensitivity.py         # on Modal, one container per task
 
-Each case moves one Section 3 value to one end of its range (or, for h, to a tested value),
-refits every sector (or only the sectors ONLY_IN names), starting from the current fit, and
-records what the law costs the employer and who gets hired. Every (case, sector) runs in its own
-task in a process pool; the config changes are made inside the task, so each worker process sees
-them. Writes RESULTS_PATH, appends a readable table to LOG_PATH, and saves each case as a run in
-the run index (runs.py), labeled <setting>_<end> ("baseline" for the current fit).
+Each case changes one value (or, for apply_rate, fits alpha_apply to Weiss's offer shares), refits
+every sector (or only the sectors ONLY_IN names), starting from the current fit, and records what the
+law costs the employer and who gets hired. Every (case, sector) is its own task; the config changes
+are made inside the task, so each worker process sees them. Writes RESULTS_PATH, appends a readable
+table to LOG_PATH, and saves each case as a run in the run index (runs.py), labeled <setting>_<end>
+("baseline" for the current fit).
 """
 
 import contextlib
@@ -30,33 +31,32 @@ RESULTS_PATH = "results/sensitivity.json"
 LOG_PATH = "results/sensitivity_runs.txt"
 HEALTH = "Health care and social assistance"
 CASES = [
-    ("ramp_last_day", "low", {"RAMP_LAST_DAY": 42}),
-    ("ramp_last_day", "high", {"RAMP_LAST_DAY": 340, "RAMP_SHAPE": "linear"}),
-    ("ramp_1", "low", {"RAMP_1": 0.53}),
-    ("ramp_1", "high", {"RAMP_1": 0.80}),
-    ("quit_rate", "low", {"QUIT_RATE_MONTHLY": 0.020}),
-    ("quit_rate", "high", {"QUIT_RATE_MONTHLY": 0.042}),
-    ("days_to_offer", "low", {"DAYS_TO_OFFER": 1}),
-    ("days_to_offer", "high", {"DAYS_TO_OFFER": 7}),
-    ("check_cost", "low", {"CHECK_COST": 30}),
-    ("check_cost", "high", {"CHECK_COST": 95}),
-    ("record_rate_ratio", "low", {"RECORD_RATE_RATIO_B_TO_A": {"minor_misd": 2.0, "serious_misd": 2.0, "felony": 1.2}}),
-    ("record_rate_ratio", "high", {"RECORD_RATE_RATIO_B_TO_A": {"minor_misd": 4.0, "serious_misd": 4.0, "felony": 6.0}}),
-    ("penalty_spread", "low", {"PENALTY_SPREAD": 0.1}),                  # Change #26: no study, so both ends
-    ("penalty_spread", "high", {"PENALTY_SPREAD": 0.4}),
-    ("fire_multiplier_bad", "low", {"FIRE_MULTIPLIER_BAD_BY_SECTOR": {HEALTH: 1.0}}),   # 1.5, the top, is the base
-    ("admit_rate", "0.8", {"ADMIT_RATE": 0.8}),     # h: no data anchors it; truthful (1.0) is the base (Change #31)
-    ("admit_rate", "0.5", {"ADMIT_RATE": 0.5}),
-    ("days_to_interview", "7", {"DAYS_TO_INTERVIEW": 7}),      # t_int: 3 is the base, the fast end (Change #39)
-    ("days_to_interview", "14", {"DAYS_TO_INTERVIEW": 14}),
+    ("apply_rate", "weiss", {}),          # alpha_apply fitted to Weiss's R2 offer shares (Change #41)
     ("screen_fixed", "0.67", {"SCREEN_LOGIT_SCALE": 0.67}),    # tau_screen fixed, not fitted (Change #39):
     ("screen_fixed", "1.11", {"SCREEN_LOGIT_SCALE": 1.11}),    # the lowest and highest sector fits
-    ("check_false_alarm", "0.01", {"CHECK_FALSE_ALARM_RATE": 0.01}),   # phi: 0.03 is the base (Change #40)
-    ("check_false_alarm", "0.05", {"CHECK_FALSE_ALARM_RATE": 0.05}),
-    ("check_false_alarm", "0.10", {"CHECK_FALSE_ALARM_RATE": 0.10}),   # stress case: breaks Weiss's 6.7% flagged
+    ("days_to_interview", "7", {"DAYS_TO_INTERVIEW": 7}),      # t_int: 3 is the base, the fast end (Change #39)
+    ("check_false_alarm", "0.05", {"CHECK_FALSE_ALARM_RATE": 0.05}),   # phi: 0.03 is the base; 0.05 is the
+                                                                       # most Weiss's 6.7% flagged allows (#40)
+    ("admit_rate", "0.5", {"ADMIT_RATE": 0.5}),     # h: no data anchors it; truthful (1.0) is the base (Change #31)
+    ("record_rate_ratio", "nj_low", {"RECORD_RATE_RATIO_B_TO_A":     # the low end of New Jersey's ratios
+                                     {"minor_misd": 2.0, "serious_misd": 2.0, "felony": 4.0}}),
 ]
-ONLY_IN = {"fire_multiplier_bad": (HEALTH,)}       # the other sectors are at 1.0 already
+ONLY_IN = {}                                        # setting: the only sectors it runs in (none at present)
 NOT_FITTED = {"screen_fixed": ("screen_logit_scale",)}   # held at the case's value; its target becomes a check
+EXTRA_FITTED = {"apply_rate": tuple(f"apply_rate_{level}" for level in calibration.LEVELS)}   # beyond SPEC
+# Every refit's polish starts from the saved tau_screen, 0.5 and 1.0 (Change #42). The 2.0 start never
+# won at the base fit (retail 5/9 targets with lambda at its cap, food 6/9, health a tie) and it is the
+# one that drifts to lambda's cap, where every solve is slowest.
+REFIT_SETTINGS = {"CALIBRATION_POLISH_STARTS": {"screen_logit_scale": (0.5, 1.0)}}
+
+
+def rounds_first_settings(start):
+    """A second try (Change #43): the rounds run from the current fit, as for a fixed tau_screen, then the
+    polish from the current fit's tau_screen, 0.5 and 1.0. For a refit that met fewer targets than the
+    base fit: going straight to the polish from the base fit fails when a case moves the fit far."""
+    tau = start.get("screen_logit_scale")
+    return {"CALIBRATION_SKIP_ROUNDS_FROM_SAVED": False,
+            "CALIBRATION_POLISH_STARTS": {"screen_logit_scale": tuple(dict.fromkeys([*([tau] if tau else []), 0.5, 1.0]))}}
 
 
 def sectors():
@@ -102,20 +102,32 @@ def summary(sector):
     return row
 
 
-def run_case(setting, end, changes, sector, start):
+def run_case(setting, end, changes, sector, start, rounds_first=False):
     """Refit one sector with the changes made, then summarize it. The values NOT_FITTED names for
-    this setting stay at the case's value (dropped from the start and from the fit)."""
+    this setting stay at the case's value (dropped from the start and from the fit). The values
+    EXTRA_FITTED names are fitted first on their own, the rest held at the current fit; then
+    everything is refitted together from there, so the rounds are skipped as for a saved fit.
+    rounds_first: the second try's settings (rounds_first_settings) instead of REFIT_SETTINGS."""
     fixed = NOT_FITTED.get(setting, ())
-    names = [n for n in calibration.SPEC if n not in fixed]
+    extra = list(EXTRA_FITTED.get(setting, ()))
+    names = [n for n in calibration.SPEC if n not in fixed] + extra
     start = {k: v for k, v in start.items() if k not in fixed}
+    changes = {**(rounds_first_settings(start) if rounds_first else REFIT_SETTINGS), **changes}
     with override(changes):
         settings = {k: copy.deepcopy(getattr(config, k)) for k in changes}
+        first_rounds = 0
+        if extra:
+            first = calibration.fit(sector, start=start, names=extra, verbose=False, with_checks=False)
+            start, first_rounds = {**start, **{n: first["values"][n] for n in extra}}, first["rounds"]
         fitted = calibration.fit(sector, start=start, names=names, verbose=False, with_checks=False)
         with calibration.use(sector, fitted["values"]):
             row = summary(sector)
     misses = fitted["misses"]
     return {"setting": setting, "end": end, "sector": sector, "settings": settings,
-            "values": fitted["values"], "rounds": fitted["rounds"], **row,
+            "values": fitted["values"], "rounds": fitted["rounds"], "first_rounds": first_rounds,
+            "rounds_first": rounds_first,
+            "starts": [{"start": s["start"], "met": s["met"], **({"error": s["error"]} if "error" in s else {})}
+                       for s in fitted.get("starts", [])], **row,
             "met": [t for t, m in misses.items() if m["met"]],
             "unreachable": [t for t, m in misses.items() if m["unreachable"]],
             "missed": [t for t, m in misses.items() if not (m["met"] or m["unreachable"])],
@@ -148,9 +160,14 @@ def attempt(f, args):
     try:
         return f(*args)
     except Exception as error:                                   # recorded, then reported in the table
-        sector = args[-2] if f is run_case else args[0]
-        setting, end = (args[0], args[1]) if f is run_case else ("base", "")
-        return {"setting": setting, "end": end, "sector": sector, "error": f"{type(error).__name__}: {error}"}
+        return failed(f, args, error)
+
+
+def failed(f, args, error):
+    """The error row of a task that raised (here, or on Modal when its container failed)."""
+    sector = args[3] if f is run_case else args[0]
+    setting, end = (args[0], args[1]) if f is run_case else ("base", "")
+    return {"setting": setting, "end": end, "sector": sector, "error": f"{type(error).__name__}: {error}"}
 
 
 def label(setting, end):
@@ -182,27 +199,27 @@ def format_run(rows, heading):
     return "\n".join(lines)
 
 
-def main(results_path=RESULTS_PATH, log_path=LOG_PATH, workers=None, calibration_path=None, runs_root=None):
-    """Every case. workers 0 runs the tasks in this process (tests)."""
+def tasks(calibration_path=None):
+    """Every (function, args) to run: the base row of each sector, then each case in each sector."""
+    names = sectors()
+    start = start_values(calibration_path)
+    jobs = [(run_base, (name, start.get(name, {}))) for name in names]
+    jobs += [(run_case, (setting, end, changes, name, start.get(name, {})))
+             for setting, end, changes in CASES for name in names if name in ONLY_IN.get(setting, names)]
+    return jobs
+
+
+def report(row, done, total):
+    print(f"[{done}/{total}] {row['sector']} {row['setting']} {row['end']}: "
+          + (row["error"] if "error" in row else
+             f"R2 costs ${row['cost_first_year_R2']:,.0f} first year, "
+             f"${row['cost_long_run_R2']:,.0f} a year long run"), flush=True)
+
+
+def save(rows, results_path=RESULTS_PATH, log_path=LOG_PATH, runs_root=None):
+    """Sort the rows, save each case as a run in the index, write results_path and append to log_path."""
     names = sectors()
     order = {("base", ""): 0, **{(s, e): i + 1 for i, (s, e, _) in enumerate(CASES)}}
-    start = start_values(calibration_path)
-    tasks = [(run_base, (name, start.get(name, {}))) for name in names]
-    tasks += [(run_case, (setting, end, changes, name, start.get(name, {})))
-              for setting, end, changes in CASES for name in names if name in ONLY_IN.get(setting, names)]
-    rows = []
-    if workers == 0:
-        rows = [attempt(f, args) for f, args in tasks]
-    else:
-        with ProcessPoolExecutor(max_workers=workers or max(1, (os.cpu_count() or 2) - 1)) as pool:
-            futures = [pool.submit(attempt, f, args) for f, args in tasks]
-            for done, future in enumerate(as_completed(futures), 1):
-                row = future.result()
-                rows.append(row)
-                print(f"[{done}/{len(tasks)}] {row['sector']} {row['setting']} {row['end']}: "
-                      + (row["error"] if "error" in row else
-                         f"R2 costs ${row['cost_first_year_R2']:,.0f} first year, "
-                         f"${row['cost_long_run_R2']:,.0f} a year long run"), flush=True)
     when = datetime.datetime.now()
     rows = sorted(rows, key=lambda r: (names.index(r["sector"]), order[(r["setting"], r["end"])]))
     run_ids = []
@@ -221,5 +238,24 @@ def main(results_path=RESULTS_PATH, log_path=LOG_PATH, workers=None, calibration
     print(text)
 
 
+def main(results_path=RESULTS_PATH, log_path=LOG_PATH, workers=None, calibration_path=None, runs_root=None):
+    """Every case. workers 0 runs the tasks in this process (tests)."""
+    jobs = tasks(calibration_path)
+    rows = []
+    if workers == 0:
+        rows = [attempt(f, args) for f, args in jobs]
+    else:
+        with ProcessPoolExecutor(max_workers=workers or max(1, (os.cpu_count() or 2) - 1)) as pool:
+            futures = [pool.submit(attempt, f, args) for f, args in jobs]
+            for done, future in enumerate(as_completed(futures), 1):
+                rows.append(future.result())
+                report(rows[-1], done, len(jobs))
+    save(rows, results_path, log_path, runs_root)
+
+
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) == 3 and sys.argv[1] == "--rows":           # rows from modal_sensitivity.py
+        with open(sys.argv[2]) as f:
+            save(json.load(f))
+    else:
+        main()

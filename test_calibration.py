@@ -469,3 +469,28 @@ def test_one_failed_polish_start_is_recorded_and_the_others_are_kept(monkeypatch
     errors = [s for s in out["starts"] if "error" in s]
     assert len(errors) == 1 and "no answer here" in errors[0]["error"] and out["starts"][-1] is errors[0]
     assert all(m["met"] for m in out["misses"].values())
+
+
+# --- Optional pairings (Change #41) -------------------------------------------------------------
+
+def test_optional_pairings_stay_out_of_the_default_fit_and_the_fingerprint():
+    assert not any(n.startswith("apply_rate") for n in calibration.SPEC)
+    assert "APPLY_RATE" not in calibration.ATTRIBUTES
+    assert set(calibration.ALL_SPEC) == set(calibration.SPEC) | {
+        "apply_rate_minor_misd", "apply_rate_serious_misd", "apply_rate_felony"}
+    assert set(calibration.current(SECTOR)) == set(calibration.SPEC)
+    assert calibration.bounds("apply_rate_felony") == (1e-4, 1.0)
+
+
+def test_use_sets_and_restores_an_optional_pairings_attribute():
+    rates, before = config.APPLY_RATE, dict(config.APPLY_RATE)
+    with calibration.use(SECTOR, {"apply_rate_felony": 0.2, "bias_kappa": 3.0}):
+        assert config.APPLY_RATE["felony"] == 0.2 and config.APPLY_RATE["none"] == before["none"]
+    assert config.APPLY_RATE is rates and rates == before
+
+
+def test_a_lower_felony_apply_rate_lowers_the_felony_offer_share(short_window):
+    spec = calibration.ALL_SPEC["apply_rate_felony"]
+    at = lambda v: calibration.reached(SECTOR, {**calibration.current(SECTOR), "apply_rate_felony": v}, spec)
+    assert spec["target"] == "offer_share_felony" and spec["regime"] == "R2" and spec["direction"] == +1
+    assert at(0.1) < at(1.0)
