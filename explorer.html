@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hiring Model Explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: knobs on the left in chunks, the model's answer pinned on the right. */
+:root {
+  --bg: #f4f6f9; --panel: #ffffff; --ink: #172033; --muted: #5a667c; --faint: #8a94a6; --rule: #dde3ec;
+  --accent: #2c5aa0; --accent-soft: #e5edf9; --save: #23704f; --save-soft: #e2f1ea; --cost: #a8432f;
+  --cost-soft: #f7e6e1; --warn: #a66a00; --track: #d3dae5;
+  --sans: "Public Sans", "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #0e131a; --panel: #151c26; --ink: #e4e9f1; --muted: #9ba6b9; --faint: #6c778a; --rule: #273141;
+  --accent: #86a9e6; --accent-soft: #1c2a40; --save: #6cc59c; --save-soft: #15301f; --cost: #e8907d;
+  --cost-soft: #3a211b; --warn: #e2b04a; --track: #2e3a4c; color-scheme: dark } }
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--sans); }
+button { font: inherit; color: inherit; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+/* Top bar */
+.top { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--rule);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 10px 20px; }
+.brand { font-weight: 800; font-size: 15px; letter-spacing: -0.01em; margin-right: 6px; }
+.seg { display: inline-flex; background: var(--bg); border: 1px solid var(--rule); border-radius: 7px; padding: 2px; }
+.seg button { border: 0; background: transparent; padding: 5px 11px; border-radius: 5px; cursor: pointer; color: var(--muted); white-space: nowrap; }
+.seg button[aria-pressed="true"] { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.seg button:focus-visible, .btn:focus-visible, .linkbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.spacer { flex: 1; }
+.status { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; }
+.status i { width: 8px; height: 8px; border-radius: 50%; background: var(--save); }
+.status.busy i { background: var(--accent); animation: pulse 0.9s ease-in-out infinite; }
+.status.err { color: var(--cost); } .status.err i { background: var(--cost); }
+@keyframes pulse { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .status.busy i { animation: none; } }
+.btn { border: 1px solid var(--rule); background: var(--panel); border-radius: 7px; padding: 5px 12px; cursor: pointer; }
+.btn:disabled { color: var(--faint); cursor: default; }
+
+/* Main */
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 420px; align-items: start; }
+.knobs { padding: 18px 20px 60px; display: grid; gap: 26px; min-width: 0; }
+.results { position: sticky; top: 53px; height: calc(100vh - 53px); overflow-y: auto; background: var(--panel);
+  border-left: 1px solid var(--rule); padding: 18px 20px 40px; display: grid; gap: 22px; align-content: start; }
+
+.filters { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; color: var(--muted); font-size: 13px; }
+.kind { font-family: var(--mono); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; border: 1px solid currentColor; }
+.kind.learned { color: var(--accent); } .kind.assumed { color: var(--muted); } .kind.data { color: var(--save); }
+
+.group { display: grid; gap: 10px; }
+.ghead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; border-bottom: 1px solid var(--rule); padding-bottom: 6px; }
+.ghead h2 { margin: 0; font-size: 16px; font-weight: 800; }
+.ghead p { margin: 0; color: var(--muted); font-size: 13px; flex: 1; min-width: 200px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 6px 22px; }
+
+.knob { display: grid; gap: 4px; padding: 8px 10px; margin: 0 -10px; border-radius: 7px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.knob.hl { background: var(--accent-soft); }
+.knob.flash { animation: flash 1.2s ease-out; }
+@keyframes flash { from { background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent); } }
+.krow { display: flex; align-items: baseline; gap: 8px; }
+.klabel { font-weight: 600; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.kval { font-family: var(--mono); font-variant-numeric: tabular-nums; border: 0; background: transparent; text-align: right; width: 96px; padding: 0; color: var(--ink); font-size: 13.5px; }
+.kval:focus { outline: 1px solid var(--accent); border-radius: 3px; }
+.knob.changed .kval { color: var(--accent); font-weight: 500; }
+.kmeta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); min-height: 18px; }
+.kmeta .hint { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.linkbtn { border: 0; background: none; padding: 0; color: var(--accent); cursor: pointer; font-size: 12px; white-space: nowrap; }
+.target-link { font-size: 12px; color: var(--accent); }
+
+.slider { position: relative; height: 20px; }
+.slider .tick { position: absolute; top: 3px; width: 2px; height: 14px; margin-left: -1px; background: var(--faint); border-radius: 1px; pointer-events: none; }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 20px; background: transparent; margin: 0; position: relative; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--track); }
+input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--track); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: var(--panel); border: 2px solid var(--ink); }
+input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--panel); border: 2px solid var(--ink); }
+.knob.changed input[type=range]::-webkit-slider-thumb { border-color: var(--accent); background: var(--accent); }
+.knob.changed input[type=range]::-moz-range-thumb { border-color: var(--accent); background: var(--accent); }
+input[type=range]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.choice { display: flex; gap: 6px; }
+.choice .seg button { padding: 3px 10px; }
+
+/* Results */
+.rtitle { display: flex; align-items: baseline; gap: 8px; }
+.rtitle h3 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); flex: 1; }
+.rtitle span { font-size: 12px; color: var(--faint); }
+.costs { display: grid; grid-template-columns: auto 1fr 1fr; gap: 0; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
+.costs > div { padding: 10px 12px; border-top: 1px solid var(--rule); }
+.costs > .h { border-top: 0; font-size: 11.5px; color: var(--muted); padding-block: 8px 4px; }
+.costs .rule { font-weight: 600; align-self: center; }
+.money { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 22px; font-weight: 500; line-height: 1.1; }
+.money.save { color: var(--save); } .money.cost { color: var(--cost); }
+.was { font-family: var(--mono); font-size: 11.5px; color: var(--faint); margin-top: 2px; min-height: 15px; }
+.foot { font-size: 12.5px; color: var(--muted); }
+
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { padding: 6px 4px; text-align: right; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { font-weight: 500; font-size: 11.5px; color: var(--muted); white-space: normal; vertical-align: bottom; }
+td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+td:first-child { font-family: var(--sans); font-weight: 600; }
+
+.pill { font-family: var(--mono); font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--save-soft); color: var(--save); }
+.pill.bad { background: var(--cost-soft); color: var(--cost); }
+.trows { display: grid; }
+.trow { display: grid; grid-template-columns: minmax(0, 1fr) 66px 66px 64px; gap: 8px; align-items: center; padding: 6px 6px; margin: 0 -6px; border-radius: 6px; border-bottom: 1px solid var(--rule); cursor: pointer; }
+.trow:hover, .trow.hl { background: var(--accent-soft); }
+.trow .tl { min-width: 0; }
+.trow .tl b { font-weight: 600; font-size: 13px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trow .tl small { color: var(--faint); font-size: 11px; }
+.trow .v { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 12.5px; text-align: right; }
+.trow .v.goal { color: var(--muted); }
+.trow.head { cursor: default; font-size: 11px; color: var(--muted); padding-block: 2px; }
+.trow.head:hover { background: none; }
+.gap { position: relative; height: 14px; display: block; margin: 0 6px; }
+.gap::before { content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 2px; border-radius: 1px; background: var(--track); }
+.gap .band { position: absolute; top: 3px; bottom: 3px; left: 41.67%; width: 16.67%; background: var(--save); opacity: .3; border-radius: 2px; }
+.gap .mid { position: absolute; top: 1px; bottom: 1px; left: 50%; width: 1px; background: var(--faint); }
+.gap .pt { position: absolute; top: 2px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; }
+.pt.ok { background: var(--save); } .pt.near { background: var(--warn); } .pt.far { background: var(--cost); }
+.note { font-size: 12.5px; color: var(--muted); background: var(--bg); border-radius: 6px; padding: 8px 10px; }
+.untuned { opacity: .45; }
+.warn { font-size: 12.5px; color: var(--cost); background: var(--cost-soft); border-radius: 6px; padding: 8px 10px; }
+.subhead { font-size: 12px; color: var(--muted); margin: 10px 0 2px; }
+
+@media (max-width: 980px) {
+  .main { grid-template-columns: 1fr; }
+  .results { position: static; height: auto; border-left: 0; border-bottom: 1px solid var(--rule); order: -1; }
+  .top { position: static; }
+}
+@media (max-width: 520px) {
+  .top, .knobs, .results { padding-left: 16px; padding-right: 16px; }
+  .trow { grid-template-columns: minmax(0, 1fr) 56px 56px 56px; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="brand">Hiring Model Explorer</span>
+  <div class="seg" id="sectors" role="group" aria-label="Industry"></div>
+  <span class="spacer"></span>
+  <span class="status" id="status" aria-live="polite"><i></i><span>Loading</span></span>
+  <button class="btn" id="reset" disabled>Reset all</button>
+</header>
+
+<div class="main">
+  <main class="knobs" id="knobs">
+    <div class="filters" id="filters">
+      <div class="seg" role="group" aria-label="Show knobs">
+        <button data-kind="all" aria-pressed="true">All</button>
+        <button data-kind="learned" aria-pressed="false">Learned</button>
+        <button data-kind="assumed" aria-pressed="false">Assumed</button>
+        <button data-kind="data" aria-pressed="false">Data</button>
+      </div>
+      <span><span class="kind learned">learned</span> tuned to the studies</span>
+      <span><span class="kind assumed">assumed</span> set from papers</span>
+      <span><span class="kind data">data</span> government statistics</span>
+    </div>
+  </main>
+
+  <aside class="results" id="results" aria-label="What the model says">
+    <section>
+      <div class="rtitle"><h3>What the law costs</h3><span>per job opening · minus = saves money</span></div>
+      <p class="warn" id="untuned" hidden></p>
+      <div class="costs" id="costs"></div>
+      <p class="foot" id="costfoot"></p>
+    </section>
+    <section>
+      <div class="rtitle"><h3>Who gets hired</h3></div>
+      <table id="hires"></table>
+    </section>
+    <section>
+      <div class="rtitle"><h3>Match to the studies</h3><span class="pill" id="metpill">–</span></div>
+      <p class="foot">A number matches when it's within the study's own margin of error (2 standard errors, or our tolerance where the study gives none).</p>
+      <div class="trows" id="targets"></div>
+      <div class="subhead">Outside checks (not tuned to)</div>
+      <div class="trows" id="checks"></div>
+      <p class="note" id="drift" hidden>Learned knobs don't re-tune when you change an assumption, so study matches can break.</p>
+    </section>
+  </aside>
+</div>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const state = { cat: null, sector: null, kind: "all", settings: {}, start: {}, startResult: null,
+                result: null, running: false, pending: false, timer: null };
+const knobs = {};            // id -> knob meta
+const views = {};            // id -> {el, range, val, tick}
+
+// --- Formatting ---------------------------------------------------------------
+const minus = "−";
+const signed = (x, digits, unit = "") => (x < 0 ? minus : x > 0 ? "+" : "") + Math.abs(x).toFixed(digits) + unit;
+function fmt(v, f, integer) {
+  if (v === null || v === undefined || Number.isNaN(v)) return "–";
+  switch (f) {
+    case "days": return (integer ? Math.round(v) : v.toFixed(1)) + " days";
+    case "pct": return (v * 100).toFixed(1) + "%";
+    case "pct2": return (v * 100).toFixed(2) + "%";
+    case "times": return "×" + v.toFixed(2);
+    case "rel": return v.toPrecision(2) + "×";
+    case "usd": return "$" + Math.round(v).toLocaleString();
+    case "ratio": return v.toFixed(3);
+    case "pctchange": return signed(v * 100, 1, "%");
+    case "points": return signed(v * 100, 2, "pt");
+    case "d": return v.toFixed(1) + "d";
+    case "choice": return String(v);
+    default: return Math.abs(v) >= 10 ? v.toFixed(1) : v.toPrecision(3);
+  }
+}
+const money = x => (Math.round(x) === 0 ? "$0" : (x < 0 ? minus : "+") + "$" + Math.abs(Math.round(x)).toLocaleString());
+const toShown = (v, k) => k.fmt === "pct" ? +(v * 100).toFixed(2) : +(+v).toPrecision(4);
+const fromShown = (x, k) => k.fmt === "pct" ? x / 100 : x;
+
+// --- Slider position <-> value -------------------------------------------------
+const STEPS = 1000;
+function toPos(v, k) {
+  if (k.log) return Math.round(STEPS * (Math.log(v) - Math.log(k.min)) / (Math.log(k.max) - Math.log(k.min)));
+  return v;
+}
+function fromPos(p, k) {
+  if (k.log) return Math.exp(Math.log(k.min) + (p / STEPS) * (Math.log(k.max) - Math.log(k.min)));
+  return k.integer ? Math.round(+p) : +p;
+}
+const frac = (v, k) => k.log ? (Math.log(v) - Math.log(k.min)) / (Math.log(k.max) - Math.log(k.min)) : (v - k.min) / (k.max - k.min);
+const clamp = (v, k) => Math.min(k.max, Math.max(k.min, v));
+const same = (a, b) => typeof a === "string" ? a === b : Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b));
+
+// --- Building the page -----------------------------------------------------------
+function seg(container, items, current, onPick) {
+  container.innerHTML = "";
+  for (const it of items) {
+    const b = document.createElement("button");
+    b.textContent = it.label; b.dataset.id = it.id; b.setAttribute("aria-pressed", it.id === current);
+    b.onclick = () => onPick(it.id);
+    container.append(b);
+  }
+}
+
+function buildKnobs() {
+  const root = $("#knobs");
+  for (const g of state.cat.groups) {
+    const sec = document.createElement("section");
+    sec.className = "group"; sec.dataset.group = g.id;
+    sec.innerHTML = `<div class="ghead"><h2>${g.title}</h2><p>${g.blurb}</p><button class="linkbtn" hidden>Reset group</button></div><div class="grid"></div>`;
+    $(".linkbtn", sec).onclick = () => { for (const k of g.knobs) setValue(k.id, state.start[k.id], false); schedule(); };
+    const grid = $(".grid", sec);
+    for (const k of g.knobs) {
+      knobs[k.id] = k;
+      const el = document.createElement("div");
+      el.className = "knob"; el.dataset.kind = k.kind; el.dataset.id = k.id;
+      const control = k.choices
+        ? `<div class="choice"><div class="seg" role="group" aria-label="${k.label}">${k.choices.map(c => `<button data-c="${c}">${c}</button>`).join("")}</div></div>`
+        : `<div class="slider"><span class="tick" title="Starting value"></span><input type="range" id="r-${k.id}" aria-label="${k.label}"
+             min="${k.log ? 0 : k.min}" max="${k.log ? STEPS : k.max}" step="${k.log ? 1 : (k.step || (k.max - k.min) / 500)}"></div>`;
+      el.innerHTML = `<div class="krow"><label class="klabel" for="r-${k.id}">${k.label}</label>
+          ${k.choices ? "" : `<input class="kval" id="v-${k.id}" inputmode="decimal" aria-label="${k.label} value">`}</div>
+        ${control}
+        <div class="kmeta"><span class="kind ${k.kind}">${k.kind}</span><span class="hint" title="${k.hint}">${k.hint}</span>
+          <button class="linkbtn reset" hidden></button></div>
+        ${k.kind === "learned" ? `<div class="target-link" data-t></div>` : ""}`;
+      grid.append(el);
+      const v = { el, range: $("input[type=range]", el), val: $(".kval", el), tick: $(".tick", el) };
+      views[k.id] = v;
+      if (k.choices) {
+        el.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { setValue(k.id, b.dataset.c); schedule(); });
+      } else {
+        v.range.addEventListener("input", () => { setValue(k.id, fromPos(v.range.value, k)); schedule(); });
+        v.val.addEventListener("focus", () => { v.val.value = toShown(state.settings[k.id], k); v.val.select(); });
+        v.val.addEventListener("keydown", e => { if (e.key === "Enter") v.val.blur(); if (e.key === "Escape") { v.val.dataset.cancel = 1; v.val.blur(); } });
+        v.val.addEventListener("blur", () => {
+          const x = parseFloat(v.val.value);
+          if (!v.val.dataset.cancel && Number.isFinite(x)) { setValue(k.id, clamp(fromShown(x, k), k)); schedule(); }
+          delete v.val.dataset.cancel; paintKnob(k.id);
+        });
+      }
+      $(".reset", el).onclick = () => { setValue(k.id, state.start[k.id]); schedule(); };
+      if (k.kind === "learned") {
+        el.addEventListener("mouseenter", () => highlightTarget(k.id, true));
+        el.addEventListener("mouseleave", () => highlightTarget(k.id, false));
+      }
+    }
+    root.append(sec);
+  }
+}
+
+function paintKnob(id) {
+  const k = knobs[id], v = views[id], x = state.settings[id], start = state.start[id];
+  const changed = !same(x, start);
+  v.el.classList.toggle("changed", changed);
+  if (k.choices) {
+    v.el.querySelectorAll("[data-c]").forEach(b => b.setAttribute("aria-pressed", b.dataset.c === x));
+  } else {
+    v.range.value = toPos(x, k);
+    if (document.activeElement !== v.val) v.val.value = fmt(x, k.fmt, k.integer);
+    v.tick.style.left = `calc(8px + (100% - 16px) * ${Math.min(1, Math.max(0, frac(start, k)))})`;
+  }
+  const r = $(".reset", v.el);
+  r.hidden = !changed;
+  r.textContent = "↺ " + fmt(start, k.fmt, k.integer);
+  r.title = "Back to the starting value";
+  if (k.kind === "learned") {
+    const t = k.target, meta = state.cat.targets[t];
+    $("[data-t]", v.el).textContent = "Tuned to: " + (meta ? meta.label : t);
+  }
+}
+
+function paintChrome() {
+  const n = Object.keys(state.settings).filter(id => !same(state.settings[id], state.start[id])).length;
+  $("#reset").disabled = n === 0;
+  $("#reset").textContent = n ? `Reset all (${n})` : "Reset all";
+  for (const sec of document.querySelectorAll(".group")) {
+    const g = state.cat.groups.find(x => x.id === sec.dataset.group);
+    const c = g.knobs.filter(k => !same(state.settings[k.id], state.start[k.id])).length;
+    const b = $(".ghead .linkbtn", sec); b.hidden = !c; b.textContent = `Reset ${c} changed`;
+  }
+  const assumptionsMoved = Object.keys(state.settings).some(id => knobs[id].kind !== "learned" && !same(state.settings[id], state.start[id]));
+  $("#drift").hidden = !assumptionsMoved;
+  document.querySelectorAll(".knob").forEach(el => el.hidden = state.kind !== "all" && el.dataset.kind !== state.kind);
+  document.querySelectorAll(".group").forEach(sec => sec.hidden = ![...sec.querySelectorAll(".knob")].some(el => !el.hidden));
+}
+
+function setValue(id, x, paint = true) {
+  const k = knobs[id];
+  state.settings[id] = k.choices ? x : (k.integer ? Math.round(x) : x);
+  paintKnob(id);
+  if (paint) paintChrome();
+}
+
+// --- Running ---------------------------------------------------------------------
+function setStatus(kind, text) {
+  const s = $("#status"); s.className = "status " + kind; $("span", s).textContent = text;
+}
+
+function schedule() {
+  paintChrome();
+  clearTimeout(state.timer);
+  state.timer = setTimeout(go, 280);
+}
+
+async function call(settings) {
+  const res = await fetch("/api/run", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sector: state.sector, settings }) });
+  const body = await res.json();
+  if (!res.ok) throw new Error(body.error || res.statusText);
+  return body;
+}
+
+async function go() {
+  if (state.running) { state.pending = true; return; }
+  state.running = true; state.pending = false;
+  setStatus("busy", "Running the model");
+  const key = state.sector;
+  try {
+    const out = await call({ ...state.settings });
+    if (key === state.sector) { state.result = out; paintResults(); setStatus("", "Up to date"); }
+  } catch (e) {
+    setStatus("err", "Couldn't run: " + e.message);
+  } finally {
+    state.running = false;
+    if (state.pending) go();
+  }
+}
+
+async function load(sector) {
+  state.sector = sector;
+  state.start = { ...state.cat.defaults[sector] };
+  state.settings = { ...state.start };
+  seg($("#sectors"), state.cat.sectors, sector, id => load(id));
+  for (const id in knobs) paintKnob(id);
+  paintChrome();
+  state.startResult = null;
+  setStatus("busy", "Running the model");
+  try {
+    const out = await call({ ...state.start });
+    if (sector !== state.sector) return;
+    state.startResult = out;
+    if (Object.keys(state.settings).every(id => same(state.settings[id], state.start[id]))) {
+      state.result = out; paintResults(); setStatus("", "Up to date");
+    } else { go(); }
+  } catch (e) { setStatus("err", "Couldn't run: " + e.message); }
+}
+
+// --- Results ---------------------------------------------------------------------
+const RULES = [["R1", "NJ law", "asks after interview"], ["R2", "Strict law", "never asks; learns from the check"]];
+
+function paintResults() {
+  const r = state.result, s0 = state.startResult;
+  const cell = (x, was) => `<div><div class="money ${Math.round(x) < 0 ? "save" : Math.round(x) > 0 ? "cost" : ""}">${money(x)}</div>
+      <div class="was">${was !== undefined && Math.round(was) !== Math.round(x) ? "start " + money(was) : ""}</div></div>`;
+  let html = `<div class="h"></div><div class="h">First year</div><div class="h">Long run, per year</div>`;
+  for (const [g, name, how] of RULES) {
+    html += `<div class="rule">${name}<div class="was" style="font-family:var(--sans)">${how}</div></div>`
+         + cell(r.costs[g].first_year, s0 && s0.costs[g].first_year) + cell(r.costs[g].long_run, s0 && s0.costs[g].long_run);
+  }
+  $("#costs").innerHTML = html;
+  const worst = Math.max(...RULES.map(([g]) => Math.abs(r.costs[g].first_year)));
+  $("#costfoot").textContent = `The job is worth ${money(r.surplus_per_year).replace("+", "")} a year to the employer. The biggest first-year number is ${(100 * worst / r.surplus_per_year).toFixed(2)}% of that.`;
+
+  const rows = [["R0", "No law"], ["R1", "NJ law"], ["R2", "Strict law"]];
+  $("#hires").innerHTML = `<tr><th></th><th>Hires with a record</th><th>Black hires vs. no law</th><th>Days empty per hire</th></tr>`
+    + rows.map(([g, name]) => { const h = r.hires[g];
+      return `<tr><td>${name}</td><td>${fmt(h.with_record, "pct")}</td><td>${g === "R0" ? "–" : fmt(h.black_hires_change, "pctchange")}</td><td>${h.days_empty_per_hire.toFixed(1)}</td></tr>`; }).join("");
+
+  const met = r.targets.filter(t => t.met).length;
+  const startMet = s0 ? s0.targets.filter(t => t.met).length : met;
+  const pill = $("#metpill"); pill.textContent = `${met} of ${r.targets.length} match`; pill.classList.toggle("bad", met < startMet);
+  const broken = startMet - met;
+  $("#untuned").hidden = broken <= 0;
+  $("#untuned").textContent = broken > 0 ? `${broken} study number${broken > 1 ? "s no longer match" : " no longer matches"}, so these figures aren't from a model tuned to the studies. Treat them as "what if", not as results.` : "";
+  $("#costs").classList.toggle("untuned", broken > 0);
+  $("#hires").classList.toggle("untuned", broken > 0);
+  $("#targets").innerHTML = header() + r.targets.map(trow).join("");
+  $("#checks").innerHTML = r.checks.length ? r.checks.map(trow).join("") : `<div class="foot">None in this version.</div>`;
+  document.querySelectorAll("#targets .trow[data-knob]").forEach(row => {
+    row.onclick = () => { const v = views[row.dataset.knob]; if (!v) return;
+      if (v.el.hidden) { state.kind = "all"; pressFilter(); paintChrome(); }
+      v.el.scrollIntoView({ behavior: "smooth", block: "center" }); v.el.classList.remove("flash"); void v.el.offsetWidth; v.el.classList.add("flash"); };
+    row.onmouseenter = () => views[row.dataset.knob] && views[row.dataset.knob].el.classList.add("hl");
+    row.onmouseleave = () => views[row.dataset.knob] && views[row.dataset.knob].el.classList.remove("hl");
+  });
+}
+
+const header = () => `<div class="trow head"><span>Target</span><span class="v">Study</span><span class="v">Model</span><span class="v">Margin</span></div>`;
+function trow(t) {
+  const g = Math.max(-6, Math.min(6, t.gap));
+  const cls = t.met ? "ok" : Math.abs(t.gap) <= 2 ? "near" : "far";
+  const off = t.met ? "within" : `${Math.abs(t.gap) >= 100 ? Math.round(Math.abs(t.gap)) : Math.abs(t.gap).toFixed(1)}\u00d7 out`;
+  const margin = t.has_se ? `the study's margin is \u00b1${fmt(t.scale, t.fmt)} (2 standard errors)` : `no published error, so our tolerance of \u00b1${fmt(t.scale, t.fmt)}`;
+  return `<div class="trow" data-knob="${t.knob}" data-target="${t.target}" title="${t.source}: ${margin}. ${t.met ? "Within it." : "Outside it by " + Math.abs(t.gap).toFixed(1) + " times."}">
+    <span class="tl"><b>${t.label}</b><small>${t.source}</small></span>
+    <span class="v goal">${fmt(t.goal, t.fmt)}</span><span class="v">${fmt(t.reached, t.fmt)}</span>
+    <span><span class="gap" aria-label="${off}"><span class="band"></span><span class="mid"></span><span class="pt ${cls}" style="left:${50 + g * (50 / 6)}%"></span></span>
+      <span class="v" style="display:block;font-size:11px;color:var(--muted)">${off}</span></span></div>`;
+}
+
+function highlightTarget(knobId, on) {
+  document.querySelectorAll(`#targets .trow[data-knob="${knobId}"]`).forEach(r => r.classList.toggle("hl", on));
+}
+
+function pressFilter() {
+  document.querySelectorAll("#filters [data-kind]").forEach(b => b.setAttribute("aria-pressed", b.dataset.kind === state.kind));
+}
+
+// --- Start ------------------------------------------------------------------------
+document.querySelectorAll("#filters [data-kind]").forEach(b => b.onclick = () => { state.kind = b.dataset.kind; pressFilter(); paintChrome(); });
+$("#reset").onclick = () => { for (const id in knobs) setValue(id, state.start[id], false); schedule(); };
+
+(async () => {
+  try {
+    state.cat = await (await fetch("/api/catalogue")).json();
+    buildKnobs();
+    await load(state.cat.sectors[0].id);
+  } catch (e) { setStatus("err", "Couldn't load: " + e.message + ". Is explorer.py running?"); }
+})();
+</script>
+</body>
+</html>

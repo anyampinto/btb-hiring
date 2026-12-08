@@ -1,0 +1,1188 @@
+====================================================================================================
+Calibration 2026-11-30 22:53:50  (inputs 5e3c19844f9b)
+Values fitted per sector (SPEC.md Section 4). Status: met, missed, or unreachable within the bounds.
+
+Retail trade: 4 round(s)
+                      value  fitted                   bounds  at bound
+         applicants_per_day      40              0.2 to 40.0      True
+          resume_separation   0.629 0.0 to 0.628970902033151      True
+          offer_accept_rate   0.542             0.542 to 1.0      True
+      apply_rate_minor_misd  0.3393            0.0001 to 1.0     False
+    apply_rate_serious_misd  0.3384            0.0001 to 1.0     False
+          apply_rate_felony   0.066            0.0001 to 1.0     False
+  record_penalty_minor_misd   20.59             0.0 to 300.0     False
+record_penalty_serious_misd   18.62             0.0 to 300.0     False
+      record_penalty_felony    30.2             0.0 to 300.0     False
+         screen_logit_scale   3.736              0.1 to 20.0     False
+            group_b_penalty   2.716             0.0 to 100.0     False
+                 bias_kappa   5.183             0.05 to 50.0     False
+          days_to_interview       6                  3 to 14     False
+                  target  goal  reached        gap      status
+     applicants_per_hire 17.44    9.203      -8.24 unreachable
+  applicant_to_interview 0.147   0.3697     0.2227 unreachable
+    start_rate_no_record 0.542   0.5382  -0.003798         met
+  offer_share_minor_misd 0.019  0.01883   -0.00017         met
+offer_share_serious_misd 0.042  0.04181 -0.0001926         met
+      offer_share_felony 0.006 0.005873 -0.0001271         met
+  start_ratio_minor_misd  0.83   0.8301  0.0001131         met
+start_ratio_serious_misd  0.86   0.8621   0.002082         met
+      start_ratio_felony  0.74   0.7344  -0.005626         met
+           record_effect  0.63   0.6263  -0.003656         met
+             race_gap_R0  0.07  0.07447   0.004468         met
+             race_gap_R1  0.43   0.4309  0.0009064         met
+    vacant_days_per_hire 29.84    29.97     0.1245         met
+
+Accommodation and food services: 5 round(s)
+                      value  fitted                   bounds  at bound
+         applicants_per_day      40              0.2 to 40.0      True
+          resume_separation   0.629 0.0 to 0.628970902033151      True
+          offer_accept_rate  0.5485             0.542 to 1.0     False
+      apply_rate_minor_misd  0.3346            0.0001 to 1.0     False
+    apply_rate_serious_misd  0.3302            0.0001 to 1.0     False
+          apply_rate_felony 0.06557            0.0001 to 1.0     False
+  record_penalty_minor_misd   21.35             0.0 to 300.0     False
+record_penalty_serious_misd   19.01             0.0 to 300.0     False
+      record_penalty_felony   31.64             0.0 to 300.0     False
+         screen_logit_scale   3.757              0.1 to 20.0     False
+            group_b_penalty   2.311             0.0 to 100.0     False
+                 bias_kappa   5.755             0.05 to 50.0     False
+          days_to_interview       7                  3 to 14     False
+                  target  goal  reached        gap      status
+     applicants_per_hire 27.21    9.627     -17.58 unreachable
+  applicant_to_interview 0.147   0.3445     0.1975 unreachable
+    start_rate_no_record 0.542   0.5428  0.0008356         met
+  offer_share_minor_misd 0.019  0.01901  5.725e-06         met
+offer_share_serious_misd 0.042  0.04175 -0.0002489         met
+      offer_share_felony 0.006  0.00604  3.983e-05         met
+  start_ratio_minor_misd  0.83   0.8299   -0.00011         met
+start_ratio_serious_misd  0.86   0.8544  -0.005607         met
+      start_ratio_felony  0.74   0.7455   0.005489         met
+           record_effect  0.63    0.624  -0.006046         met
+             race_gap_R0  0.07  0.06697  -0.003033         met
+             race_gap_R1  0.43   0.4312   0.001249         met
+    vacant_days_per_hire 32.97    32.74    -0.2281         met
+
+Health care and social assistance: 10 round(s)
+                      value  fitted                   bounds  at bound
+         applicants_per_day      40              0.2 to 40.0      True
+          resume_separation   0.629 0.0 to 0.628970902033151      True
+          offer_accept_rate  0.6336             0.542 to 1.0     False
+      apply_rate_minor_misd  0.3152            0.0001 to 1.0     False
+    apply_rate_serious_misd  0.3178            0.0001 to 1.0     False
+          apply_rate_felony 0.06043            0.0001 to 1.0     False
+  record_penalty_minor_misd   29.31             0.0 to 300.0     False
+record_penalty_serious_misd   25.16             0.0 to 300.0     False
+      record_penalty_felony    42.3             0.0 to 300.0     False
+         screen_logit_scale   3.774              0.1 to 20.0     False
+            group_b_penalty   3.451             0.0 to 100.0     False
+                 bias_kappa   5.995             0.05 to 50.0     False
+          days_to_interview      12                  3 to 14     False
+                  target  goal  reached        gap      status
+     applicants_per_hire 26.16    17.97     -8.195 unreachable
+  applicant_to_interview 0.147   0.2293    0.08231 unreachable
+    start_rate_no_record 0.542   0.5638    0.02181      missed
+  offer_share_minor_misd 0.019  0.01874 -0.0002553      missed
+offer_share_serious_misd 0.042  0.04206  6.293e-05         met
+      offer_share_felony 0.006 0.005937 -6.258e-05         met
+  start_ratio_minor_misd  0.83   0.8505    0.02045      missed
+start_ratio_serious_misd  0.86   0.8702    0.01025      missed
+      start_ratio_felony  0.74   0.7553    0.01533      missed
+           record_effect  0.63    0.677    0.04697      missed
+             race_gap_R0  0.07  0.07636   0.006358      missed
+             race_gap_R1  0.43   0.4655     0.0355      missed
+    vacant_days_per_hire 59.02    59.12     0.1064         met
+
+====================================================================================================
+Calibration 2026-12-01 13:10:31  (inputs 7a23ba38d0ff)
+Values fitted per sector (SPEC.md Section 4). Status: met, missed, or unreachable within the bounds.
+
+Retail trade: 8 round(s)
+                      value  fitted                   bounds  at bound
+         applicants_per_day  0.7162              0.2 to 40.0     False
+          resume_separation   0.629 0.0 to 0.628970902033151      True
+          offer_accept_rate   0.542             0.542 to 1.0     False
+      apply_rate_minor_misd  0.3176            0.0001 to 1.0     False
+    apply_rate_serious_misd  0.3178            0.0001 to 1.0     False
+          apply_rate_felony 0.06043            0.0001 to 1.0     False
+  record_penalty_minor_misd   41.76             0.0 to 300.0     False
+record_penalty_serious_misd   37.85             0.0 to 300.0     False
+      record_penalty_felony   55.12             0.0 to 300.0     False
+         screen_logit_scale   1.558              0.1 to 20.0     False
+            group_b_penalty   4.559             0.0 to 100.0     False
+                 bias_kappa   7.025             0.05 to 50.0     False
+          days_to_interview       3                  3 to 14      True
+                  target  goal  reached        gap      status
+     applicants_per_hire 17.44     16.7    -0.7388         met
+  applicant_to_interview 0.147   0.3423     0.1953 unreachable
+    start_rate_no_record 0.542   0.5382  -0.003785         met
+  offer_share_minor_misd 0.019    0.019 -4.602e-06         met
+offer_share_serious_misd 0.042  0.04231  0.0003133         met
+      offer_share_felony 0.006 0.006001  1.053e-06         met
+  start_ratio_minor_misd  0.83   0.8319    0.00192         met
+start_ratio_serious_misd  0.86    0.858  -0.002038         met
+      start_ratio_felony  0.74   0.7454   0.005356         met
+           record_effect  0.63   0.6369   0.006934         met
+             race_gap_R0  0.07  0.06568  -0.004322         met
+             race_gap_R1  0.43   0.4261  -0.003858         met
+    vacant_days_per_hire 29.84    46.56      16.72 unreachable
+
+Accommodation and food services: 8 round(s)
+                      value  fitted                   bounds  at bound
+         applicants_per_day   2.309              0.2 to 40.0     False
+          resume_separation   0.629 0.0 to 0.628970902033151      True
+          offer_accept_rate   0.542             0.542 to 1.0     False
+      apply_rate_minor_misd  0.3405            0.0001 to 1.0     False
+    apply_rate_serious_misd  0.3393            0.0001 to 1.0     False
+          apply_rate_felony 0.06547            0.0001 to 1.0     False
+  record_penalty_minor_misd   29.91             0.0 to 300.0     False
+record_penalty_serious_misd   29.16             0.0 to 300.0     False
+      record_penalty_felony   54.68             0.0 to 300.0     False
+         screen_logit_scale   1.435              0.1 to 20.0     False
+            group_b_penalty   3.306             0.0 to 100.0     False
+                 bias_kappa    5.68             0.05 to 50.0     False
+          days_to_interview       3                  3 to 14      True
+                  target  goal  reached        gap      status
+     applicants_per_hire 27.21    26.58    -0.6337         met
+  applicant_to_interview 0.147   0.2174    0.07039 unreachable
+    start_rate_no_record 0.542   0.5382  -0.003759         met
+  offer_share_minor_misd 0.019    0.019  1.421e-06         met
+offer_share_serious_misd 0.042  0.04214  0.0001413         met
+      offer_share_felony 0.006 0.005884 -0.0001155         met
+  start_ratio_minor_misd  0.83   0.8306  0.0005819         met
+start_ratio_serious_misd  0.86    0.866   0.006044         met
+      start_ratio_felony  0.74   0.7415   0.001491         met
+           record_effect  0.63   0.6334   0.003367         met
+             race_gap_R0  0.07  0.07449   0.004487         met
+             race_gap_R1  0.43   0.4299 -0.0001026         met
+    vacant_days_per_hire 32.97    35.39      2.423 unreachable
+
+Health care and social assistance: 7 round(s)
+                      value  fitted                   bounds  at bound
+         applicants_per_day  0.4483              0.2 to 40.0     False
+          resume_separation   0.629 0.0 to 0.628970902033151      True
+          offer_accept_rate   0.542             0.542 to 1.0     False
+      apply_rate_minor_misd  0.3196            0.0001 to 1.0     False
+    apply_rate_serious_misd  0.3188            0.0001 to 1.0     False
+          apply_rate_felony 0.06043            0.0001 to 1.0     False
+  record_penalty_minor_misd   55.11             0.0 to 300.0     False
+record_penalty_serious_misd      55             0.0 to 300.0     False
+      record_penalty_felony   97.24             0.0 to 300.0     False
+         screen_logit_scale  0.8084              0.1 to 20.0     False
+            group_b_penalty    4.54             0.0 to 100.0     False
+                 bias_kappa   9.446             0.05 to 50.0     False
+          days_to_interview       3                  3 to 14      True
+                  target  goal  reached        gap      status
+     applicants_per_hire 26.16    26.65       0.49         met
+  applicant_to_interview 0.147   0.1635    0.01654 unreachable
+    start_rate_no_record 0.542   0.5374  -0.004576         met
+  offer_share_minor_misd 0.019  0.01903  2.934e-05         met
+offer_share_serious_misd 0.042  0.04225  0.0002499         met
+      offer_share_felony 0.006  0.00596 -3.952e-05         met
+  start_ratio_minor_misd  0.83   0.8265  -0.003458         met
+start_ratio_serious_misd  0.86   0.8524  -0.007566         met
+      start_ratio_felony  0.74   0.7368   -0.00321         met
+           record_effect  0.63   0.6248  -0.005152         met
+             race_gap_R0  0.07  0.07131   0.001306         met
+             race_gap_R1  0.43   0.4317   0.001748         met
+    vacant_days_per_hire 59.02    79.57      20.55 unreachable
+
+====================================================================================================
+Calibration 2026-12-01 16:41:30, hiring world  (inputs 2b470db19cd1)
+Values fitted per sector (SPEC.md Section 4). Status: met, missed, or unreachable within the bounds.
+
+Retail trade: 10 round(s); kept round 5, the best
+                      value  fitted                   bounds  at bound
+         applicants_per_day  0.5682              0.2 to 40.0     False
+          resume_separation   0.629 0.0 to 0.628970902033151      True
+          offer_accept_rate   0.542             0.542 to 1.0      True
+      apply_rate_minor_misd  0.2745            0.0001 to 1.0     False
+    apply_rate_serious_misd  0.2788            0.0001 to 1.0     False
+          apply_rate_felony 0.05191            0.0001 to 1.0     False
+  record_penalty_minor_misd   42.64             0.0 to 300.0     False
+record_penalty_serious_misd    42.6             0.0 to 300.0     False
+      record_penalty_felony   60.22             0.0 to 300.0     False
+              box_attention       0               0.0 to 1.0      True
+            group_b_penalty       0             0.0 to 100.0      True
+                 bias_kappa       1             0.05 to 50.0     False
+          days_to_interview       4                  3 to 14     False
+                  target    goal  reached        gap      status
+     applicants_per_hire   17.44    16.37     -1.074      missed
+  applicant_to_interview   0.147   0.2297    0.08273 unreachable
+    start_rate_no_record   0.542   0.5361  -0.005903      missed
+  offer_share_minor_misd   0.019  0.01848 -0.0005176      missed
+offer_share_serious_misd   0.042  0.04178 -0.0002195         met
+      offer_share_felony   0.006 0.006035  3.537e-05         met
+  start_ratio_minor_misd    0.83   0.8545     0.0245      missed
+start_ratio_serious_misd    0.86   0.8662   0.006179         met
+      start_ratio_felony    0.74   0.7452   0.005191         met
+ offer_change_any_record -0.0053        0     0.0053 unreachable
+             race_gap_R0    0.07    0.253      0.183 unreachable
+    group_b_hires_change   -0.07        0       0.07 unreachable
+    vacant_days_per_hire   29.84    51.35      21.51 unreachable
+
+Accommodation and food services: 4 round(s)
+                      value  fitted                   bounds  at bound
+         applicants_per_day   1.405              0.2 to 40.0     False
+          resume_separation   0.511 0.0 to 0.628970902033151     False
+          offer_accept_rate   0.542             0.542 to 1.0     False
+      apply_rate_minor_misd  0.2648            0.0001 to 1.0     False
+    apply_rate_serious_misd  0.2603            0.0001 to 1.0     False
+          apply_rate_felony  0.0483            0.0001 to 1.0     False
+  record_penalty_minor_misd    36.6             0.0 to 300.0     False
+record_penalty_serious_misd   20.02             0.0 to 300.0     False
+      record_penalty_felony   42.25             0.0 to 300.0     False
+              box_attention       0               0.0 to 1.0      True
+            group_b_penalty       0             0.0 to 100.0      True
+                 bias_kappa       1             0.05 to 50.0     False
+          days_to_interview       3                  3 to 14      True
+                  target    goal  reached        gap      status
+     applicants_per_hire   27.21    26.74    -0.4724         met
+  applicant_to_interview   0.147   0.1467 -0.0002549         met
+    start_rate_no_record   0.542   0.5386  -0.003367         met
+  offer_share_minor_misd   0.019  0.01907  6.741e-05         met
+offer_share_serious_misd   0.042  0.04172 -0.0002835         met
+      offer_share_felony   0.006 0.006155  0.0001547         met
+  start_ratio_minor_misd    0.83   0.8288  -0.001175         met
+start_ratio_serious_misd    0.86   0.8515  -0.008524         met
+      start_ratio_felony    0.74   0.7418   0.001761         met
+ offer_change_any_record -0.0053        0     0.0053 unreachable
+             race_gap_R0    0.07   0.1445     0.0745 unreachable
+    group_b_hires_change   -0.07        0       0.07 unreachable
+    vacant_days_per_hire   32.97    38.43      5.462 unreachable
+
+Health care and social assistance: 5 round(s)
+                      value  fitted                   bounds  at bound
+         applicants_per_day   0.366              0.2 to 40.0     False
+          resume_separation   0.629 0.0 to 0.628970902033151      True
+          offer_accept_rate   0.542             0.542 to 1.0     False
+      apply_rate_minor_misd  0.2837            0.0001 to 1.0     False
+    apply_rate_serious_misd  0.2809            0.0001 to 1.0     False
+          apply_rate_felony 0.05191            0.0001 to 1.0     False
+  record_penalty_minor_misd   61.23             0.0 to 300.0     False
+record_penalty_serious_misd   49.75             0.0 to 300.0     False
+      record_penalty_felony   90.21             0.0 to 300.0     False
+              box_attention       0               0.0 to 1.0      True
+            group_b_penalty   15.01             0.0 to 100.0     False
+                 bias_kappa       1             0.05 to 50.0     False
+          days_to_interview       3                  3 to 14      True
+                  target    goal  reached        gap      status
+     applicants_per_hire   26.16    26.76     0.5922         met
+  applicant_to_interview   0.147   0.1488   0.001843 unreachable
+    start_rate_no_record   0.542   0.5387  -0.003263         met
+  offer_share_minor_misd   0.019   0.0189 -9.812e-05         met
+offer_share_serious_misd   0.042  0.04166 -0.0003405         met
+      offer_share_felony   0.006 0.005958 -4.192e-05         met
+  start_ratio_minor_misd    0.83   0.8296 -0.0004127         met
+start_ratio_serious_misd    0.86   0.8549  -0.005134         met
+      start_ratio_felony    0.74   0.7438   0.003787         met
+ offer_change_any_record -0.0053        0     0.0053 unreachable
+             race_gap_R0    0.07  0.06756  -0.002437         met
+    group_b_hires_change   -0.07        0       0.07 unreachable
+    vacant_days_per_hire   59.02    92.71      33.69 unreachable
+
+====================================================================================================
+Calibration 2026-12-01 16:41:43, audit world  (inputs 8389e644fe8c)
+Values fitted per sector (SPEC.md Section 4). Status: met, missed, or unreachable within the bounds.
+
+Retail trade: 4 round(s)
+                      value  fitted                   bounds  at bound
+         applicants_per_day  0.5828              0.2 to 40.0     False
+          resume_separation   0.629 0.0 to 0.628970902033151      True
+          offer_accept_rate  0.5477             0.542 to 1.0     False
+      apply_rate_minor_misd  0.2962            0.0001 to 1.0     False
+    apply_rate_serious_misd  0.2955            0.0001 to 1.0     False
+          apply_rate_felony  0.0546            0.0001 to 1.0     False
+  record_penalty_minor_misd   42.47             0.0 to 300.0     False
+record_penalty_serious_misd   42.36             0.0 to 300.0     False
+      record_penalty_felony   60.04             0.0 to 300.0     False
+              box_attention  0.4359               0.0 to 1.0     False
+            group_b_penalty       0             0.0 to 100.0      True
+                 bias_kappa   1.987             0.05 to 50.0     False
+          days_to_interview       4                  3 to 14     False
+                  target  goal  reached        gap      status
+     applicants_per_hire 17.44    16.72     -0.726         met
+  applicant_to_interview 0.147   0.2264    0.07944 unreachable
+    start_rate_no_record 0.542   0.5421   0.000125         met
+  offer_share_minor_misd 0.019  0.01892 -8.151e-05         met
+offer_share_serious_misd 0.042    0.042  3.827e-06         met
+      offer_share_felony 0.006 0.005925  -7.48e-05         met
+  start_ratio_minor_misd  0.83   0.8314    0.00136         met
+start_ratio_serious_misd  0.86   0.8583  -0.001704         met
+      start_ratio_felony  0.74   0.7365  -0.003546         met
+           record_effect  0.63   0.6275   -0.00245         met
+             race_gap_R0  0.07   0.3492     0.2792 unreachable
+             race_gap_R1  0.43   0.4299 -9.553e-05         met
+    vacant_days_per_hire 29.84    51.18      21.34 unreachable
+
+Accommodation and food services: 4 round(s)
+                      value  fitted                   bounds  at bound
+         applicants_per_day   1.405              0.2 to 40.0     False
+          resume_separation   0.511 0.0 to 0.628970902033151     False
+          offer_accept_rate   0.542             0.542 to 1.0     False
+      apply_rate_minor_misd  0.2818            0.0001 to 1.0     False
+    apply_rate_serious_misd  0.2768            0.0001 to 1.0     False
+          apply_rate_felony 0.05081            0.0001 to 1.0     False
+  record_penalty_minor_misd   35.02             0.0 to 300.0     False
+record_penalty_serious_misd   19.53             0.0 to 300.0     False
+      record_penalty_felony   52.68             0.0 to 300.0     False
+              box_attention  0.5203               0.0 to 1.0     False
+            group_b_penalty       0             0.0 to 100.0      True
+                 bias_kappa   2.155             0.05 to 50.0     False
+          days_to_interview       3                  3 to 14      True
+                  target  goal  reached        gap      status
+     applicants_per_hire 27.21    26.92    -0.2908         met
+  applicant_to_interview 0.147   0.1458  -0.001221         met
+    start_rate_no_record 0.542   0.5385  -0.003486         met
+  offer_share_minor_misd 0.019  0.01917  0.0001683         met
+offer_share_serious_misd 0.042   0.0419 -0.0001016         met
+      offer_share_felony 0.006 0.006008  7.676e-06         met
+  start_ratio_minor_misd  0.83   0.8378   0.007776         met
+start_ratio_serious_misd  0.86   0.8594 -0.0006367         met
+      start_ratio_felony  0.74   0.7421   0.002144         met
+           record_effect  0.63    0.638   0.008042         met
+             race_gap_R0  0.07   0.2101     0.1401 unreachable
+             race_gap_R1  0.43    0.428  -0.002035         met
+    vacant_days_per_hire 32.97    38.49      5.522 unreachable
+
+Health care and social assistance: 10 round(s)
+                      value  fitted                   bounds  at bound
+         applicants_per_day   0.366              0.2 to 40.0     False
+          resume_separation    0.62 0.0 to 0.628970902033151     False
+          offer_accept_rate   0.542             0.542 to 1.0     False
+      apply_rate_minor_misd  0.3116            0.0001 to 1.0     False
+    apply_rate_serious_misd  0.3108            0.0001 to 1.0     False
+          apply_rate_felony 0.06043            0.0001 to 1.0     False
+  record_penalty_minor_misd   63.14             0.0 to 300.0     False
+record_penalty_serious_misd   62.97             0.0 to 300.0     False
+      record_penalty_felony     103             0.0 to 300.0     False
+              box_attention  0.8986               0.0 to 1.0     False
+            group_b_penalty   3.975             0.0 to 100.0     False
+                 bias_kappa   4.332             0.05 to 50.0     False
+          days_to_interview       3                  3 to 14      True
+                  target  goal  reached        gap      status
+     applicants_per_hire 26.16    26.58      0.412         met
+  applicant_to_interview 0.147   0.1473  0.0003081         met
+    start_rate_no_record 0.542   0.5375  -0.004464         met
+  offer_share_minor_misd 0.019  0.01886 -0.0001445         met
+offer_share_serious_misd 0.042  0.04186  -0.000136         met
+      offer_share_felony 0.006 0.006086  8.568e-05         met
+  start_ratio_minor_misd  0.83   0.8113   -0.01872      missed
+start_ratio_serious_misd  0.86   0.8439   -0.01608      missed
+      start_ratio_felony  0.74   0.7443   0.004305         met
+           record_effect  0.63   0.5745   -0.05553      missed
+             race_gap_R0  0.07  0.06729  -0.002707         met
+             race_gap_R1  0.43    0.428  -0.002039         met
+    vacant_days_per_hire 59.02    91.93      32.92 unreachable
+
+====================================================================================================
+Calibration 2026-12-01 16:44:12, hiring_max world  (inputs 2964d3d84911)
+Values fitted per sector (SPEC.md Section 4). Status: met, missed, or unreachable within the bounds.
+
+Retail trade: 5 round(s)
+                      value  fitted                   bounds  at bound
+         applicants_per_day  0.5828              0.2 to 40.0     False
+          resume_separation   0.629 0.0 to 0.628970902033151      True
+          offer_accept_rate  0.5484             0.542 to 1.0     False
+      apply_rate_minor_misd  0.3019            0.0001 to 1.0     False
+    apply_rate_serious_misd  0.3021            0.0001 to 1.0     False
+          apply_rate_felony 0.05744            0.0001 to 1.0     False
+  record_penalty_minor_misd   42.52             0.0 to 300.0     False
+record_penalty_serious_misd   42.36             0.0 to 300.0     False
+      record_penalty_felony   60.04             0.0 to 300.0     False
+              box_attention  0.4031               0.0 to 1.0     False
+            group_b_penalty       0             0.0 to 100.0      True
+                 bias_kappa   2.102             0.05 to 50.0     False
+          days_to_interview       4                  3 to 14     False
+                     target   goal  reached        gap      status
+        applicants_per_hire  17.44    16.72    -0.7205         met
+     applicant_to_interview  0.147   0.2246    0.07756 unreachable
+       start_rate_no_record  0.542   0.5427  0.0007253         met
+     offer_share_minor_misd  0.019  0.01897 -2.953e-05         met
+   offer_share_serious_misd  0.042  0.04226  0.0002578         met
+         offer_share_felony  0.006 0.006109  0.0001088         met
+     start_ratio_minor_misd   0.83   0.8236  -0.006362         met
+   start_ratio_serious_misd   0.86   0.8653   0.005301         met
+         start_ratio_felony   0.74   0.7466   0.006613         met
+offer_change_any_record_max 0.0121  0.01217  6.897e-05         met
+                race_gap_R0   0.07   0.3958     0.3258 unreachable
+       group_b_hires_change  -0.07 -0.07116  -0.001161         met
+       vacant_days_per_hire  29.84    51.08      21.24 unreachable
+
+Accommodation and food services: 10 round(s); kept round 2, the best
+                      value  fitted                   bounds  at bound
+         applicants_per_day   1.405              0.2 to 40.0     False
+          resume_separation   0.511 0.0 to 0.628970902033151     False
+          offer_accept_rate   0.542             0.542 to 1.0     False
+      apply_rate_minor_misd  0.3452            0.0001 to 1.0     False
+    apply_rate_serious_misd  0.2914            0.0001 to 1.0     False
+          apply_rate_felony 0.05346            0.0001 to 1.0     False
+  record_penalty_minor_misd   37.03             0.0 to 300.0     False
+record_penalty_serious_misd   23.79             0.0 to 300.0     False
+      record_penalty_felony   53.21             0.0 to 300.0     False
+              box_attention  0.4344               0.0 to 1.0     False
+            group_b_penalty       0             0.0 to 100.0      True
+                 bias_kappa   1.708             0.05 to 50.0     False
+          days_to_interview       3                  3 to 14      True
+                     target   goal  reached        gap      status
+        applicants_per_hire  27.21    27.01    -0.1963         met
+     applicant_to_interview  0.147   0.1457   -0.00128         met
+       start_rate_no_record  0.542   0.5379  -0.004061         met
+     offer_share_minor_misd  0.019  0.02233   0.003332      missed
+   offer_share_serious_misd  0.042  0.04197 -3.213e-05         met
+         offer_share_felony  0.006 0.005982  -1.84e-05         met
+     start_ratio_minor_misd   0.83    0.826  -0.004024         met
+   start_ratio_serious_misd   0.86   0.8377   -0.02231      missed
+         start_ratio_felony   0.74   0.6274    -0.1126      missed
+offer_change_any_record_max 0.0121  0.01274  0.0006405      missed
+                race_gap_R0   0.07   0.2643     0.1943 unreachable
+       group_b_hires_change  -0.07 -0.06913  0.0008704         met
+       vacant_days_per_hire  32.97    38.62      5.651 unreachable
+
+Health care and social assistance: 10 round(s); kept round 2, the best
+                      value  fitted                   bounds  at bound
+         applicants_per_day   0.366              0.2 to 40.0     False
+          resume_separation   0.629 0.0 to 0.628970902033151      True
+          offer_accept_rate   0.542             0.542 to 1.0     False
+      apply_rate_minor_misd  0.3278            0.0001 to 1.0     False
+    apply_rate_serious_misd  0.2738            0.0001 to 1.0     False
+          apply_rate_felony 0.04934            0.0001 to 1.0     False
+  record_penalty_minor_misd   59.18             0.0 to 300.0     False
+record_penalty_serious_misd   42.93             0.0 to 300.0     False
+      record_penalty_felony    73.4             0.0 to 300.0     False
+              box_attention  0.6406               0.0 to 1.0     False
+            group_b_penalty   7.434             0.0 to 100.0     False
+                 bias_kappa   2.203             0.05 to 50.0     False
+          days_to_interview       3                  3 to 14      True
+                     target   goal  reached       gap      status
+        applicants_per_hire  26.16    26.05   -0.1131         met
+     applicant_to_interview  0.147   0.1489  0.001936 unreachable
+       start_rate_no_record  0.542   0.5385 -0.003458         met
+     offer_share_minor_misd  0.019   0.0226  0.003603      missed
+   offer_share_serious_misd  0.042  0.04203 2.662e-05         met
+         offer_share_felony  0.006  0.00602 1.978e-05         met
+     start_ratio_minor_misd   0.83   0.8006  -0.02937      missed
+   start_ratio_serious_misd   0.86   0.8562 -0.003831         met
+         start_ratio_felony   0.74   0.7208   -0.0192      missed
+offer_change_any_record_max 0.0121  0.01217 7.297e-05         met
+                race_gap_R0   0.07  0.02898  -0.04102      missed
+       group_b_hires_change  -0.07 -0.01607   0.05393      missed
+       vacant_days_per_hire  59.02    90.43     31.41 unreachable
+
+====================================================================================================
+Calibration 2026-12-02 18:14:47, audit world  (inputs a6f22db01d98)
+Values fitted per sector (SPEC.md Section 4). Status: met, missed, or unreachable within the bounds.
+
+Retail trade: 10 round(s)
+                      value  fitted                   bounds  at bound
+         applicants_per_day  0.5977              0.2 to 40.0     False
+          resume_separation   0.629 0.0 to 0.628970902033151      True
+          offer_accept_rate   0.542             0.542 to 1.0     False
+      apply_rate_minor_misd   0.294            0.0001 to 1.0     False
+    apply_rate_serious_misd  0.2986            0.0001 to 1.0     False
+          apply_rate_felony  0.0546            0.0001 to 1.0     False
+  record_penalty_minor_misd   39.84             0.0 to 300.0     False
+record_penalty_serious_misd    37.5             0.0 to 300.0     False
+      record_penalty_felony   60.94             0.0 to 300.0     False
+              box_attention  0.4625               0.0 to 1.0     False
+            group_b_penalty       0             0.0 to 100.0      True
+                 bias_kappa   1.989             0.05 to 50.0     False
+          days_to_interview       3                  3 to 14      True
+                  target  goal  reached       gap      status within study error
+     applicants_per_hire 17.44    19.01      1.57      missed                 no
+  applicant_to_interview 0.147   0.2289   0.08189 unreachable                 no
+    start_rate_no_record 0.542    0.538 -0.004021         met                yes
+  offer_share_minor_misd 0.019  0.01939 0.0003931      missed                yes
+offer_share_serious_misd 0.042  0.04384  0.001839      missed                yes
+      offer_share_felony 0.006 0.006252 0.0002521      missed                yes
+  start_ratio_minor_misd  0.83   0.8262 -0.003814         met                yes
+start_ratio_serious_misd  0.86    0.854  -0.00604         met                yes
+      start_ratio_felony  0.74   0.7047  -0.03527      missed                yes
+           record_effect  0.63   0.5976  -0.03235      missed                yes
+             race_gap_R0  0.07   0.2572    0.1872 unreachable                yes
+             race_gap_R1  0.43   0.2827   -0.1473      missed                yes
+    vacant_days_per_hire 29.84    51.93     22.09 unreachable                 no
+
+Accommodation and food services: 5 round(s)
+                      value  fitted                   bounds  at bound
+         applicants_per_day   1.147              0.2 to 40.0     False
+          resume_separation   0.608 0.0 to 0.628970902033151     False
+          offer_accept_rate   0.542             0.542 to 1.0     False
+      apply_rate_minor_misd  0.2837            0.0001 to 1.0     False
+    apply_rate_serious_misd  0.2809            0.0001 to 1.0     False
+          apply_rate_felony 0.05081            0.0001 to 1.0     False
+  record_penalty_minor_misd   35.48             0.0 to 300.0     False
+record_penalty_serious_misd   31.73             0.0 to 300.0     False
+      record_penalty_felony   50.39             0.0 to 300.0     False
+              box_attention     0.5               0.0 to 1.0     False
+            group_b_penalty       0             0.0 to 100.0      True
+                 bias_kappa   1.681             0.05 to 50.0     False
+          days_to_interview       3                  3 to 14      True
+                  target  goal  reached        gap      status within study error
+     applicants_per_hire 27.21    26.57    -0.6394         met                yes
+  applicant_to_interview 0.147   0.1463 -0.0006658         met                yes
+    start_rate_no_record 0.542   0.5384  -0.003614         met                yes
+  offer_share_minor_misd 0.019  0.01912  0.0001213         met                yes
+offer_share_serious_misd 0.042  0.04214  0.0001432         met                yes
+      offer_share_felony 0.006  0.00594 -6.023e-05         met                yes
+  start_ratio_minor_misd  0.83    0.824  -0.006004         met                yes
+start_ratio_serious_misd  0.86   0.8649   0.004923         met                yes
+      start_ratio_felony  0.74   0.7396 -0.0003508         met                yes
+           record_effect  0.63   0.6287  -0.001308         met                yes
+             race_gap_R0  0.07   0.2409     0.1709 unreachable                yes
+             race_gap_R1  0.43     0.43  -1.85e-05         met                yes
+    vacant_days_per_hire 32.97     42.4      9.435 unreachable                 no
+
+Health care and social assistance: 7 round(s)
+                      value  fitted                   bounds  at bound
+         applicants_per_day   0.366              0.2 to 40.0     False
+          resume_separation    0.62 0.0 to 0.628970902033151     False
+          offer_accept_rate   0.542             0.542 to 1.0     False
+      apply_rate_minor_misd  0.3116            0.0001 to 1.0     False
+    apply_rate_serious_misd  0.3108            0.0001 to 1.0     False
+          apply_rate_felony 0.06043            0.0001 to 1.0     False
+  record_penalty_minor_misd   68.44             0.0 to 300.0     False
+record_penalty_serious_misd      60             0.0 to 300.0     False
+      record_penalty_felony   110.2             0.0 to 300.0     False
+              box_attention   0.932               0.0 to 1.0     False
+            group_b_penalty   2.273             0.0 to 100.0     False
+                 bias_kappa   4.691             0.05 to 50.0     False
+          days_to_interview       3                  3 to 14      True
+                  target  goal  reached        gap      status within study error
+     applicants_per_hire 26.16    26.56     0.3931         met                yes
+  applicant_to_interview 0.147   0.1476   0.000567         met                yes
+    start_rate_no_record 0.542   0.5383  -0.003699         met                yes
+  offer_share_minor_misd 0.019  0.01884 -0.0001632         met                yes
+offer_share_serious_misd 0.042  0.04182 -0.0001776         met                yes
+      offer_share_felony 0.006 0.006075  7.549e-05         met                yes
+  start_ratio_minor_misd  0.83   0.8227  -0.007343         met                yes
+start_ratio_serious_misd  0.86    0.856   -0.00404         met                yes
+      start_ratio_felony  0.74   0.7413   0.001302         met                yes
+           record_effect  0.63   0.6395   0.009511         met                yes
+             race_gap_R0  0.07   0.0688  -0.001202         met                yes
+             race_gap_R1  0.43   0.4253  -0.004673         met                yes
+    vacant_days_per_hire 59.02    91.89      32.88 unreachable                 no
+
+====================================================================================================
+Calibration 2026-12-02 18:21:28, hiring_max world  (inputs 7b63eda7f447)
+Values fitted per sector (SPEC.md Section 4). Status: met, missed, or unreachable within the bounds.
+
+Retail trade: 4 round(s)
+                      value  fitted                   bounds  at bound
+         applicants_per_day  0.5828              0.2 to 40.0     False
+          resume_separation   0.629 0.0 to 0.628970902033151      True
+          offer_accept_rate   0.542             0.542 to 1.0     False
+      apply_rate_minor_misd  0.3057            0.0001 to 1.0     False
+    apply_rate_serious_misd  0.3021            0.0001 to 1.0     False
+          apply_rate_felony 0.05744            0.0001 to 1.0     False
+  record_penalty_minor_misd   39.84             0.0 to 300.0     False
+record_penalty_serious_misd    37.5             0.0 to 300.0     False
+      record_penalty_felony   60.94             0.0 to 300.0     False
+              box_attention  0.4391               0.0 to 1.0     False
+            group_b_penalty       0             0.0 to 100.0      True
+                 bias_kappa   2.201             0.05 to 50.0     False
+          days_to_interview       4                  3 to 14     False
+                     target   goal  reached       gap      status within study error
+        applicants_per_hire  17.44    16.55   -0.8888         met                yes
+     applicant_to_interview  0.147   0.2249   0.07792 unreachable                 no
+       start_rate_no_record  0.542   0.5383 -0.003718         met                yes
+     offer_share_minor_misd  0.019  0.01915 0.0001527         met                yes
+   offer_share_serious_misd  0.042  0.04213 0.0001265         met                yes
+         offer_share_felony  0.006 0.006083 8.341e-05         met                yes
+     start_ratio_minor_misd   0.83   0.8327  0.002691         met                yes
+   start_ratio_serious_misd   0.86   0.8553 -0.004729         met                yes
+         start_ratio_felony   0.74   0.7388 -0.001194         met                yes
+offer_change_any_record_max 0.0121  0.01226 0.0001616         met                yes
+                race_gap_R0   0.07   0.3833    0.3133 unreachable                 no
+       group_b_hires_change  -0.07 -0.06999  8.06e-06         met                yes
+       vacant_days_per_hire  29.84    50.73     20.89 unreachable                 no
+
+Accommodation and food services: 3 round(s)
+                      value  fitted                   bounds  at bound
+         applicants_per_day   1.147              0.2 to 40.0     False
+          resume_separation  0.6059 0.0 to 0.628970902033151     False
+          offer_accept_rate   0.542             0.542 to 1.0     False
+      apply_rate_minor_misd  0.2816            0.0001 to 1.0     False
+    apply_rate_serious_misd  0.2768            0.0001 to 1.0     False
+          apply_rate_felony 0.05081            0.0001 to 1.0     False
+  record_penalty_minor_misd   34.51             0.0 to 300.0     False
+record_penalty_serious_misd   31.73             0.0 to 300.0     False
+      record_penalty_felony   50.39             0.0 to 300.0     False
+              box_attention  0.4469               0.0 to 1.0     False
+            group_b_penalty       0             0.0 to 100.0      True
+                 bias_kappa   1.784             0.05 to 50.0     False
+          days_to_interview       3                  3 to 14      True
+                     target   goal  reached        gap      status within study error
+        applicants_per_hire  27.21    26.52    -0.6904         met                yes
+     applicant_to_interview  0.147   0.1465 -0.0004618         met                yes
+       start_rate_no_record  0.542   0.5385  -0.003522         met                yes
+     offer_share_minor_misd  0.019  0.01907  6.651e-05         met                yes
+   offer_share_serious_misd  0.042  0.04171 -0.0002855         met                yes
+         offer_share_felony  0.006 0.005965 -3.522e-05         met                yes
+     start_ratio_minor_misd   0.83   0.8346   0.004585         met                yes
+   start_ratio_serious_misd   0.86   0.8647    0.00473         met                yes
+         start_ratio_felony   0.74   0.7411   0.001101         met                yes
+offer_change_any_record_max 0.0121  0.01195 -0.0001482         met                yes
+                race_gap_R0   0.07    0.273      0.203 unreachable                yes
+       group_b_hires_change  -0.07 -0.06885   0.001152         met                yes
+       vacant_days_per_hire  32.97    42.36      9.391 unreachable                 no
+
+Health care and social assistance: 6 round(s)
+                      value  fitted                   bounds  at bound
+         applicants_per_day   0.366              0.2 to 40.0     False
+          resume_separation   0.629 0.0 to 0.628970902033151     False
+          offer_accept_rate   0.542             0.542 to 1.0     False
+      apply_rate_minor_misd  0.3116            0.0001 to 1.0     False
+    apply_rate_serious_misd  0.3108            0.0001 to 1.0     False
+          apply_rate_felony 0.06043            0.0001 to 1.0     False
+  record_penalty_minor_misd   64.69             0.0 to 300.0     False
+record_penalty_serious_misd   56.25             0.0 to 300.0     False
+      record_penalty_felony   110.2             0.0 to 300.0     False
+              box_attention   0.775               0.0 to 1.0     False
+            group_b_penalty       0             0.0 to 100.0      True
+                 bias_kappa   4.319             0.05 to 50.0     False
+          days_to_interview       3                  3 to 14      True
+                     target   goal  reached        gap      status within study error
+        applicants_per_hire  26.16    26.76      0.593         met                yes
+     applicant_to_interview  0.147   0.1464 -0.0006408         met                yes
+       start_rate_no_record  0.542   0.5385  -0.003499         met                yes
+     offer_share_minor_misd  0.019  0.01896 -3.501e-05         met                yes
+   offer_share_serious_misd  0.042  0.04211  0.0001071         met                yes
+         offer_share_felony  0.006 0.006145  0.0001453         met                yes
+     start_ratio_minor_misd   0.83   0.8343    0.00427         met                yes
+   start_ratio_serious_misd   0.86    0.867   0.006982         met                yes
+         start_ratio_felony   0.74   0.7365   -0.00355         met                yes
+offer_change_any_record_max 0.0121  0.01209 -7.507e-06         met                yes
+                race_gap_R0   0.07   0.1031    0.03313 unreachable                yes
+       group_b_hires_change  -0.07 -0.07167   -0.00167         met                yes
+       vacant_days_per_hire  59.02    92.47      33.45 unreachable                 no
+
+====================================================================================================
+Calibration 2026-12-02 19:59:31, audit world  (inputs 4879840b3989)
+Values fitted per sector (SPEC.md Section 4). Status: met, missed, or unreachable within the bounds.
+
+Retail trade: 10 round(s)
+                      value  fitted                   bounds  at bound
+         applicants_per_day  0.7201              0.2 to 40.0     False
+          resume_separation   0.629 0.0 to 0.628970902033151      True
+          offer_accept_rate  0.5492             0.542 to 1.0     False
+      apply_rate_minor_misd  0.2812            0.0001 to 1.0     False
+    apply_rate_serious_misd  0.2788            0.0001 to 1.0     False
+          apply_rate_felony 0.05097            0.0001 to 1.0     False
+  record_penalty_minor_misd   36.92             0.0 to 300.0     False
+record_penalty_serious_misd   34.25             0.0 to 300.0     False
+      record_penalty_felony   54.52             0.0 to 300.0     False
+              box_attention  0.4374               0.0 to 1.0     False
+            group_b_penalty       0             0.0 to 100.0      True
+                 bias_kappa   1.994             0.05 to 50.0     False
+          days_to_interview       3                  3 to 14      True
+                  target  goal  reached        gap      status within study error
+     applicants_per_hire 17.44    20.35       2.91      missed                 no
+  applicant_to_interview 0.147    0.205    0.05796 unreachable                 no
+    start_rate_no_record 0.542   0.5455   0.003499         met                yes
+  offer_share_minor_misd 0.019  0.01896 -3.809e-05         met                yes
+offer_share_serious_misd 0.042  0.04185  -0.000153         met                yes
+      offer_share_felony 0.006 0.005951 -4.931e-05         met                yes
+  start_ratio_minor_misd  0.83   0.8304  0.0004286         met                yes
+start_ratio_serious_misd  0.86   0.8618   0.001757         met                yes
+      start_ratio_felony  0.74     0.74 -2.492e-05         met                yes
+           record_effect  0.63    0.626  -0.004019         met                yes
+             race_gap_R0  0.07    0.275      0.205 unreachable                yes
+             race_gap_R1  0.43   0.4303  0.0002524         met                yes
+    vacant_days_per_hire 29.84       48      18.16 unreachable                 no
+
+Accommodation and food services: 5 round(s)
+                      value  fitted                   bounds  at bound
+         applicants_per_day   1.147              0.2 to 40.0     False
+          resume_separation   0.608 0.0 to 0.628970902033151     False
+          offer_accept_rate   0.542             0.542 to 1.0     False
+      apply_rate_minor_misd  0.2837            0.0001 to 1.0     False
+    apply_rate_serious_misd  0.2809            0.0001 to 1.0     False
+          apply_rate_felony 0.05081            0.0001 to 1.0     False
+  record_penalty_minor_misd   35.48             0.0 to 300.0     False
+record_penalty_serious_misd   31.73             0.0 to 300.0     False
+      record_penalty_felony   50.39             0.0 to 300.0     False
+              box_attention     0.5               0.0 to 1.0     False
+            group_b_penalty       0             0.0 to 100.0      True
+                 bias_kappa   1.681             0.05 to 50.0     False
+          days_to_interview       3                  3 to 14      True
+                  target  goal  reached        gap      status within study error
+     applicants_per_hire 27.21    26.57    -0.6394         met                yes
+  applicant_to_interview 0.147   0.1463 -0.0006658         met                yes
+    start_rate_no_record 0.542   0.5384  -0.003614         met                yes
+  offer_share_minor_misd 0.019  0.01912  0.0001213         met                yes
+offer_share_serious_misd 0.042  0.04214  0.0001432         met                yes
+      offer_share_felony 0.006  0.00594 -6.023e-05         met                yes
+  start_ratio_minor_misd  0.83    0.824  -0.006004         met                yes
+start_ratio_serious_misd  0.86   0.8649   0.004923         met                yes
+      start_ratio_felony  0.74   0.7396 -0.0003508         met                yes
+           record_effect  0.63   0.6287  -0.001308         met                yes
+             race_gap_R0  0.07   0.2409     0.1709 unreachable                yes
+             race_gap_R1  0.43     0.43  -1.85e-05         met                yes
+    vacant_days_per_hire 32.97     42.4      9.435 unreachable                 no
+
+Health care and social assistance: 7 round(s)
+                      value  fitted                   bounds  at bound
+         applicants_per_day   0.366              0.2 to 40.0     False
+          resume_separation    0.62 0.0 to 0.628970902033151     False
+          offer_accept_rate   0.542             0.542 to 1.0     False
+      apply_rate_minor_misd  0.3116            0.0001 to 1.0     False
+    apply_rate_serious_misd  0.3108            0.0001 to 1.0     False
+          apply_rate_felony 0.06043            0.0001 to 1.0     False
+  record_penalty_minor_misd   68.44             0.0 to 300.0     False
+record_penalty_serious_misd      60             0.0 to 300.0     False
+      record_penalty_felony   110.2             0.0 to 300.0     False
+              box_attention   0.932               0.0 to 1.0     False
+            group_b_penalty   2.273             0.0 to 100.0     False
+                 bias_kappa   4.691             0.05 to 50.0     False
+          days_to_interview       3                  3 to 14      True
+                  target  goal  reached        gap      status within study error
+     applicants_per_hire 26.16    26.56     0.3931         met                yes
+  applicant_to_interview 0.147   0.1476   0.000567         met                yes
+    start_rate_no_record 0.542   0.5383  -0.003699         met                yes
+  offer_share_minor_misd 0.019  0.01884 -0.0001632         met                yes
+offer_share_serious_misd 0.042  0.04182 -0.0001776         met                yes
+      offer_share_felony 0.006 0.006075  7.549e-05         met                yes
+  start_ratio_minor_misd  0.83   0.8227  -0.007343         met                yes
+start_ratio_serious_misd  0.86    0.856   -0.00404         met                yes
+      start_ratio_felony  0.74   0.7413   0.001302         met                yes
+           record_effect  0.63   0.6395   0.009511         met                yes
+             race_gap_R0  0.07   0.0688  -0.001202         met                yes
+             race_gap_R1  0.43   0.4253  -0.004673         met                yes
+    vacant_days_per_hire 59.02    91.89      32.88 unreachable                 no
+
+====================================================================================================
+Calibration 2026-12-02 20:09:52, hiring_max world  (inputs e609d8eb46f0)
+Values fitted per sector (SPEC.md Section 4). Status: met, missed, or unreachable within the bounds.
+
+Retail trade: 4 round(s)
+                      value  fitted                   bounds  at bound
+         applicants_per_day  0.5828              0.2 to 40.0     False
+          resume_separation   0.629 0.0 to 0.628970902033151      True
+          offer_accept_rate   0.542             0.542 to 1.0     False
+      apply_rate_minor_misd  0.3057            0.0001 to 1.0     False
+    apply_rate_serious_misd  0.3021            0.0001 to 1.0     False
+          apply_rate_felony 0.05744            0.0001 to 1.0     False
+  record_penalty_minor_misd   39.84             0.0 to 300.0     False
+record_penalty_serious_misd    37.5             0.0 to 300.0     False
+      record_penalty_felony   60.94             0.0 to 300.0     False
+              box_attention  0.4391               0.0 to 1.0     False
+            group_b_penalty       0             0.0 to 100.0      True
+                 bias_kappa   2.201             0.05 to 50.0     False
+          days_to_interview       4                  3 to 14     False
+                     target   goal  reached       gap      status within study error
+        applicants_per_hire  17.44    16.55   -0.8888         met                yes
+     applicant_to_interview  0.147   0.2249   0.07792 unreachable                 no
+       start_rate_no_record  0.542   0.5383 -0.003718         met                yes
+     offer_share_minor_misd  0.019  0.01915 0.0001527         met                yes
+   offer_share_serious_misd  0.042  0.04213 0.0001265         met                yes
+         offer_share_felony  0.006 0.006083 8.341e-05         met                yes
+     start_ratio_minor_misd   0.83   0.8327  0.002691         met                yes
+   start_ratio_serious_misd   0.86   0.8553 -0.004729         met                yes
+         start_ratio_felony   0.74   0.7388 -0.001194         met                yes
+offer_change_any_record_max 0.0121  0.01226 0.0001616         met                yes
+                race_gap_R0   0.07   0.3833    0.3133 unreachable                 no
+       group_b_hires_change  -0.07 -0.06999  8.06e-06         met                yes
+       vacant_days_per_hire  29.84    50.73     20.89 unreachable                 no
+
+Accommodation and food services: 3 round(s)
+                      value  fitted                   bounds  at bound
+         applicants_per_day   1.147              0.2 to 40.0     False
+          resume_separation  0.6059 0.0 to 0.628970902033151     False
+          offer_accept_rate   0.542             0.542 to 1.0     False
+      apply_rate_minor_misd  0.2816            0.0001 to 1.0     False
+    apply_rate_serious_misd  0.2768            0.0001 to 1.0     False
+          apply_rate_felony 0.05081            0.0001 to 1.0     False
+  record_penalty_minor_misd   34.51             0.0 to 300.0     False
+record_penalty_serious_misd   31.73             0.0 to 300.0     False
+      record_penalty_felony   50.39             0.0 to 300.0     False
+              box_attention  0.4469               0.0 to 1.0     False
+            group_b_penalty       0             0.0 to 100.0      True
+                 bias_kappa   1.784             0.05 to 50.0     False
+          days_to_interview       3                  3 to 14      True
+                     target   goal  reached        gap      status within study error
+        applicants_per_hire  27.21    26.52    -0.6904         met                yes
+     applicant_to_interview  0.147   0.1465 -0.0004618         met                yes
+       start_rate_no_record  0.542   0.5385  -0.003522         met                yes
+     offer_share_minor_misd  0.019  0.01907  6.651e-05         met                yes
+   offer_share_serious_misd  0.042  0.04171 -0.0002855         met                yes
+         offer_share_felony  0.006 0.005965 -3.522e-05         met                yes
+     start_ratio_minor_misd   0.83   0.8346   0.004585         met                yes
+   start_ratio_serious_misd   0.86   0.8647    0.00473         met                yes
+         start_ratio_felony   0.74   0.7411   0.001101         met                yes
+offer_change_any_record_max 0.0121  0.01195 -0.0001482         met                yes
+                race_gap_R0   0.07    0.273      0.203 unreachable                yes
+       group_b_hires_change  -0.07 -0.06885   0.001152         met                yes
+       vacant_days_per_hire  32.97    42.36      9.391 unreachable                 no
+
+Health care and social assistance: 6 round(s)
+                      value  fitted                   bounds  at bound
+         applicants_per_day   0.366              0.2 to 40.0     False
+          resume_separation   0.629 0.0 to 0.628970902033151     False
+          offer_accept_rate   0.542             0.542 to 1.0     False
+      apply_rate_minor_misd  0.3116            0.0001 to 1.0     False
+    apply_rate_serious_misd  0.3108            0.0001 to 1.0     False
+          apply_rate_felony 0.06043            0.0001 to 1.0     False
+  record_penalty_minor_misd   64.69             0.0 to 300.0     False
+record_penalty_serious_misd   56.25             0.0 to 300.0     False
+      record_penalty_felony   110.2             0.0 to 300.0     False
+              box_attention   0.775               0.0 to 1.0     False
+            group_b_penalty       0             0.0 to 100.0      True
+                 bias_kappa   4.319             0.05 to 50.0     False
+          days_to_interview       3                  3 to 14      True
+                     target   goal  reached        gap      status within study error
+        applicants_per_hire  26.16    26.76      0.593         met                yes
+     applicant_to_interview  0.147   0.1464 -0.0006408         met                yes
+       start_rate_no_record  0.542   0.5385  -0.003499         met                yes
+     offer_share_minor_misd  0.019  0.01896 -3.501e-05         met                yes
+   offer_share_serious_misd  0.042  0.04211  0.0001071         met                yes
+         offer_share_felony  0.006 0.006145  0.0001453         met                yes
+     start_ratio_minor_misd   0.83   0.8343    0.00427         met                yes
+   start_ratio_serious_misd   0.86    0.867   0.006982         met                yes
+         start_ratio_felony   0.74   0.7365   -0.00355         met                yes
+offer_change_any_record_max 0.0121  0.01209 -7.507e-06         met                yes
+                race_gap_R0   0.07   0.1031    0.03313 unreachable                yes
+       group_b_hires_change  -0.07 -0.07167   -0.00167         met                yes
+       vacant_days_per_hire  59.02    92.47      33.45 unreachable                 no
+
+====================================================================================================
+Calibration run 20261206-020100_calibration_baseline  (inputs fedaeafa74b9)
+Values fitted per sector (SPEC.md Section 4). Status: met, missed, or unreachable within the bounds.
+Checks are computed with the fitted values and never fitted (Change #32).
+
+Retail trade: 3 round(s)
+                      value  fitted                   bounds  at bound
+         applicants_per_day      40              0.2 to 40.0      True
+          resume_separation 0.01888 0.0 to 0.628970902033151     False
+          offer_accept_rate   0.542             0.542 to 1.0     False
+  record_penalty_minor_misd   29.86             0.0 to 300.0     False
+record_penalty_serious_misd   29.04             0.0 to 300.0     False
+      record_penalty_felony    38.2             0.0 to 300.0     False
+            group_b_penalty 0.07878             0.0 to 100.0     False
+                 bias_kappa  0.1292             0.05 to 50.0     False
+                  target  goal  reached        gap      status within study error
+    vacant_days_per_hire 29.84    31.71      1.872 unreachable                 no
+  applicant_to_interview 0.147    0.146 -0.0009564         met                yes
+    start_rate_no_record 0.542    0.542 -4.441e-16         met                yes
+  start_ratio_minor_misd  0.83   0.8355   0.005524         met                yes
+start_ratio_serious_misd  0.86   0.8594 -0.0005941         met                yes
+      start_ratio_felony  0.74   0.7423   0.002331         met                yes
+             race_gap_R0  0.07   0.0666  -0.003403         met                yes
+             race_gap_R1  0.43   0.4298 -0.0002328         met                yes
+                         check  published     model       gap within study error
+          group_b_hires_change      -0.07   -0.2496   -0.1796                 no
+group_b_hires_change_northeast       -0.1   -0.2496   -0.1496                 no
+       offer_change_any_record    -0.0053    0.1233    0.1286                 no
+                 record_effect       0.63 7.928e+11 7.928e+11                 no
+        offer_share_minor_misd      0.019   0.03239   0.01339                 no
+      offer_share_serious_misd      0.042   0.07209   0.03009                 no
+            offer_share_felony      0.006   0.04882   0.04282                 no
+             hires_with_record      0.054    0.1289   0.07487                 no
+           applicants_per_hire      17.44     50.58     33.14                 no
+                  days_to_fill         39     31.51    -7.494                 no
+             employer_belief_b       0.87     0.182    -0.688                 no
+
+Accommodation and food services: 3 round(s)
+                      value  fitted                   bounds  at bound
+         applicants_per_day   3.047              0.2 to 40.0     False
+          resume_separation  0.1435 0.0 to 0.628970902033151     False
+          offer_accept_rate   0.542             0.542 to 1.0     False
+  record_penalty_minor_misd   33.82             0.0 to 300.0     False
+record_penalty_serious_misd   32.43             0.0 to 300.0     False
+      record_penalty_felony   42.19             0.0 to 300.0     False
+            group_b_penalty  0.4989             0.0 to 100.0     False
+                 bias_kappa  0.1975             0.05 to 50.0     False
+                  target  goal  reached        gap status within study error
+    vacant_days_per_hire 32.97    32.72     -0.252    met                yes
+  applicant_to_interview 0.147   0.1464 -0.0005801    met                yes
+    start_rate_no_record 0.542    0.542 -1.672e-13    met                yes
+  start_ratio_minor_misd  0.83   0.8228  -0.007249    met                yes
+start_ratio_serious_misd  0.86   0.8553  -0.004738    met                yes
+      start_ratio_felony  0.74    0.739 -0.0009703    met                yes
+             race_gap_R0  0.07  0.06546   -0.00454    met                yes
+             race_gap_R1  0.43   0.4321   0.002077    met                yes
+                         check  published     model       gap within study error
+          group_b_hires_change      -0.07    0.1405    0.2105                 no
+group_b_hires_change_northeast       -0.1    0.1405    0.2405                 no
+       offer_change_any_record    -0.0053    0.1259    0.1312                 no
+                 record_effect       0.63 1.122e+09 1.122e+09                 no
+        offer_share_minor_misd      0.019   0.03279   0.01379                 no
+      offer_share_serious_misd      0.042   0.07298   0.03098                 no
+            offer_share_felony      0.006    0.0501    0.0441                 no
+             hires_with_record      0.054    0.1303   0.07626                 no
+           applicants_per_hire      27.21     45.39     18.18                 no
+                  days_to_fill         39     32.42    -6.578                 no
+             employer_belief_b       0.87    0.2538   -0.6162                 no
+
+Health care and social assistance: 4 round(s)
+                      value  fitted                   bounds  at bound
+         applicants_per_day  0.9317              0.2 to 40.0     False
+          resume_separation  0.2064 0.0 to 0.628970902033151     False
+          offer_accept_rate   0.542             0.542 to 1.0     False
+  record_penalty_minor_misd   45.47             0.0 to 300.0     False
+record_penalty_serious_misd   43.36             0.0 to 300.0     False
+      record_penalty_felony   58.59             0.0 to 300.0     False
+            group_b_penalty   1.892             0.0 to 100.0     False
+                 bias_kappa  0.6003             0.05 to 50.0     False
+                  target  goal  reached        gap status within study error
+    vacant_days_per_hire 59.02    58.85      -0.17    met                yes
+  applicant_to_interview 0.147   0.1464 -0.0005985    met                yes
+    start_rate_no_record 0.542    0.542 -1.593e-06    met                yes
+  start_ratio_minor_misd  0.83   0.8287  -0.001312    met                yes
+start_ratio_serious_misd  0.86   0.8568   -0.00317    met                yes
+      start_ratio_felony  0.74   0.7377  -0.002283    met                yes
+             race_gap_R0  0.07  0.07135   0.001353    met                yes
+             race_gap_R1  0.43   0.4314    0.00136    met                yes
+                         check  published    model     gap within study error
+          group_b_hires_change      -0.07 -0.04607 0.02393                yes
+group_b_hires_change_northeast       -0.1 -0.04607 0.05393                 no
+       offer_change_any_record    -0.0053  0.07394 0.07924                 no
+                 record_effect       0.63     2.05    1.42                 no
+        offer_share_minor_misd      0.019   0.0328  0.0138                 no
+      offer_share_serious_misd      0.042  0.07301 0.03101                 no
+            offer_share_felony      0.006  0.05014 0.04414                 no
+             hires_with_record      0.054   0.1305 0.07654                 no
+           applicants_per_hire      26.16    41.67   15.51                 no
+                  days_to_fill         39     58.2    19.2                 no
+             employer_belief_b       0.87   0.5083 -0.3617                 no
+
+====================================================================================================
+Calibration run 20261206-064648_calibration_baseline  (inputs 7bb228ec44bc)
+Values fitted per sector (SPEC.md Section 4). Status: met, missed, or unreachable within the bounds.
+Checks are computed with the fitted values and never fitted (Change #32).
+
+Retail trade: 2 round(s); joint polish kept
+                      value  fitted                   bounds  at bound
+         applicants_per_day   9.241              0.2 to 40.0     False
+          resume_separation  0.2761 0.0 to 0.628970902033151     False
+          offer_accept_rate  0.5525             0.542 to 1.0     False
+  record_penalty_minor_misd   24.62             0.0 to 300.0     False
+record_penalty_serious_misd       0             0.0 to 300.0      True
+      record_penalty_felony   35.27             0.0 to 300.0     False
+            group_b_penalty  0.3266             0.0 to 100.0     False
+                 bias_kappa   1.565             0.05 to 50.0     False
+         screen_logit_scale  0.9515            0.05 to 300.0     False
+                  target  goal  reached       gap      status within study error
+    vacant_days_per_hire 29.84    31.58     1.743 unreachable                 no
+  applicant_to_interview 0.147   0.1472 0.0001616         met                yes
+    start_rate_no_record 0.542   0.5525   0.01046      missed                 no
+  start_ratio_minor_misd  0.83   0.8351   0.00506         met                yes
+start_ratio_serious_misd  0.86        1      0.14      missed                 no
+      start_ratio_felony  0.74   0.7467  0.006704         met                yes
+             race_gap_R0  0.07  0.06798 -0.002019         met                yes
+             race_gap_R1  0.43   0.4407   0.01069      missed                yes
+           record_effect  0.63    0.663   0.03298      missed                yes
+Joint polish from each start (best first; Change #37):
+                 start  met  resume_separation  bias_kappa  screen_logit_scale                                                                                                                                                               missed
+  screen_logit_scale 2    4             0.2761       1.565              0.9515                                                                     vacant_days_per_hire, start_rate_no_record, start_ratio_serious_misd, race_gap_R1, record_effect
+  screen_logit_scale 1    3             0.6209       1.902               1.011                                    applicant_to_interview, start_rate_no_record, start_ratio_minor_misd, start_ratio_serious_misd, start_ratio_felony, record_effect
+screen_logit_scale 0.5    1             0.3631          50              0.9502 vacant_days_per_hire, applicant_to_interview, start_rate_no_record, start_ratio_minor_misd, start_ratio_serious_misd, start_ratio_felony, race_gap_R1, record_effect
+                         check  published   model      gap within study error
+          group_b_hires_change      -0.07 -0.1312 -0.06124                 no
+group_b_hires_change_northeast       -0.1 -0.1312 -0.03124                 no
+       offer_change_any_record    -0.0053 0.05129  0.05659                 no
+        offer_share_minor_misd      0.019 0.03227  0.01327                 no
+      offer_share_serious_misd      0.042 0.07184  0.02984                 no
+            offer_share_felony      0.006 0.04845  0.04245                 no
+             hires_with_record      0.054  0.1374  0.08339                 no
+           applicants_per_hire      17.44   49.41    31.97                 no
+                  days_to_fill         39   31.37   -7.631                 no
+             employer_belief_b       0.87  0.7294  -0.1406                 no
+
+Accommodation and food services: 4 round(s); joint polish kept
+                      value  fitted                   bounds  at bound
+         applicants_per_day   1.758              0.2 to 40.0     False
+          resume_separation   0.629 0.0 to 0.628970902033151      True
+          offer_accept_rate  0.5421             0.542 to 1.0     False
+  record_penalty_minor_misd   24.84             0.0 to 300.0     False
+record_penalty_serious_misd   23.32             0.0 to 300.0     False
+      record_penalty_felony   36.35             0.0 to 300.0     False
+            group_b_penalty   2.431             0.0 to 100.0     False
+                 bias_kappa    1.74             0.05 to 50.0     False
+         screen_logit_scale  0.9507            0.05 to 300.0     False
+                  target  goal  reached        gap      status within study error
+    vacant_days_per_hire 32.97    33.02    0.04784         met                yes
+  applicant_to_interview 0.147   0.1924    0.04537 unreachable                 no
+    start_rate_no_record 0.542    0.542  3.342e-05         met                yes
+  start_ratio_minor_misd  0.83     0.83 -3.806e-05         met                yes
+start_ratio_serious_misd  0.86   0.8602   0.000225         met                yes
+      start_ratio_felony  0.74   0.7401  8.642e-05         met                yes
+             race_gap_R0  0.07  0.07004  3.715e-05         met                yes
+             race_gap_R1  0.43   0.4294 -0.0006302         met                yes
+           record_effect  0.63   0.6293 -0.0006868         met                yes
+Joint polish from each start (best first; Change #37):
+                 start  met  resume_separation  bias_kappa  screen_logit_scale                                                                                                                            missed
+  screen_logit_scale 1    8              0.629        1.74              0.9507                                                                                                            applicant_to_interview
+  screen_logit_scale 2    7             0.5454       1.671               1.334                                                                                      vacant_days_per_hire, applicant_to_interview
+screen_logit_scale 0.5    3             0.5177       1.567              0.5406 vacant_days_per_hire, applicant_to_interview, start_ratio_minor_misd, start_ratio_serious_misd, start_ratio_felony, record_effect
+                         check  published    model       gap within study error
+          group_b_hires_change      -0.07 -0.09902  -0.02902                yes
+group_b_hires_change_northeast       -0.1 -0.09902 0.0009809                yes
+       offer_change_any_record    -0.0053  0.06669   0.07199                 no
+        offer_share_minor_misd      0.019  0.03133   0.01233                 no
+      offer_share_serious_misd      0.042  0.06975   0.02775                 no
+            offer_share_felony      0.006  0.04546   0.03946                 no
+             hires_with_record      0.054    0.123   0.06896                 no
+           applicants_per_hire      27.21    30.23     3.015                 no
+                  days_to_fill         39     32.7    -6.299                 no
+             employer_belief_b       0.87   0.7498   -0.1202                 no
+
+Health care and social assistance: 2 round(s); joint polish kept
+                      value  fitted                   bounds  at bound
+         applicants_per_day   1.271              0.2 to 40.0     False
+          resume_separation  0.2879 0.0 to 0.628970902033151     False
+          offer_accept_rate  0.5422             0.542 to 1.0     False
+  record_penalty_minor_misd   44.95             0.0 to 300.0     False
+record_penalty_serious_misd   42.07             0.0 to 300.0     False
+      record_penalty_felony   61.33             0.0 to 300.0     False
+            group_b_penalty   5.367             0.0 to 100.0     False
+                 bias_kappa    1.09             0.05 to 50.0     False
+         screen_logit_scale  0.6697            0.05 to 300.0     False
+                  target  goal  reached        gap status within study error
+    vacant_days_per_hire 59.02    59.02 -0.0007871    met                yes
+  applicant_to_interview 0.147    0.147 -9.665e-08    met                yes
+    start_rate_no_record 0.542    0.542  7.403e-07    met                yes
+  start_ratio_minor_misd  0.83     0.83  1.397e-05    met                yes
+start_ratio_serious_misd  0.86     0.86  1.739e-05    met                yes
+      start_ratio_felony  0.74     0.74 -3.201e-06    met                yes
+             race_gap_R0  0.07  0.07001  1.217e-05    met                yes
+             race_gap_R1  0.43     0.43  -3.94e-05    met                yes
+           record_effect  0.63   0.6299 -5.988e-05    met                yes
+Joint polish from each start (best first; Change #37):
+                 start  met  resume_separation  bias_kappa  screen_logit_scale missed
+  screen_logit_scale 1    9             0.2879        1.09              0.6697       
+screen_logit_scale 0.5    9             0.2876       1.099              0.6701       
+  screen_logit_scale 2    9             0.2884       1.088              0.6678       
+                         check  published   model      gap within study error
+          group_b_hires_change      -0.07  -0.138 -0.06805                 no
+group_b_hires_change_northeast       -0.1  -0.138 -0.03805                 no
+       offer_change_any_record    -0.0053 0.05415  0.05945                 no
+        offer_share_minor_misd      0.019 0.03203  0.01303                 no
+      offer_share_serious_misd      0.042 0.07129  0.02929                 no
+            offer_share_felony      0.006 0.04768  0.04168                 no
+             hires_with_record      0.054  0.1267  0.07271                 no
+           applicants_per_hire      26.16   55.07     28.9                 no
+                  days_to_fill         39   58.36    19.36                 no
+             employer_belief_b       0.87  0.6526  -0.2174                 no
+
+====================================================================================================
+Calibration run 20261206-132217_calibration_baseline  (inputs a55539d6fa0d)
+Values fitted per sector (SPEC.md Section 4). Status: met, missed, or unreachable within the bounds.
+Checks are computed with the fitted values and never fitted (Change #32).
+
+Retail trade: 0 round(s); joint polish kept
+                      value  fitted                   bounds  at bound
+         applicants_per_day   8.095              0.2 to 40.0     False
+          resume_separation  0.6283 0.0 to 0.628970902033151     False
+          offer_accept_rate   0.542             0.542 to 1.0     False
+  record_penalty_minor_misd   25.66             0.0 to 300.0     False
+record_penalty_serious_misd   22.92             0.0 to 300.0     False
+      record_penalty_felony   39.83             0.0 to 300.0     False
+            group_b_penalty    2.45             0.0 to 100.0     False
+                 bias_kappa   2.072             0.05 to 50.0     False
+         screen_logit_scale   1.107            0.05 to 300.0     False
+                  target  goal  reached        gap status within study error
+    vacant_days_per_hire 29.84    28.54     -1.298 missed                 no
+  applicant_to_interview 0.147   0.1477  0.0007462    met                yes
+    start_rate_no_record 0.542   0.5419 -0.0001394    met                yes
+  start_ratio_minor_misd  0.83   0.8332   0.003177    met                yes
+start_ratio_serious_misd  0.86   0.8633   0.003259    met                yes
+      start_ratio_felony  0.74   0.7422   0.002169    met                yes
+             race_gap_R0  0.07  0.07002  2.221e-05    met                yes
+             race_gap_R1  0.43   0.4299 -0.0001165    met                yes
+           record_effect  0.63   0.6297 -0.0003116    met                yes
+Joint polish from each start (best first; Change #37):
+                    start  met  resume_separation  bias_kappa  screen_logit_scale                                                                                     missed
+   screen_logit_scale 0.5    8             0.6283       2.072               1.107                                                                       vacant_days_per_hire
+     screen_logit_scale 1    7              0.629       2.045              0.9875                                               vacant_days_per_hire, applicant_to_interview
+screen_logit_scale 0.9772    7              0.629       2.039              0.9772                                               vacant_days_per_hire, applicant_to_interview
+     screen_logit_scale 2    5             0.6224       2.199               1.269 vacant_days_per_hire, start_ratio_minor_misd, start_ratio_serious_misd, start_ratio_felony
+                         check  published   model      gap within study error
+          group_b_hires_change      -0.07 -0.1644 -0.09442                 no
+group_b_hires_change_northeast       -0.1 -0.1644 -0.06442                 no
+       offer_change_any_record    -0.0053 0.08333  0.08863                 no
+        offer_share_minor_misd      0.019 0.03146  0.01246                 no
+      offer_share_serious_misd      0.042 0.07003  0.02803                 no
+            offer_share_felony      0.006 0.04587  0.03987                 no
+             hires_with_record      0.054   0.124  0.07001                 no
+           applicants_per_hire      17.44   42.43    24.98                 no
+                  days_to_fill         39   28.34   -10.66                 no
+             employer_belief_b       0.87  0.7811 -0.08892                 no
+
+Accommodation and food services: 0 round(s); joint polish kept
+                      value  fitted                   bounds  at bound
+         applicants_per_day   2.139              0.2 to 40.0     False
+          resume_separation  0.6163 0.0 to 0.628970902033151     False
+          offer_accept_rate   0.542             0.542 to 1.0     False
+  record_penalty_minor_misd   20.07             0.0 to 300.0     False
+record_penalty_serious_misd   18.42             0.0 to 300.0     False
+      record_penalty_felony   31.94             0.0 to 300.0     False
+            group_b_penalty   1.751             0.0 to 100.0     False
+                 bias_kappa   1.689             0.05 to 50.0     False
+         screen_logit_scale  0.7407            0.05 to 300.0     False
+                  target  goal  reached        gap status within study error
+    vacant_days_per_hire 32.97    30.61     -2.365 missed                 no
+  applicant_to_interview 0.147   0.1478  0.0007833    met                yes
+    start_rate_no_record 0.542    0.542 -3.163e-05    met                yes
+  start_ratio_minor_misd  0.83   0.8331   0.003109    met                yes
+start_ratio_serious_misd  0.86   0.8675   0.007526    met                yes
+      start_ratio_felony  0.74   0.7459   0.005886    met                yes
+             race_gap_R0  0.07   0.0702  0.0002009    met                yes
+             race_gap_R1  0.43     0.43  1.986e-05    met                yes
+           record_effect  0.63   0.6379   0.007928    met                yes
+Joint polish from each start (best first; Change #37):
+                      start  met  resume_separation  bias_kappa  screen_logit_scale                                                                                                    missed
+       screen_logit_scale 1    8             0.6163       1.689              0.7407                                                                                      vacant_days_per_hire
+screen_logit_scale 0.738675    8             0.6143       1.685              0.7383                                                                                      vacant_days_per_hire
+       screen_logit_scale 2    6             0.5294       1.613              0.6205                                        vacant_days_per_hire, start_ratio_serious_misd, start_ratio_felony
+     screen_logit_scale 0.5    4             0.5176       1.618              0.5263 vacant_days_per_hire, start_ratio_minor_misd, start_ratio_serious_misd, start_ratio_felony, record_effect
+                         check  published    model      gap within study error
+          group_b_hires_change      -0.07 -0.08178 -0.01178                yes
+group_b_hires_change_northeast       -0.1 -0.08178  0.01822                 no
+       offer_change_any_record    -0.0053  0.06136  0.06666                 no
+        offer_share_minor_misd      0.019  0.03151  0.01251                 no
+      offer_share_serious_misd      0.042  0.07015  0.02815                 no
+            offer_share_felony      0.006  0.04604  0.04004                 no
+             hires_with_record      0.054   0.1247  0.07072                 no
+           applicants_per_hire      27.21    33.83    6.617                 no
+                  days_to_fill         39    30.32   -8.684                 no
+             employer_belief_b       0.87   0.7442  -0.1258                 no
+
+Health care and social assistance: 0 round(s); joint polish kept
+                      value  fitted                   bounds  at bound
+         applicants_per_day   1.271              0.2 to 40.0     False
+          resume_separation  0.2879 0.0 to 0.628970902033151     False
+          offer_accept_rate  0.5422             0.542 to 1.0     False
+  record_penalty_minor_misd   44.95             0.0 to 300.0     False
+record_penalty_serious_misd   42.07             0.0 to 300.0     False
+      record_penalty_felony   61.33             0.0 to 300.0     False
+            group_b_penalty   5.367             0.0 to 100.0     False
+                 bias_kappa    1.09             0.05 to 50.0     False
+         screen_logit_scale  0.6697            0.05 to 300.0     False
+                  target  goal  reached        gap status within study error
+    vacant_days_per_hire 59.02    59.02 -0.0007871    met                yes
+  applicant_to_interview 0.147    0.147 -9.665e-08    met                yes
+    start_rate_no_record 0.542    0.542  7.403e-07    met                yes
+  start_ratio_minor_misd  0.83     0.83  1.397e-05    met                yes
+start_ratio_serious_misd  0.86     0.86  1.739e-05    met                yes
+      start_ratio_felony  0.74     0.74 -3.201e-06    met                yes
+             race_gap_R0  0.07  0.07001  1.217e-05    met                yes
+             race_gap_R1  0.43     0.43  -3.94e-05    met                yes
+           record_effect  0.63   0.6299 -5.988e-05    met                yes
+Joint polish from each start (best first; Change #37):
+                      start  met  resume_separation  bias_kappa  screen_logit_scale missed
+screen_logit_scale 0.669744    9             0.2879        1.09              0.6697       
+       screen_logit_scale 2    9             0.2888       1.096              0.6695       
+       screen_logit_scale 1    9             0.2874       1.088              0.6694       
+     screen_logit_scale 0.5    9             0.2858       1.096              0.6709       
+                         check  published   model      gap within study error
+          group_b_hires_change      -0.07  -0.138 -0.06805                 no
+group_b_hires_change_northeast       -0.1  -0.138 -0.03805                 no
+       offer_change_any_record    -0.0053 0.05415  0.05945                 no
+        offer_share_minor_misd      0.019 0.03203  0.01303                 no
+      offer_share_serious_misd      0.042 0.07129  0.02929                 no
+            offer_share_felony      0.006 0.04768  0.04168                 no
+             hires_with_record      0.054  0.1267  0.07271                 no
+           applicants_per_hire      26.16   55.07     28.9                 no
+                  days_to_fill         39   58.36    19.36                 no
+             employer_belief_b       0.87  0.6526  -0.2174                 no
+

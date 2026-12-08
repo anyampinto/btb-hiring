@@ -1,0 +1,11 @@
+====================================================================================================
+Sensitivity 20261207-041752_sensitivity_baseline (SPEC.md, "Sensitivity tests")
+Dollars per opening: first year, and per year in the long run (R0 minus the regime). Hires with a true record, and the change in group B hires vs. R0, in percent.
+
+Accommodation and food services
+setting end  1st yr R1 $  1st yr R2 $  long run R1 $  long run R2 $ record hires R0/R1/R2 % B hires R1/R2 % record effect R0 % starts agree  min targets met unreachable or missed outside study error
+   base               15          -26             -6            -25           9.1/12.5/17.6          -8/-28                +64                 0                                                      
+
+Health care and social assistance
+setting end  1st yr R1 $  1st yr R2 $  long run R1 $  long run R2 $ record hires R0/R1/R2 % B hires R1/R2 % record effect R0 % starts agree  min targets met unreachable or missed outside study error
+   base               94           12             15            -23          10.6/11.3/18.0         -14/-18                +63                 0                                                      

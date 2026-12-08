@@ -1,0 +1,11 @@
+====================================================================================================
+Sensitivity 20261207-041752_sensitivity_record_rate_ratio_nj_low (SPEC.md, "Sensitivity tests")
+Dollars per opening: first year, and per year in the long run (R0 minus the regime). Hires with a true record, and the change in group B hires vs. R0, in percent.
+
+Accommodation and food services
+          setting    end  1st yr R1 $  1st yr R2 $  long run R1 $  long run R2 $ record hires R0/R1/R2 % B hires R1/R2 % record effect R0 % starts agree  min targets met unreachable or missed  outside study error
+record_rate_ratio nj_low           20          -23             -6            -26           9.3/12.9/18.7         -14/-38                +64          2/3   20         8/9  vacant_days_per_hire vacant_days_per_hire
+
+Health care and social assistance
+          setting    end  1st yr R1 $  1st yr R2 $  long run R1 $  long run R2 $ record hires R0/R1/R2 % B hires R1/R2 % record effect R0 % starts agree  min targets met unreachable or missed outside study error
+record_rate_ratio nj_low          110           21             17            -24          10.7/11.6/19.0         -19/-26                +63          3/3    4         9/9                                          

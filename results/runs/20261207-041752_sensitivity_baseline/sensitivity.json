@@ -1,0 +1,71 @@
+{
+  "date": "2026-12-07 04:17:52",
+  "rows": [
+    {
+      "setting": "base",
+      "end": "",
+      "sector": "Accommodation and food services",
+      "settings": {},
+      "values": {
+        "applicants_per_day": 2.139059957568524,
+        "resume_separation": 0.6162869941880367,
+        "offer_accept_rate": 0.542,
+        "record_penalty_minor_misd": 20.072782907211465,
+        "record_penalty_serious_misd": 18.416816637960864,
+        "record_penalty_felony": 31.936844650982618,
+        "group_b_penalty": 1.7513558816339359,
+        "bias_kappa": 1.688762572542414,
+        "screen_logit_scale": 0.7407496860039159
+      },
+      "rounds": 0,
+      "cost_first_year_R1": 14.8317907325199,
+      "cost_long_run_R1": -6.168770295633028,
+      "group_b_hires_change_R1": -0.08178346783256907,
+      "cost_first_year_R2": -26.28968046649785,
+      "cost_long_run_R2": -24.73994078883225,
+      "group_b_hires_change_R2": -0.27568288831511356,
+      "hires_with_record_R0": 0.09099569985479532,
+      "hires_with_record_R1": 0.12519802553871723,
+      "hires_with_record_R2": 0.17629832601023515,
+      "long_run_surplus_R0": 12873.70300293183,
+      "record_effect_R0": 0.6379281968468358,
+      "met": [],
+      "unreachable": [],
+      "missed": [],
+      "seconds": 19
+    },
+    {
+      "setting": "base",
+      "end": "",
+      "sector": "Health care and social assistance",
+      "settings": {},
+      "values": {
+        "applicants_per_day": 1.2705610383678616,
+        "resume_separation": 0.2879357326638519,
+        "offer_accept_rate": 0.5421724431665191,
+        "record_penalty_minor_misd": 44.95272015440654,
+        "record_penalty_serious_misd": 42.07008107440631,
+        "record_penalty_felony": 61.33443125134966,
+        "group_b_penalty": 5.366526990315904,
+        "bias_kappa": 1.090466643640698,
+        "screen_logit_scale": 0.6697440018506856
+      },
+      "rounds": 0,
+      "cost_first_year_R1": 94.15899196052769,
+      "cost_long_run_R1": 15.232555009892563,
+      "group_b_hires_change_R1": -0.13804561915138536,
+      "cost_first_year_R2": 12.013230271986204,
+      "cost_long_run_R2": -22.811143366697877,
+      "group_b_hires_change_R2": -0.18016075759057903,
+      "hires_with_record_R0": 0.10638584121034567,
+      "hires_with_record_R1": 0.11286345838250797,
+      "hires_with_record_R2": 0.18041112842714518,
+      "long_run_surplus_R0": 9956.855315183402,
+      "record_effect_R0": 0.629940115086711,
+      "met": [],
+      "unreachable": [],
+      "missed": [],
+      "seconds": 18
+    }
+  ]
+}
